@@ -77,6 +77,9 @@ async function loadAgents() {
   S.agents = await api('/api/agents');
   const desks = $('#desks');
   if (desks) desks.innerHTML = renderDesks();
+  const dl = $('#deptList');
+  if (dl) dl.innerHTML = renderDept();
+  if (S.o3d) S.o3d.update(S.agents);
 }
 const PAGES = {
   office: ['Văn phòng', 'Tổng quan · 6 nhân viên AI làm việc cho Pet\'s Warehouse', pageOffice],
@@ -92,6 +95,7 @@ function route() {
   document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.p === p));
   $('#title').textContent = t; $('#subtitle').textContent = sub;
   Object.values(S.charts).forEach((c) => c.destroy()); S.charts = {};
+  if (S.o3d) { S.o3d.dispose(); S.o3d = null; }
   fn($('#page'));
 }
 
@@ -112,27 +116,78 @@ function renderDesks() {
     </div>`).join('');
 }
 
+function renderDept() {
+  const ordered = [...S.agents].sort((a, b) => (a.lead ? 1 : 0) - (b.lead ? 1 : 0));
+  const EMO = { 'tong-hop': '🐕', 'thi-truong': '🦉', 'ke-toan': '🐰', 'ads': '🦜', 'admin-san': '🐈', 'kho': '🐹' };
+  return ordered.map((a) => `
+    <div class="dept-item st-${a.status} ${S.drawer === a.id ? 'on' : ''}" data-agent="${a.id}">
+      <i class="d"></i>
+      <div class="tx"><div class="nm">${a.lead ? '👑 ' : ''}${EMO[a.id] || ''} ${esc(a.name)}</div>
+        <div class="rl">${a.status === 'error' ? '<span class="err">⚠️ Lỗi lần chạy gần nhất</span>' : a.status === 'running' ? '⏳ Đang làm…' : esc(a.role)}</div></div>
+      <button class="run" data-run="${a.id}" title="Chạy nhiệm vụ hằng ngày">▶</button>
+    </div>`).join('');
+}
+
+async function loadTodayKpi() {
+  const p = await api('/api/perf?range=today');
+  const t = $('#todayRev'); if (t) t.textContent = vnd(p.kpi.revenue);
+  const hourly = p.series.cur.slice(0, 24).map((x) => (x ? x.revenue : 0));
+  S.todayKpi = { ...p.kpi, hourly };
+  if (S.o3d) S.o3d.setKpi(S.todayKpi);
+}
+
+async function mountOffice3d(deskClick) {
+  const box = $('#stage3d');
+  const fallback = () => { box.classList.add('flat'); box.innerHTML = `<div class="desks" id="desks">${renderDesks()}</div>`; $('#desks').addEventListener('click', deskClick); };
+  let mod;
+  try { mod = await import('/office3d.js'); } catch (e) { console.warn('3D không tải được', e); return fallback(); }
+  if (!document.body.contains(box)) return;
+  box.innerHTML = '';
+  const o = mod.mount(box, {
+    agents: S.agents, shops: S.me.shops, kpi: S.todayKpi,
+    onPick: (id) => {
+      if (id === 'report') { $('#reportCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+      S.o3d?.focus(id); openDrawer(id);
+    },
+  });
+  if (!o) return fallback();
+  S.o3d = o;
+  if (S.todayKpi) o.setKpi(S.todayKpi);
+  let flowsOn = true;
+  $('#vHome').onclick = () => o.resetView();
+  $('#vTop').onclick = () => o.topView();
+  $('#vFlow').onclick = (e) => { flowsOn = !flowsOn; o.setFlows(flowsOn); e.target.textContent = `⇄ Dây chuyền: ${flowsOn ? 'bật' : 'tắt'}`; e.target.classList.toggle('on', flowsOn); };
+}
+
 async function pageOffice(el) {
   el.innerHTML = `
-  <div class="hero">
-    <section class="office">
-      <div class="office-head">
-        <div style="font-size:30px">🏢</div>
-        <div><h2>Văn phòng PWH</h2><small style="opacity:.85">${S.me.shops.length} shop Shopee · bấm vào bàn để giao việc</small></div>
-        <div class="today"><small>Doanh số hôm nay</small><b id="todayRev">…</b></div>
+  <div class="hq">
+    <aside class="dept">
+      <div class="dept-h">Phòng ban · ${S.agents.length}<span>bấm để giao việc</span></div>
+      <div id="deptList">${renderDept()}</div>
+    </aside>
+    <section class="stage">
+      <div class="stage-top">
+        <button class="tbtn" id="vHome">↺ Góc nhìn</button>
+        <button class="tbtn" id="vTop">⬒ Nhìn từ trên</button>
+        <button class="tbtn on" id="vFlow">⇄ Dây chuyền: bật</button>
+        <span class="grow"></span>
+        <div class="today-chip"><small>Doanh số hôm nay</small><b id="todayRev">…</b></div>
       </div>
-      <div class="desks" id="desks">${renderDesks()}</div>
+      <div class="stage-3d" id="stage3d"><div class="loading">🐾 Đang mở cửa văn phòng…</div></div>
+      <div class="stage-hint">Kéo để xoay · bấm vào cảnh rồi lăn chuột để phóng to · bấm vào bé thú cưng để giao việc</div>
       <div class="assign">
         <div class="mentions" id="mentions"></div>
         <input id="assignInput" placeholder="Giao việc: gõ @ để chọn nhân viên (mặc định Trợ lý Tổng hợp)…" autocomplete="off" />
         <button class="btn y" id="assignBtn">Gửi ➤</button>
       </div>
     </section>
-    <section class="card report" style="margin:0">
-      <div class="card-head"><div class="grow"><h2>📋 Báo cáo cho chủ shop</h2><p class="hint" style="margin:0">Trợ lý Tổng hợp gom cảnh báo của cả phòng</p></div><button class="btn sm" id="reportRun">↻ Làm mới</button></div>
-      <div class="body" id="reportBody"><div class="loading">Đang soạn báo cáo…</div></div>
-    </section>
   </div>
+
+  <section class="card report" id="reportCard">
+    <div class="card-head"><div class="grow"><h2>📋 Báo cáo cho chủ shop</h2><p class="hint" style="margin:0">Trợ lý Tổng hợp gom cảnh báo của cả phòng</p></div><button class="btn sm" id="reportRun">↻ Làm mới</button></div>
+    <div class="body" id="reportBody"><div class="loading">Đang soạn báo cáo…</div></div>
+  </section>
 
   <section class="card">
     <div class="card-head">
@@ -196,11 +251,13 @@ async function pageOffice(el) {
   };
   $('#assignBtn').onclick = send;
   inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') send(); });
-  $('#desks').addEventListener('click', (e) => {
+  const deskClick = (e) => {
     const run = e.target.closest('[data-run]');
     if (run) { e.stopPropagation(); runAgent(run.dataset.run); return; }
     const d = e.target.closest('[data-agent]'); if (d) openDrawer(d.dataset.agent);
-  });
+  };
+  $('#deptList').addEventListener('click', deskClick);
+  mountOffice3d(deskClick);
 
   // báo cáo
   const loadReport = async (fresh) => {
@@ -237,7 +294,7 @@ async function pageOffice(el) {
   };
   drawPerf();
 
-  api('/api/perf?range=today').then((p) => { const t = $('#todayRev'); if (t) t.textContent = vnd(p.kpi.revenue); });
+  loadTodayKpi();
 }
 
 async function drawMonthly() {
@@ -356,10 +413,12 @@ async function chatSend(id, message) {
 async function runAgent(id) {
   const a = S.agents.find((x) => x.id === id); if (a) a.status = 'running';
   const d = $('#desks'); if (d) d.innerHTML = renderDesks();
+  const dl = $('#deptList'); if (dl) dl.innerHTML = renderDept();
+  if (S.o3d) S.o3d.update(S.agents);
   await post(`/api/agents/${id}/run`);
   loadAgents();
 }
-function closeDrawer() { S.drawer = null; $('#drawer').classList.remove('on'); $('#drawerBg').classList.remove('on'); }
+function closeDrawer() { if (S.drawer && S.o3d) S.o3d.resetView(); S.drawer = null; $('#drawer').classList.remove('on'); $('#drawerBg').classList.remove('on'); }
 $('#drawerBg').onclick = closeDrawer;
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDrawer(); });
 

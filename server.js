@@ -4,6 +4,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const zlib = require('zlib');
 const D = require('./lib/data');
 const A = require('./lib/agents');
 
@@ -39,10 +40,14 @@ function readBody(req) {
     req.on('end', () => ok(s));
   });
 }
-function serveFile(res, file) {
+function serveFile(res, file, req) {
   const p = path.join(PUB, file);
-  if (!p.startsWith(PUB) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) return send(res, 404, { error: 'Không tìm thấy' });
-  res.writeHead(200, { 'content-type': MIME[path.extname(p)] || 'application/octet-stream', 'cache-control': 'no-cache' });
+  if (!p.startsWith(PUB + path.sep) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) return send(res, 404, { error: 'Không tìm thấy' });
+  const ext = path.extname(p);
+  const headers = { 'content-type': MIME[ext] || 'application/octet-stream', 'cache-control': file.startsWith('vendor/') || file === 'chart.umd.js' ? 'public, max-age=604800' : 'no-cache' };
+  const gzipOk = req && /\bgzip\b/.test(req.headers['accept-encoding'] || '') && ['.js', '.css', '.html', '.svg', '.json'].includes(ext);
+  if (gzipOk) { headers['content-encoding'] = 'gzip'; headers.vary = 'Accept-Encoding'; res.writeHead(200, headers); return fs.createReadStream(p).pipe(zlib.createGzip({ level: 6 })).pipe(res); }
+  res.writeHead(200, headers);
   fs.createReadStream(p).pipe(res);
 }
 
@@ -70,7 +75,7 @@ const server = http.createServer(async (req, res) => {
     const p = url.pathname;
 
     if (p === '/healthz') return send(res, 200, { ok: true });
-    if (p === '/login' && req.method === 'GET') return serveFile(res, 'login.html');
+    if (p === '/login' && req.method === 'GET') return serveFile(res, 'login.html', req);
     if (p === '/login' && req.method === 'POST') {
       const ip = req.headers['x-forwarded-for']?.split(',')[0] || req.socket.remoteAddress;
       const a = loginAttempts.get(ip) || { n: 0, t: Date.now() };
@@ -85,7 +90,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 302, '', 'text/plain', { location: '/login?e=1' });
     }
     if (p === '/logout') return send(res, 302, '', 'text/plain', { location: '/login', 'set-cookie': 'pwh_session=; Path=/; Max-Age=0' });
-    if (['/login.css', '/favicon.svg'].includes(p)) return serveFile(res, p.slice(1));
+    if (['/login.css', '/favicon.svg'].includes(p)) return serveFile(res, p.slice(1), req);
 
     const user = currentUser(req);
     if (!user) {
@@ -110,8 +115,8 @@ const server = http.createServer(async (req, res) => {
       }
       return send(res, 404, { error: 'API không tồn tại' });
     }
-    if (p === '/' || !path.extname(p)) return serveFile(res, 'index.html');
-    return serveFile(res, p.slice(1));
+    if (p === '/' || !path.extname(p)) return serveFile(res, 'index.html', req);
+    return serveFile(res, decodeURIComponent(p.slice(1)), req);
   } catch (e) {
     console.error(e);
     send(res, 500, { error: e.message });
