@@ -52,6 +52,10 @@ function serveFile(res, file, req) {
 }
 
 const loginAttempts = new Map();
+const SEC = []; // nhật ký ra vào (lưu trong bộ nhớ)
+const UP_SINCE = Date.now();
+const maskIp = (ip) => String(ip || '').replace(/^::ffff:/, '').replace(/(\d+)\.(\d+)$/, 'x.x').replace(/:[0-9a-f]*:[0-9a-f]*$/i, ':x:x');
+function logSec(ev) { SEC.push({ ts: Date.now(), ...ev }); if (SEC.length > 200) SEC.shift(); }
 
 const API = {
   'GET /api/me': (q, u) => ({ user: u, authRequired: !!APP_PASSWORD, aiMode: A.aiMode(), model: A.model(), shops: D.SHOPS, today: D.db().today, sample: true }),
@@ -66,6 +70,8 @@ const API = {
   'GET /api/finance': (q) => D.finance(q),
   'GET /api/profit': (q) => D.profit(q),
   'GET /api/agents': () => A.list(),
+  'GET /api/cskh': () => D.customerCare(),
+  'GET /api/security': () => ({ events: SEC.slice(-40).reverse(), authRequired: !!APP_PASSWORD, upSince: UP_SINCE, failed24h: SEC.filter((e) => !e.ok && Date.now() - e.ts < 864e5).length }),
 };
 
 const server = http.createServer(async (req, res) => {
@@ -80,13 +86,15 @@ const server = http.createServer(async (req, res) => {
       const ip = req.headers['x-forwarded-for']?.split(',')[0] || req.socket.remoteAddress;
       const a = loginAttempts.get(ip) || { n: 0, t: Date.now() };
       if (Date.now() - a.t > 15 * 60e3) { a.n = 0; a.t = Date.now(); }
-      if (a.n >= 10) return send(res, 302, '', 'text/plain', { location: '/login?e=2' });
+      if (a.n >= 10) { logSec({ ok: false, user: '—', ip: maskIp(ip), note: 'Bị khóa tạm 15 phút (sai quá nhiều lần)' }); return send(res, 302, '', 'text/plain', { location: '/login?e=2' }); }
       const f = new URLSearchParams(await readBody(req));
       if (APP_PASSWORD && safeEq(f.get('user') || '', APP_USER) && safeEq(f.get('password') || '', APP_PASSWORD)) {
         loginAttempts.delete(ip);
+        logSec({ ok: true, user: APP_USER, ip: maskIp(ip), note: 'Đăng nhập thành công' });
         return send(res, 302, '', 'text/plain', { location: '/', 'set-cookie': `pwh_session=${makeToken(APP_USER)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${14 * 86400}${req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''}` });
       }
       a.n++; loginAttempts.set(ip, a);
+      logSec({ ok: false, user: String(f.get('user') || '').slice(0, 30), ip: maskIp(ip), note: 'Sai tên đăng nhập hoặc mật khẩu' });
       return send(res, 302, '', 'text/plain', { location: '/login?e=1' });
     }
     if (p === '/logout') return send(res, 302, '', 'text/plain', { location: '/login', 'set-cookie': 'pwh_session=; Path=/; Max-Age=0' });

@@ -228,14 +228,101 @@ function bunny() {
   return g;
 }
 
-// 😴 Mèo con ngủ trong ổ (trang trí)
-function sleepyKitten() {
-  const g = grp(at(Tor(0.55, 0.2, K.pink), 0, 0.15, 0), at(Cyl(0.55, 0.55, 0.1, K.pinkL), 0, 0.06, 0));
-  g.children[0].rotation.x = Math.PI / 2;
-  const k = grp(sc(Sph(0.28, K.yellow), 1.3, 0.7, 1), at(Sph(0.2, K.yellow), 0.25, 0.08, 0.1), at(rot(Cone(0.07, 0.14, K.yellow), 0, 0, -0.3), 0.32, 0.27, 0.05), at(rot(Cone(0.07, 0.14, K.yellow), 0, 0, 0.3), 0.16, 0.27, 0.15),
-    at(Box(0.06, 0.012, 0.01, K.ink), 0.3, 0.1, 0.28), at(Box(0.06, 0.012, 0.01, K.ink), 0.2, 0.1, 0.29));
-  at(k, -0.05, 0.25, 0); g.add(k);
-  g.userData.tick = (t) => { k.scale.y = 1 + Math.sin(t * 1.6) * 0.04; };
+// 😺 Mèo CSKH – thức dậy trong ổ, đeo tai nghe, cầm điện thoại trả lời khách
+function cskhCat() {
+  const g = grp(at(rot(Tor(0.6, 0.21, K.pink), Math.PI / 2, 0, 0), 0, 0.17, 0), at(Cyl(0.6, 0.6, 0.1, K.pinkL), 0, 0.06, 0));
+  const k = new THREE.Group(); at(k, 0, 0.12, 0); g.add(k);
+  k.add(at(sc(Sph(0.3, K.yellow), 1, 1.05, 0.9), 0, 0.42, 0), at(sc(Sph(0.2, K.cream), 1, 1.1, 0.6), 0, 0.38, 0.16));
+  for (const sx of [-1, 1]) k.add(at(rot(Box(0.04, 0.16, 0.02, K.yellowD), 0, 0, sx * 0.4), sx * 0.24, 0.48, 0.1));
+  const head = grp(Sph(0.25, K.yellow), at(sc(Sph(0.12, K.cream), 1.3, 0.8, 0.8), 0, -0.07, 0.17), at(Sph(0.03, K.pink), 0, -0.03, 0.25),
+    at(eye(0.045, 0x2f9e6a), -0.1, 0.04, 0.2), at(eye(0.045, 0x2f9e6a), 0.1, 0.04, 0.2),
+    at(sc(Sph(0.04, K.pinkL), 1, 0.6, 0.4), -0.16, -0.06, 0.18), at(sc(Sph(0.04, K.pinkL), 1, 0.6, 0.4), 0.16, -0.06, 0.18));
+  for (const sx of [-1, 1]) {
+    head.add(at(rot(Cone(0.09, 0.2, K.yellow), 0, 0, -sx * 0.3), sx * 0.14, 0.25, 0), at(rot(Cone(0.05, 0.12, K.pinkL), 0, 0, -sx * 0.3), sx * 0.14, 0.23, 0.04));
+    head.add(at(rot(Box(0.05, 0.02, 0.01, K.yellowD), 0, 0, sx * 0.5), sx * 0.07, 0.19, 0.2));
+    head.add(at(rot(Cyl(0.08, 0.08, 0.06, K.ink), 0, 0, Math.PI / 2), sx * 0.26, 0.0, 0)); // chụp tai nghe
+  }
+  const band = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.025, 8, 24, Math.PI), mat(K.ink)); band.position.set(0, 0.0, 0); head.add(band);
+  const mic = grp(at(rot(Cyl(0.012, 0.012, 0.22, K.ink), 0.3, 0, 1.1), 0.18, -0.1, 0.1), at(Sph(0.035, 0x14b8a6), 0.08, -0.15, 0.2)); head.add(mic);
+  at(head, 0, 0.82, 0.02); k.add(head);
+  const phone = grp(Box(0.14, 0.24, 0.025, K.ink), at(new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.2), new THREE.MeshBasicMaterial({ color: 0x5eead4 })), 0, 0, -0.014));
+  phone.children[1].rotation.y = Math.PI;
+  const pawL = at(Sph(0.07, K.cream), -0.09, 0.42, 0.3), pawR = at(Sph(0.07, K.cream), 0.09, 0.42, 0.3);
+  at(phone, 0, 0.5, 0.33); phone.rotation.x = -0.5; k.add(phone, pawL, pawR);
+  const tail = new THREE.Group(); tail.position.set(0.2, 0.25, -0.2); k.add(tail);
+  const seg = []; for (let i = 0; i < 6; i++) { const t = Sph(0.06 - i * 0.004, i % 2 ? K.yellowD : K.yellow); tail.add(t); seg.push(t); }
+  g.userData.tick = (t, sp) => {
+    pawR.position.y = 0.42 + Math.max(0, Math.sin(t * 9 * sp)) * 0.05; pawL.position.y = 0.42 + Math.max(0, Math.sin(t * 9 * sp + 1.7)) * 0.04;
+    head.rotation.z = Math.sin(t * 1.2) * 0.1; head.rotation.x = 0.25 + Math.sin(t * 2.4) * 0.05;
+    seg.forEach((m, i) => m.position.set(i * 0.08 + Math.sin(t * 2.5 + i * 0.6) * 0.03 * i, Math.sin(i * 0.5) * 0.08, -Math.sin(t * 2.5 + i * 0.5) * 0.04 * i));
+  };
+  return g;
+}
+
+// 🐯 Sếp Hổ Trắng – thắt cà vạt, chống gậy đi kiểm tra
+function tiger() {
+  const W2 = 0xf8f8fc, S2 = 0x2b2b3a;
+  const g = new THREE.Group();
+  const legs = [-1, 1].map((sx) => { const p = new THREE.Group(); p.position.set(sx * 0.16, 0.62, 0); p.add(at(Cap(0.13, 0.3, W2), 0, -0.3, 0), at(sc(Sph(0.13, W2), 1, 0.6, 1.3), 0, -0.58, 0.05), at(rot(Box(0.2, 0.03, 0.03, S2), 0, 0, 0.3), 0, -0.25, 0.12)); g.add(p); return p; });
+  const torso = new THREE.Group(); g.add(torso);
+  torso.add(at(sc(Sph(0.42, W2), 1, 1.12, 0.85), 0, 1.0, 0), at(sc(Sph(0.3, 0xfff6e8), 1, 1.1, 0.55), 0, 0.97, 0.17));
+  for (const sx of [-1, 1]) for (let i = -1; i <= 1; i++) torso.add(at(rot(Box(0.04, 0.26, 0.05, S2), 0, sx * 0.4, sx * (0.25 + i * 0.12)), sx * 0.39, 1.0 + i * 0.17, -0.05));
+  for (let i = 0; i < 3; i++) torso.add(at(rot(Box(0.3, 0.035, 0.04, S2), 0.2, 0, 0), 0, 1.25 - i * 0.14, -0.33));
+  torso.add(at(Sph(0.06, K.yellowD), 0, 1.32, 0.33), at(rot(Cone(0.08, 0.36, K.yellow), Math.PI, 0, 0), 0, 1.1, 0.35));
+  const head = grp(Sph(0.34, W2), at(sc(Sph(0.17, 0xfff6e8), 1.4, 0.85, 1), 0, -0.1, 0.24), at(sc(Sph(0.05, K.pink), 1.3, 0.8, 1), 0, -0.04, 0.38),
+    at(eye(0.055, 0x3b82f6), -0.13, 0.06, 0.27), at(eye(0.055, 0x3b82f6), 0.13, 0.06, 0.27),
+    at(rot(Box(0.13, 0.025, 0.02, S2), 0, 0, -0.25), -0.13, 0.16, 0.29), at(rot(Box(0.13, 0.025, 0.02, S2), 0, 0, 0.25), 0.13, 0.16, 0.29),
+    at(sc(Sph(0.15, W2), 1.2, 0.9, 0.9), -0.25, -0.12, 0.1), at(sc(Sph(0.15, W2), 1.2, 0.9, 0.9), 0.25, -0.12, 0.1));
+  for (let i = -1; i <= 1; i++) head.add(at(Box(0.04, 0.12 - Math.abs(i) * 0.03, 0.02, S2), i * 0.07, 0.27, 0.2));
+  for (const sx of [-1, 1]) { head.add(at(Sph(0.1, W2), sx * 0.24, 0.27, -0.02), at(sc(Sph(0.065, S2), 1, 1, 0.5), sx * 0.24, 0.28, -0.07)); for (const k of [-1, 1]) head.add(at(rot(Box(0.12, 0.025, 0.02, S2), 0, 0, k * 0.2), sx * 0.32, k * 0.05, 0.12)); }
+  at(head, 0, 1.72, 0.02); g.add(head);
+  const armL = new THREE.Group(); armL.position.set(-0.4, 1.28, -0.05); armL.add(at(Cap(0.09, 0.28, W2), 0, -0.22, 0)); armL.rotation.set(0.6, 0, -0.25); g.add(armL);
+  const armR = new THREE.Group(); armR.position.set(0.4, 1.28, 0); armR.add(at(Cap(0.09, 0.28, W2), 0, -0.22, 0), at(Sph(0.1, W2), 0, -0.42, 0)); g.add(armR);
+  const cane = grp(at(Cyl(0.028, 0.028, 1.05, 0x7a4a26), 0, -0.52, 0), at(new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.03, 8, 16, Math.PI), mat(K.yellow, { metalness: 0.5, roughness: 0.3 })), -0.09, 0.0, 0), at(Sph(0.035, K.yellow, { metalness: 0.5 }), 0, -1.05, 0));
+  cane.position.set(0, -0.42, 0.05); armR.add(cane);
+  const tail = new THREE.Group(); tail.position.set(0, 0.8, -0.32); g.add(tail);
+  const tseg = []; for (let i = 0; i < 8; i++) { const m = Sph(0.07, i % 2 ? S2 : W2); tail.add(m); tseg.push(m); }
+  g.userData.tick = (t, walking, tapping) => {
+    const w = walking ? Math.sin(t * 7) : 0;
+    legs[0].rotation.x = w * 0.5; legs[1].rotation.x = -w * 0.5;
+    torso.position.y = walking ? Math.abs(Math.sin(t * 7)) * 0.04 : 0; head.position.y = 1.72 + torso.position.y;
+    armR.rotation.x = walking ? -w * 0.35 : tapping ? -0.3 + Math.max(0, Math.sin(t * 6)) * -0.25 : -0.2;
+    head.rotation.x = tapping ? 0.15 + Math.sin(t * 3) * 0.12 : 0; head.rotation.y = tapping ? Math.sin(t * 1.3) * 0.2 : 0;
+    tseg.forEach((m, i) => m.position.set(Math.sin(t * 2 + i * 0.5) * 0.04 * i, 0.06 * i * (i > 4 ? 1.4 : 0.6), -0.09 * i));
+  };
+  return g;
+}
+
+// 🐺 Sói bảo vệ – mũ bảo vệ, đèn pin
+function wolf() {
+  const F = 0x7d8aa3, L = 0xe4e8f0, N = 0x24305e;
+  const g = new THREE.Group();
+  const legs = [-1, 1].map((sx) => { const p = new THREE.Group(); p.position.set(sx * 0.15, 0.6, 0); p.add(at(Cap(0.12, 0.3, N), 0, -0.28, 0), at(sc(Sph(0.12, K.ink), 1, 0.6, 1.35), 0, -0.56, 0.05)); g.add(p); return p; });
+  const torso = grp(at(sc(Sph(0.38, N), 1, 1.15, 0.85), 0, 1.0, 0), at(sc(Sph(0.2, L), 1, 1.1, 0.5), 0, 1.12, 0.25), at(new THREE.Mesh(new THREE.OctahedronGeometry(0.07), mat(K.yellow, { metalness: 0.6, roughness: 0.3 })), 0.17, 1.18, 0.32), at(Box(0.62, 0.06, 0.55, K.ink), 0, 0.8, 0));
+  g.add(torso);
+  const head = grp(Sph(0.3, F), at(rot(sc(Cap(0.11, 0.22, L), 1, 1, 1), Math.PI / 2, 0, 0), 0, -0.07, 0.3), at(Sph(0.055, K.ink, { roughness: 0.3 }), 0, -0.03, 0.52),
+    at(eye(0.045, 0xf59e0b), -0.11, 0.06, 0.24), at(eye(0.045, 0xf59e0b), 0.11, 0.06, 0.24),
+    at(rot(Box(0.1, 0.022, 0.02, K.ink), 0, 0, 0.3), -0.11, 0.13, 0.26), at(rot(Box(0.1, 0.022, 0.02, K.ink), 0, 0, -0.3), 0.11, 0.13, 0.26),
+    at(sc(Sph(0.12, L), 1, 1.2, 0.8), -0.18, -0.1, 0.12), at(sc(Sph(0.12, L), 1, 1.2, 0.8), 0.18, -0.1, 0.12));
+  for (const sx of [-1, 1]) head.add(at(rot(Cone(0.09, 0.26, F), -0.15, 0, -sx * 0.2), sx * 0.17, 0.33, -0.04), at(rot(Cone(0.05, 0.15, K.pinkL), -0.15, 0, -sx * 0.2), sx * 0.17, 0.31, 0.0));
+  const cap = grp(at(Cyl(0.27, 0.3, 0.16, N), 0, 0.24, 0), at(Cyl(0.29, 0.29, 0.03, K.yellow), 0, 0.17, 0), at(sc(Cyl(0.24, 0.24, 0.025, K.ink), 1, 1, 0.6), 0, 0.17, 0.22), at(new THREE.Mesh(new THREE.OctahedronGeometry(0.05), mat(K.yellow, { metalness: 0.6 })), 0, 0.26, 0.27));
+  head.add(cap);
+  at(head, 0, 1.62, 0.02); g.add(head);
+  const armL = new THREE.Group(); armL.position.set(-0.38, 1.25, 0); armL.add(at(Cap(0.085, 0.26, N), 0, -0.2, 0), at(Sph(0.09, F), 0, -0.4, 0)); armL.rotation.z = -0.15; g.add(armL);
+  const armR = new THREE.Group(); armR.position.set(0.38, 1.25, 0.05); armR.add(at(Cap(0.085, 0.26, N), 0, -0.2, 0), at(Sph(0.09, F), 0, -0.4, 0)); armR.rotation.x = -1.0; g.add(armR);
+  const torch = grp(rot(Cyl(0.04, 0.05, 0.26, K.ink), Math.PI / 2, 0, 0), at(rot(Cyl(0.06, 0.06, 0.03, 0xfff3b0), Math.PI / 2, 0, 0), 0, 0, 0.14));
+  const beam = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.8, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff3a0, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide }));
+  beam.rotation.x = -Math.PI / 2; beam.position.z = 1.05; torch.add(beam);
+  torch.position.set(0, -0.42, 0.08); torch.rotation.x = 1.0 - 0.35; armR.add(torch);
+  const tail = grp(at(rot(sc(Sph(0.15, F), 0.8, 0.8, 2.2), 0.6, 0, 0), 0, 0, -0.18), at(sc(Sph(0.09, L), 0.8, 0.8, 1), 0, -0.18, -0.45)); tail.position.set(0, 0.78, -0.3); g.add(tail);
+  g.userData.tick = (t, walking, scan) => {
+    const w = walking ? Math.sin(t * 6.5) : 0;
+    legs[0].rotation.x = w * 0.5; legs[1].rotation.x = -w * 0.5; armL.rotation.x = -w * 0.4;
+    torso.position.y = walking ? Math.abs(w) * 0.03 : 0; head.position.y = 1.62 + torso.position.y;
+    head.rotation.y = scan ? Math.sin(t * 1.4) * 0.6 : Math.sin(t * 0.7) * 0.1;
+    armR.rotation.y = scan ? Math.sin(t * 1.4) * 0.5 : 0;
+    tail.rotation.y = Math.sin(t * 4) * 0.4;
+  };
   return g;
 }
 
@@ -263,7 +350,7 @@ export function mount(container, opts = {}) {
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(34, W() / H(), 0.1, 200);
-  const HOME = { pos: new THREE.Vector3(13.2, 12.6, 16.2), target: new THREE.Vector3(0, 0, 0.6) };
+  const HOME = { pos: new THREE.Vector3(13.2, 13.4, 17.4), target: new THREE.Vector3(0, 0, 1.3) };
   const TOP = { pos: new THREE.Vector3(0, 31, 0.6), target: new THREE.Vector3(0, 0, 0.3) };
   const BASE_HOME = HOME.pos.clone(), BASE_TOP = TOP.pos.clone();
   const fitDist = () => { const k = Math.min(1.75, Math.max(1, 1.62 / (W() / H()))); HOME.pos.copy(BASE_HOME).sub(HOME.target).multiplyScalar(k).add(HOME.target); TOP.pos.copy(BASE_TOP).multiplyScalar(Math.min(1.9, Math.max(1, 1.45 / (W() / H())))); };
@@ -356,6 +443,7 @@ export function mount(container, opts = {}) {
     'ads': { x: -6.8, z: 1.3, color: 0xe85e9c },
     'admin-san': { x: -0.6, z: 1, color: 0x6e61ef },
     'kho': { x: 6.2, z: 1.3, color: 0xff8a3d },
+    'cskh': { x: 9, z: 4.9, color: 0x14b8a6 },
   };
   const REPORT = { x: 2.4, z: 5.2 };
   const SHOPS = [{ x: -9.4, z: 4.4 }, { x: -8.4, z: 6.3 }, { x: -6.2, z: 6.6 }];
@@ -369,6 +457,7 @@ export function mount(container, opts = {}) {
   const ticks = []; // [fn(t, dt)]
   const pickables = [];
   const speed = Object.fromEntries(Object.keys(Z).map((k) => [k, 1]));
+  const baseSpeed = Object.fromEntries(Object.keys(Z).map((k) => [k, 1]));
   function tag(obj, id) { obj.traverse((o) => { o.userData.agent = id; }); pickables.push(obj); }
 
   // 🐕 Trợ lý Tổng hợp
@@ -503,15 +592,97 @@ export function mount(container, opts = {}) {
     ticks.push((t) => { bag.position.y = 0.98 + Math.abs(Math.sin(t * 2 + i)) * 0.08; });
   });
   // trang trí
-  [[-10.3, -6.7, 1.2], [10.3, -6.7, 1.1], [10.3, 6.6, 1], [-3.2, -6.7, 0.8], [3.4, -6.7, 0.8]].forEach(([x, z, s]) => scene.add(at(plant(s), x, 0, z)));
-  const kitten = sleepyKitten(); at(kitten, 9, 0, 5); scene.add(kitten); ticks.push((t) => kitten.userData.tick(t));
-  const zzz = []; for (let i = 0; i < 3; i++) { const d = document.createElement('div'); d.className = 'o3-zzz'; d.textContent = 'z'; const o = new CSS2DObject(d); scene.add(o); zzz.push({ o, d }); }
-  ticks.push((t) => zzz.forEach(({ o, d }, i) => { const u = (t * 0.35 + i / 3) % 1; o.position.set(9.2 + u * 0.5, 0.8 + u * 1.1, 5); d.style.opacity = String(1 - u); d.style.fontSize = 10 + u * 12 + 'px'; }));
+  // 😺 CSKH: mèo trong ổ + bong bóng chat
+  {
+    const p = Z['cskh'];
+    const g = new THREE.Group();
+    const kc = cskhCat(); g.add(kc);
+    const sign = canvasTex(360, 120, (ctx, w, h) => { ctx.fillStyle = '#14b8a6'; roundRect(ctx, 0, 0, w, h, 26); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = '800 52px "Baloo 2", Roboto'; ctx.fillText('💬 Shopee chat', 22, 80); });
+    const board = grp(at(new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.4), new THREE.MeshBasicMaterial({ map: sign, transparent: true })), 0, 1.45, 0), at(Cyl(0.03, 0.03, 1.25, K.ink), 0, 0.62, -0.02));
+    at(board, -0.25, 0, -1.1); g.add(board);
+    at(g, p.x, 0, p.z); g.rotation.y = -0.35; scene.add(g); tag(g, 'cskh');
+    const icons = ['💬', '❤️', '⭐', '✅', '📦', '😻'];
+    const bubbles = [0, 1, 2].map(() => { const d = document.createElement('div'); d.className = 'o3-bubble'; const o = new CSS2DObject(d); scene.add(o); return { o, d, last: -1 }; });
+    ticks.push((t) => {
+      kc.userData.tick(t, speed['cskh']);
+      bubbles.forEach((b, i) => {
+        const u = (t * 0.28 * speed['cskh'] + i / 3) % 1; const cyc = Math.floor(t * 0.28 * speed['cskh'] + i / 3);
+        if (cyc !== b.last) { b.last = cyc; b.d.textContent = icons[(cyc * 3 + i) % icons.length]; }
+        b.o.position.set(p.x + 0.15 + Math.sin(u * 6 + i) * 0.25, 1.3 + u * 1.3, p.z + 0.2); b.d.style.opacity = String(u < 0.15 ? u / 0.15 : 1 - (u - 0.15) / 0.85);
+      });
+    });
+  }
+  // 🐺 Chốt bảo vệ + thanh chắn + sói tuần tra
+  {
+    const BX = -4.15, BZ = 6.45;
+    const signTex = canvasTex(320, 100, (ctx, w, h) => { ctx.fillStyle = '#24305e'; roundRect(ctx, 0, 0, w, h, 20); ctx.fill(); ctx.fillStyle = '#ffc93c'; ctx.font = '800 54px "Baloo 2", Roboto'; ctx.fillText('🐺 BẢO VỆ', 18, 72); });
+    const booth = grp(at(Box(1.05, 1.45, 1.0, K.white), 0, 0.73, 0), at(Box(1.25, 0.1, 1.2, K.purple), 0, 1.5, 0), at(Box(1.27, 0.05, 1.22, K.yellow), 0, 1.43, 0),
+      at(new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.45), new THREE.MeshStandardMaterial({ color: 0xbfe7ff, roughness: 0.2 })), 0, 0.95, 0.505),
+      at(new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.28), new THREE.MeshBasicMaterial({ map: signTex, transparent: true })), 0, 1.72, 0.12),
+      at(Box(1.1, 0.08, 0.3, K.purpleL), 0, 0.62, 0.62));
+    booth.children[4].rotation.x = -0.1;
+    at(booth, BX, 0, BZ); scene.add(booth);
+    const post = grp(at(Cyl(0.08, 0.1, 0.85, K.ink), 0, 0.42, 0), at(Box(0.25, 0.25, 0.25, K.yellow), 0, 0.85, 0));
+    at(post, BX + 0.75, 0, BZ + 0.45); scene.add(post);
+    const arm = new THREE.Group(); arm.position.set(BX + 0.75, 0.87, BZ + 0.45);
+    for (let i = 0; i < 6; i++) arm.add(at(Box(0.3, 0.08, 0.08, i % 2 ? K.ink : K.yellow), 0.2 + i * 0.3, 0, 0));
+    arm.add(at(Sph(0.06, K.red), 1.95, 0.02, 0)); scene.add(arm);
+    const wf = wolf(); scene.add(wf); tag(wf, 'guard');
+    const wLbl = document.createElement('div'); wLbl.className = 'o3-label guard'; wLbl.innerHTML = '<i class="d" style="background:#3ddc84"></i><span>🐺 Bảo vệ Sói</span>';
+    wLbl.addEventListener('click', (e) => { e.stopPropagation(); onPick('guard'); });
+    const wl = new CSS2DObject(wLbl); wl.position.set(0, 2.35, 0); wf.add(wl);
+    const A1 = new THREE.Vector3(-2.9, 0, 6.05), A2 = new THREE.Vector3(-0.3, 0, 6.15);
+    ticks.push((t) => {
+      const cyc = 16, u = (t % cyc) / cyc;
+      let pos, walking = true, scan = false, dir = 1;
+      if (u < 0.3) pos = A1.clone().lerp(A2, u / 0.3);
+      else if (u < 0.5) { pos = A2.clone(); walking = false; scan = true; }
+      else if (u < 0.8) { pos = A2.clone().lerp(A1, (u - 0.5) / 0.3); dir = -1; }
+      else { pos = A1.clone(); walking = false; scan = true; dir = -1; }
+      wf.position.copy(pos);
+      const face = walking ? (dir > 0 ? Math.PI / 2 : -Math.PI / 2) : 0.15;
+      wf.rotation.y += (face - wf.rotation.y) * 0.08;
+      wf.userData.tick(t, walking, scan);
+      const g2 = (t % 9) / 9; arm.rotation.z = g2 < 0.1 ? (g2 / 0.1) * 1.25 : g2 < 0.35 ? 1.25 : g2 < 0.45 ? 1.25 * (1 - (g2 - 0.35) / 0.1) : 0;
+    });
+  }
+  // 🐯 Sếp Hổ Trắng đi kiểm tra từng bàn
+  const boss = tiger(); scene.add(boss); tag(boss, 'boss');
+  const bLbl = document.createElement('div'); bLbl.className = 'o3-label boss'; bLbl.innerHTML = '<span>🐯 Sếp Hổ Trắng</span><em></em>';
+  bLbl.addEventListener('click', (e) => { e.stopPropagation(); onPick('boss'); });
+  const bl = new CSS2DObject(bLbl); bl.position.set(0, 2.55, 0); boss.add(bl);
+  const TOUR = [['tong-hop', 0, -2.55], ['ke-toan', 5.2, -2.25], ['kho', 4.3, 2.95], ['cskh', 7.35, 3.35], ['admin-san', -0.6, 2.95], ['ads', -4.9, 2.95], ['thi-truong', -5.1, -2.2]]
+    .map(([id, x, z]) => ({ id, p: new THREE.Vector3(x, 0, z) }));
+  const NAMES = Object.fromEntries(agents.map((a) => [a.id, a.name]));
+  const tour = { i: 0, phase: 'walk', from: TOUR[TOUR.length - 1].p.clone(), u: 0, wait: 0 };
+  boss.position.copy(tour.from);
+  const bossNear = {};
+  ticks.push((t, dt) => {
+    const tgt = TOUR[tour.i];
+    let walking = false, tapping = false;
+    if (tour.phase === 'walk') {
+      const len = tour.from.distanceTo(tgt.p) || 1;
+      tour.u = Math.min(1, tour.u + (dt * 1.25) / len);
+      boss.position.lerpVectors(tour.from, tgt.p, tour.u);
+      const dx = tgt.p.x - tour.from.x, dz = tgt.p.z - tour.from.z;
+      const want = Math.atan2(dx, dz); let dr = want - boss.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); boss.rotation.y += dr * Math.min(1, dt * 6);
+      walking = true;
+      if (tour.u >= 1) { tour.phase = 'inspect'; tour.wait = 2.6; bLbl.querySelector('em').textContent = ' · đang xem ' + (NAMES[tgt.id] || ''); }
+    } else {
+      const z = Z[tgt.id]; const want = Math.atan2(z.x - boss.position.x, z.z - boss.position.z);
+      let dr = want - boss.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); boss.rotation.y += dr * Math.min(1, dt * 5);
+      tapping = true; tour.wait -= dt;
+      if (tour.wait <= 0) { tour.phase = 'walk'; tour.from = tgt.p.clone(); tour.u = 0; tour.i = (tour.i + 1) % TOUR.length; bLbl.querySelector('em').textContent = ''; }
+    }
+    boss.userData.tick(t, walking, tapping);
+    for (const id of Object.keys(Z)) { const z = Z[id]; bossNear[id] = Math.hypot(boss.position.x - z.x, boss.position.z - z.z) < 3.3; speed[id] = (baseSpeed[id] || 1) * (bossNear[id] ? 1.8 : 1); }
+  });
+  [[-10.3, -6.7, 1.2], [10.3, -6.7, 1.1], [10.45, 7.05, 0.9], [-3.2, -6.7, 0.8], [3.4, -6.7, 0.8]].forEach(([x, z, s]) => scene.add(at(plant(s), x, 0, z)));
   const ball = Sph(0.18, K.pink); scene.add(ball);
   const stripe = at(Tor(0.18, 0.03, K.yellow), 0, 0, 0); ball.add(stripe);
-  ticks.push((t) => { const a = t * 0.5; ball.position.set(-2.8 + Math.cos(a) * 1.3, 0.18 + Math.abs(Math.sin(t * 3)) * 0.18, 5 + Math.sin(a) * 0.8); ball.rotation.z -= 0.08; ball.rotation.x += 0.05; });
-  scene.add(at(rot(Cap(0.05, 0.35, K.white), 0, 0, Math.PI / 2), 7.8, 0.06, 6.2), at(Sph(0.08, K.white), 7.55, 0.06, 6.15), at(Sph(0.08, K.white), 7.55, 0.06, 6.27), at(Sph(0.08, K.white), 8.05, 0.06, 6.15), at(Sph(0.08, K.white), 8.05, 0.06, 6.27));
-  scene.add(at(Cyl(0.3, 0.22, 0.16, K.purple), 10, 0.08, 3.6), at(sc(Sph(0.24, 0x8b5e3c), 1, 0.25, 1), 10, 0.16, 3.6));
+  ticks.push((t) => { const a = t * 0.5; ball.position.set(5.0 + Math.cos(a) * 1.1, 0.18 + Math.abs(Math.sin(t * 3)) * 0.18, 5.75 + Math.sin(a) * 0.6); ball.rotation.z -= 0.08; ball.rotation.x += 0.05; });
+  scene.add(at(rot(Cap(0.05, 0.35, K.white), 0, 0, Math.PI / 2), 6.7, 0.06, 6.9), at(Sph(0.08, K.white), 6.45, 0.06, 6.85), at(Sph(0.08, K.white), 6.45, 0.06, 6.97), at(Sph(0.08, K.white), 6.95, 0.06, 6.85), at(Sph(0.08, K.white), 6.95, 0.06, 6.97));
+  scene.add(at(Cyl(0.3, 0.22, 0.16, K.purple), 10.2, 0.08, 3.4), at(sc(Sph(0.24, 0x8b5e3c), 1, 0.25, 1), 10.2, 0.16, 3.4));
 
   // ---- dây chuyền dữ liệu ----
   const flows = new THREE.Group(); scene.add(flows);
@@ -521,6 +692,7 @@ export function mount(container, opts = {}) {
     ['admin-san', 'kho', 0x6e61ef], ['admin-san', 'ke-toan', 0x6e61ef], ['thi-truong', 'ads', 0x3bb273],
     ['thi-truong', 'tong-hop', 0x3bb273], ['ads', 'tong-hop', 0xe85e9c], ['admin-san', 'tong-hop', 0x6e61ef],
     ['kho', 'tong-hop', 0xff8a3d], ['ke-toan', 'tong-hop', 0x2fa4e7], ['tong-hop', 'report', 0xf5b82e],
+    ['shop2', 'cskh', K.shopee], ['cskh', 'admin-san', 0x14b8a6], ['cskh', 'tong-hop', 0x14b8a6],
   ];
   const flowObjs = FLOWS.map(([a, b, color], i) => {
     const p0 = A(a), p2 = A(b); const mid = p0.clone().lerp(p2, 0.5); mid.y += 1.4 + p0.distanceTo(p2) * 0.12;
@@ -546,8 +718,8 @@ export function mount(container, opts = {}) {
     if (onClick) el.addEventListener('click', (e) => { e.stopPropagation(); onClick(); });
     const o = new CSS2DObject(el); o.position.copy(pos); scene.add(o); return el;
   }
-  const LABEL_Y = { 'tong-hop': 3.25, 'thi-truong': 3.55, 'ke-toan': 2.75, 'ads': 2.75, 'admin-san': 2.45, 'kho': 2.75 };
-  const EMO = { 'tong-hop': '🐕', 'thi-truong': '🦉', 'ke-toan': '🐰', 'ads': '🦜', 'admin-san': '🐈', 'kho': '🐹' };
+  const LABEL_Y = { 'tong-hop': 3.25, 'thi-truong': 3.55, 'ke-toan': 2.75, 'ads': 2.75, 'admin-san': 2.45, 'kho': 2.75, 'cskh': 2.35 };
+  const EMO = { 'tong-hop': '🐕', 'thi-truong': '🦉', 'ke-toan': '🐰', 'ads': '🦜', 'admin-san': '🐈', 'kho': '🐹', 'cskh': '😺' };
   agents.forEach((a) => {
     if (!Z[a.id]) return;
     labelEls[a.id] = makeLabel(`<i class="d"></i><span>${EMO[a.id]} ${esc(a.name)}${a.lead ? ' 👑' : ''}</span><em></em>`, 'o3-label' + (a.lead ? ' lead' : ''), new THREE.Vector3(Z[a.id].x, LABEL_Y[a.id], Z[a.id].z), () => onPick(a.id));
@@ -561,7 +733,7 @@ export function mount(container, opts = {}) {
       el.classList.remove('st-ok', 'st-error', 'st-running', 'st-idle'); el.classList.add('st-' + a.status);
       el.querySelector('em').textContent = a.status === 'running' ? ' · đang làm…' : a.status === 'error' ? ' · ⚠️ lỗi' : '';
       el.title = a.status === 'error' ? 'Lỗi lần chạy gần nhất: ' + (a.lastError || '') : a.role;
-      speed[a.id] = a.status === 'running' ? 2.6 : 1;
+      baseSpeed[a.id] = a.status === 'running' ? 2.6 : 1;
     });
   }
   update(agents);
@@ -619,6 +791,8 @@ export function mount(container, opts = {}) {
     resetView: () => flyTo(HOME),
     topView: () => flyTo(TOP),
     setFlows: (on) => { flows.visible = on; },
+    focusAt: (x, z) => flyTo({ pos: new THREE.Vector3(x + 3, 4.2, z + 4.8), target: new THREE.Vector3(x, 1, z) }),
+    focusBoss: () => flyTo({ pos: new THREE.Vector3(boss.position.x + 2.6, 3.6, boss.position.z + 4), target: new THREE.Vector3(boss.position.x, 1.2, boss.position.z) }),
     focus: (id) => { const p = Z[id]; if (p) flyTo({ pos: new THREE.Vector3(p.x + 3.2, 4.6, p.z + 5.2), target: new THREE.Vector3(p.x, 1.1, p.z) }); },
     dispose() {
       alive = false; cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); controls.dispose();

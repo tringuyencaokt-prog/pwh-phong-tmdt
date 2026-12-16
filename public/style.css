@@ -237,3 +237,9 @@ table.t tfoot td { font-weight: 700; background: var(--purple-ll); }
 .o3-label.podium { background: #fff; color: var(--purple-d); border: 1.5px solid #d2ccfa; }
 .o3-shop { pointer-events: none; background: #ee4d2d; color: #fff; font: 600 11px/1.2 var(--font); padding: 4px 9px; border-radius: 8px; white-space: nowrap; box-shadow: 0 3px 8px rgba(238, 77, 45, .35); }
 .o3-zzz { pointer-events: none; font: 800 14px var(--display); color: var(--purple); }
+
+#toast { position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 20px); background: var(--ink); color: #fff; padding: 11px 18px; border-radius: 14px; font-size: 13.5px; box-shadow: 0 10px 30px rgba(31, 27, 58, .3); opacity: 0; pointer-events: none; transition: all .25s; z-index: 60; max-width: 90vw; }
+#toast.on { opacity: 1; transform: translate(-50%, 0); }
+.o3-label.boss { background: linear-gradient(90deg, #1f1b3a, #3d3399); box-shadow: 0 0 0 2px #fff, 0 4px 12px rgba(31, 27, 58, .3); }
+.o3-label.guard { background: #33405a; }
+.o3-bubble { pointer-events: none; font-size: 18px; filter: drop-shadow(0 2px 3px rgba(0,0,0,.15)); }
