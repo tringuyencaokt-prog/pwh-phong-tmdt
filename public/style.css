@@ -243,3 +243,6 @@ table.t tfoot td { font-weight: 700; background: var(--purple-ll); }
 .o3-label.boss { background: linear-gradient(90deg, #1f1b3a, #3d3399); box-shadow: 0 0 0 2px #fff, 0 4px 12px rgba(31, 27, 58, .3); }
 .o3-label.guard { background: #33405a; }
 .o3-bubble { pointer-events: none; font-size: 18px; filter: drop-shadow(0 2px 3px rgba(0,0,0,.15)); }
+
+.langbtn { cursor: pointer; background: var(--ink); color: #fff; border-color: var(--ink); font-weight: 600; }
+.langbtn:hover { background: var(--purple-d); border-color: var(--purple-d); }

@@ -7,6 +7,7 @@ const crypto = require('crypto');
 const zlib = require('zlib');
 const D = require('./lib/data');
 const A = require('./lib/agents');
+const { localize } = require('./lib/i18n');
 
 const PORT = process.env.PORT || 3000;
 const APP_USER = process.env.APP_USER || 'pwh';
@@ -69,7 +70,7 @@ const API = {
   'GET /api/market': () => D.market(),
   'GET /api/finance': (q) => D.finance(q),
   'GET /api/profit': (q) => D.profit(q),
-  'GET /api/agents': () => A.list(),
+  'GET /api/agents': (q, u, lang) => A.list(lang),
   'GET /api/cskh': () => D.customerCare(),
   'GET /api/security': () => ({ events: SEC.slice(-40).reverse(), authRequired: !!APP_PASSWORD, upSince: UP_SINCE, failed24h: SEC.filter((e) => !e.ok && Date.now() - e.ts < 864e5).length }),
 };
@@ -100,6 +101,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/logout') return send(res, 302, '', 'text/plain', { location: '/login', 'set-cookie': 'pwh_session=; Path=/; Max-Age=0' });
     if (['/login.css', '/favicon.svg'].includes(p)) return serveFile(res, p.slice(1), req);
 
+    const lang = cookies(req).lang === 'en' ? 'en' : 'vi';
     const user = currentUser(req);
     if (!user) {
       if (p.startsWith('/api/')) return send(res, 401, { error: 'Chưa đăng nhập' });
@@ -108,17 +110,17 @@ const server = http.createServer(async (req, res) => {
 
     if (p.startsWith('/api/')) {
       const key = `${req.method} ${p}`;
-      if (API[key]) return send(res, 200, API[key](q, user));
+      if (API[key]) return send(res, 200, localize(API[key](q, user, lang), lang));
       const m = p.match(/^\/api\/agents\/([\w-]+)(?:\/(chat|run|clear))?$/);
       if (m) {
         const [, id, action] = m;
-        if (!action && req.method === 'GET') { const a = A.get(id); return a ? send(res, 200, a) : send(res, 404, { error: 'Không có nhân viên này' }); }
+        if (!action && req.method === 'GET') { const a = A.get(id, lang); return a ? send(res, 200, a) : send(res, 404, { error: 'Không có nhân viên này' }); }
         if (req.method === 'POST' && action === 'clear') { A.clear(id); return send(res, 200, { ok: true }); }
         if (req.method === 'POST' && (action === 'chat' || action === 'run')) {
           let body = {};
           try { body = JSON.parse((await readBody(req)) || '{}'); } catch { /* bỏ qua */ }
           const msg = action === 'run' ? '' : String(body.message || '').slice(0, 4000);
-          return send(res, 200, await A.ask(id, msg, { isRun: action === 'run' }));
+          return send(res, 200, await A.ask(id, msg, { isRun: action === 'run', lang }));
         }
       }
       return send(res, 404, { error: 'API không tồn tại' });

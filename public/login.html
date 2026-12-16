@@ -22,25 +22,39 @@
     button:active { transform: translateY(2px); box-shadow: none; }
     .err { background: #fdecec; color: #b42328; border-radius: 10px; padding: 8px 10px; font-size: 13px; margin-bottom: 8px; display: none; }
     .foot { margin-top: 16px; font-size: 12px; color: #6b6890; }
+    .lang { position: fixed; top: 16px; right: 16px; width: auto; margin: 0; padding: 8px 14px; border-radius: 999px; background: rgba(255,255,255,.95); box-shadow: none; font-size: 13px; }
   </style>
 </head>
 <body>
   <div class="paw" style="left:6%;top:10%">🐾</div><div class="paw" style="right:8%;top:18%">🐾</div><div class="paw" style="left:14%;bottom:8%">🐾</div><div class="paw" style="right:16%;bottom:14%">🐾</div>
   <form class="box" method="post" action="/login">
     <img src="https://pwh.vn/cdn/shop/files/Logo-Final.png?v=1737115623&width=400" alt="Pet's Warehouse" onerror="this.style.display='none'" />
-    <h1>Phòng TMĐT</h1>
-    <p class="sub">Đăng nhập để gặp đội nhân viên AI của Pet's Warehouse 🐶🐱</p>
+    <h1 id="h1">Phòng TMĐT</h1>
+    <p class="sub" id="sub">Đăng nhập để gặp đội nhân viên AI của Pet's Warehouse 🐶🐱</p>
     <div class="err" id="err"></div>
-    <label for="user">Tên đăng nhập</label>
+    <label for="user" id="lu">Tên đăng nhập</label>
     <input id="user" name="user" autocomplete="username" required />
-    <label for="password">Mật khẩu</label>
+    <label for="password" id="lp">Mật khẩu</label>
     <input id="password" name="password" type="password" autocomplete="current-password" required />
-    <button type="submit">Vào văn phòng ➤</button>
-    <div class="foot">Boss cần gì, Sen đều có 🐾</div>
+    <button type="submit" id="go">Vào văn phòng ➤</button>
+    <div class="foot" id="ft">Boss cần gì, Sen đều có 🐾</div>
   </form>
+  <button type="button" id="lang" class="lang"></button>
   <script>
+    const EN = /(?:^|;\s*)lang=en/.test(document.cookie);
+    const $ = (id) => document.getElementById(id);
+    if (EN) {
+      document.documentElement.lang = 'en';
+      document.title = "Sign in · Pet's Warehouse E-commerce Office";
+      $('h1').textContent = 'E-commerce Office';
+      $('sub').textContent = "Sign in to meet the Pet's Warehouse AI team 🐶🐱";
+      $('lu').textContent = 'Username'; $('lp').textContent = 'Password';
+      $('go').textContent = 'Enter the office ➤'; $('ft').textContent = 'Whatever pets need, we have 🐾';
+    }
     const e = new URLSearchParams(location.search).get('e');
-    if (e) { const el = document.getElementById('err'); el.style.display = 'block'; el.textContent = e === '2' ? 'Sai quá nhiều lần, thử lại sau 15 phút.' : 'Sai tên đăng nhập hoặc mật khẩu.'; }
+    if (e) { const el = $('err'); el.style.display = 'block'; el.textContent = e === '2' ? (EN ? 'Too many attempts, try again in 15 minutes.' : 'Sai quá nhiều lần, thử lại sau 15 phút.') : (EN ? 'Wrong username or password.' : 'Sai tên đăng nhập hoặc mật khẩu.'); }
+    $('lang').textContent = EN ? '🇻🇳 Tiếng Việt' : '🇬🇧 English';
+    $('lang').onclick = () => { document.cookie = `lang=${EN ? 'vi' : 'en'}; path=/; max-age=31536000; samesite=lax`; location.reload(); };
   </script>
 </body>
 </html>

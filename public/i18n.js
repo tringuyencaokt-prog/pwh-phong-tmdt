@@ -1,0 +1,148 @@
+/* Chuyển ngôn ngữ Tiếng Việt ⇄ English
+   - Lưu lựa chọn trong cookie "lang" (server cũng đọc để trả dữ liệu & AI đúng ngôn ngữ)
+   - Ở chế độ EN: tự dịch mọi chữ trên giao diện (kể cả phần mới hiện ra) */
+(function () {
+  const m = document.cookie.match(/(?:^|;\s*)lang=(en|vi)/);
+  const LANG = m ? m[1] : 'vi';
+  window.LANG = LANG;
+  window.LOC = LANG === 'en' ? 'en-US' : 'vi-VN';
+  window.DEC = LANG === 'en' ? '.' : ',';
+  document.documentElement.lang = LANG;
+
+  // khớp nguyên cả đoạn chữ
+  const EXACT = {
+    'Văn phòng': 'Office', 'Đơn hàng': 'Orders', 'Ads theo giờ': 'Hourly Ads', 'Thị trường': 'Market', 'Kho': 'Warehouse', 'CSKH': 'Care', 'Lợi nhuận': 'Profit',
+    'đăng nhập': 'disabled', '🔓 Chưa bật': '🔓 Login', 'Đăng xuất': 'Log out', 'Từ': 'From', 'đến': 'to', 'Gửi': 'Send', 'Tất cả': 'All', 'Ngày': 'Date', 'Shop': 'Shop',
+    'Chờ': 'Waiting', 'Loại': 'Type', 'Sao': 'Stars', 'Biên': 'Margin', 'Thiếu': 'Short', 'Ổn': 'OK', 'Đạt': 'On target', 'Chưa': 'Not yet', 'Chi phí': 'Spend', 'Doanh thu': 'Revenue',
+    'Doanh số': 'Revenue', 'Quảng cáo': 'Ads', 'Phản hồi': 'Reply', 'Nhận xét': 'Verdict', 'Sản phẩm': 'Product', 'Trạng thái': 'Status', 'Thời gian': 'Time', 'Hạng': 'Rank', 'Số đơn': 'Orders',
+    'Kết quả': 'Result', 'Tài khoản': 'Account', 'Tin nhắn': 'Message', 'Nội dung': 'Review', 'Dự kiến': 'Expected', 'Thực nhận': 'Received', 'Mã đơn': 'Order ID', 'Giá vốn': 'COGS',
+    'Phí sàn': 'Platform fees', 'Đóng gói': 'Packaging', 'Chiến dịch': 'Campaigns', 'Tồn kho': 'In stock', 'Đang về': 'Incoming', 'Sắp hết': 'Running low', 'đang bật': 'on', 'CHƯA BẬT': 'NOT ENABLED',
+    'Hôm nay': 'Today', 'Hôm qua': 'Yesterday', 'Tháng này': 'This month', 'Tháng trước': 'Last month', '7 ngày': '7 days', '30 ngày': '30 days', 'tắt': 'off', 'bật': 'on',
+  };
+  // thay cụm từ bên trong chữ (cụm dài thay trước)
+  const PHRASE = {
+    "Tổng quan · 7 nhân viên AI làm việc cho Pet's Warehouse": "Overview · 7 AI staff working for Pet's Warehouse",
+    '30 ngày gần nhất · tất cả shop Shopee': 'Last 30 days · all Shopee shops',
+    'Quảng cáo theo giờ': 'Hourly advertising', 'Shopee Ads · chi phí, doanh thu và ROAS': 'Shopee Ads · spend, revenue and ROAS',
+    'Nghiên cứu thị trường': 'Market research', 'So giá với Paddy, Petmart, Pet Choice': 'Price check vs Paddy, Petmart, Pet Choice',
+    'Tồn kho, số ngày bán còn lại, lệch tồn với Shopee': 'Stock, days of cover and Shopee stock mismatches',
+    'Lợi nhuận & đối soát': 'Profit & reconciliation', 'Doanh thu − giá vốn − phí sàn − quảng cáo': 'Revenue − COGS − platform fees − ads',
+    'Chăm sóc khách hàng': 'Customer care', 'Shopee chat & đánh giá · CSKH 🐶 soạn sẵn câu trả lời': 'Shopee chat & reviews · Customer Care 🐶 drafts the replies',
+    '🧪 Dữ liệu mẫu': '🧪 Sample data', 'Số liệu giả lập để dựng giao diện. Nối Shopee Open Platform để có số thật.': 'Simulated numbers for the demo. Connect Shopee Open Platform for real data.',
+    'AI: chế độ demo': 'AI: demo mode', 'Chưa có ANTHROPIC_API_KEY trên Render, nhân viên AI trả báo cáo tính sẵn.': 'No ANTHROPIC_API_KEY on Render yet, the AI staff return pre-computed reports.',
+    '🔓 App đang': '🔓 The app has', 'chưa đặt mật khẩu': 'no password set', ', ai có link cũng xem được. Vào Render → Environment, thêm': ', anyone with the link can see it. In Render → Environment, add', 'để bật đăng nhập.': 'to enable login.',
+    "🐾 Phòng TMĐT · Pet's Warehouse – Boss cần gì, Sen đều có": "🐾 E-commerce Office · Pet's Warehouse – Whatever the boss needs, we've got it",
+    "Phòng TMĐT · Pet's Warehouse": "E-commerce Office · Pet's Warehouse",
+    'bấm để giao việc': 'click to assign', '↺ Góc nhìn': '↺ Reset view', '⬒ Nhìn từ trên': '⬒ Top view', '⇄ Dây chuyền: bật': '⇄ Pipelines: on', '⇄ Dây chuyền: tắt': '⇄ Pipelines: off', '⇄ Dây chuyền:': '⇄ Pipelines:', 'Doanh số hôm nay': "Today's revenue",
+    '🐾 Đang mở cửa văn phòng…': '🐾 Opening the office…', 'Kéo để xoay · bấm vào cảnh rồi lăn chuột để phóng to · bấm vào bé thú cưng để giao việc': 'Drag to rotate · click the scene then scroll to zoom · click a pet to assign a task',
+    'Giao việc: gõ @ để chọn nhân viên (mặc định Trợ lý Tổng hợp)…': 'Assign a task: type @ to pick a staff member (default: Chief Assistant)…',
+    'Gửi ➤': 'Send ➤', '📋 Báo cáo cho chủ shop': '📋 Report for the shop owner', 'Báo cáo cho chủ shop': 'Report for the shop owner', 'Trợ lý Tổng hợp gom cảnh báo của cả phòng': 'The Chief Assistant gathers alerts from the whole team',
+    '↻ Làm mới': '↻ Refresh', 'Đang soạn báo cáo…': 'Writing the report…', 'Trợ lý đang tổng hợp…': 'The assistant is compiling…', 'Cập nhật vừa xong': 'Updated just now', 'Cập nhật ': 'Updated ',
+    'chưa chạy': 'not run yet', 'vừa xong': 'just now', '⏳ Đang làm…': '⏳ Working…', 'Đang làm…': 'Working…', '⚠️ Lỗi lần chạy gần nhất': '⚠️ Last run failed', 'Lỗi lần chạy gần nhất: ': 'Last run failed: ',
+    '▶ Chạy nhiệm vụ hằng ngày': '▶ Run daily tasks', 'Chạy nhiệm vụ hằng ngày': 'Run daily tasks', '▶ Chạy': '▶ Run', 'Xóa hội thoại': 'Clear chat', 'Nhiệm vụ của tôi': 'My tasks', ' · AI: chế độ demo': ' · AI: demo mode',
+    'Doanh số (cách tính của Shopee): giá sau giảm × số lượng, mọi đơn đã xác nhận (kể cả đơn hủy sau xác nhận), theo ngày đặt đơn. Bấm vào cột để xem từng ngày của tháng đó.': 'Revenue (Shopee method): discounted price × quantity for every confirmed order (including orders cancelled after confirmation), by order date. Click a bar to see that month day by day.',
+    'Doanh số (như Shopee)': 'Revenue (Shopee method)', 'Doanh số thực (trừ đơn hủy)': 'Net revenue (excl. cancelled)', '← Theo tháng': '← By month',
+    ' đơn đã xác nhận': ' confirmed orders', ' đơn (không tính hủy)': ' orders (excl. cancelled)', 'Giá trị TB/đơn: ': 'Avg order value: ', '✓ Cập nhật mỗi giờ': '✓ Updated hourly',
+    'Hiệu quả bán hàng': 'Sales performance', 'Tất cả shop': 'All shops', 'Đã chọn ': 'Selected ', '/2 chỉ số, bấm vào ô để bật/tắt. Nét liền là kỳ này, nét đứt là kỳ trước.': '/2 metrics, click a tile to toggle. Solid line = this period, dashed = previous period.',
+    'Doanh số (chưa trừ hủy)': 'Revenue (incl. cancelled)', 'Doanh số đơn hủy': 'Cancelled revenue', 'Doanh số đã trừ hủy': 'Net revenue', 'Giá trị TB/đơn (AOV)': 'Avg order value (AOV)', 'Chi phí quảng cáo': 'Ad spend',
+    ' so với kỳ trước': ' vs previous period', 'chưa có kỳ trước': 'no previous period', '🏆 Top 10 sản phẩm bán chạy': '🏆 Top 10 best sellers', '% doanh số': '% of revenue', 'SL bán': 'Units', 'Lượt truy cập': 'Visits', 'Tỉ lệ chuyển đổi': 'Conversion',
+    'Đang ads': 'Advertised', 'Chưa có đơn trong kỳ này 🐾': 'No orders in this period 🐾', 'Không có ai': 'No one',
+    'Tìm mã đơn, SKU, tên sản phẩm…': 'Search order ID, SKU, product…', '📦 Nhờ Sales Admin lập danh sách đóng gói': '📦 Ask Sales Admin for a packing list', 'Tiền hàng': 'Amount', 'Không có đơn nào 🐾': 'No orders 🐾',
+    'Doanh thu từ ads': 'Ad revenue', 'Lượt click · CPC TB': 'Clicks · avg CPC', '📣 Chi phí và doanh thu ads theo giờ': '📣 Hourly ad spend and revenue', 'Cột là chi phí từng shop, đường là doanh thu từ quảng cáo': 'Bars = spend per shop, line = revenue from ads',
+    '🦜 Hỏi Tối ưu quảng cáo': '🦜 Ask Ads Optimization', 'ROAS = doanh thu ads ÷ chi phí. Đỏ là dưới mục tiêu.': 'ROAS = ad revenue ÷ spend. Red = below target.', 'ROAS / mục tiêu': 'ROAS / target',
+    'Chưa chạy': 'Not running', 'Nên tăng ngân sách': 'Increase budget', 'Dưới mục tiêu': 'Below target', 'Chi phí · ': 'Spend · ', 'Doanh thu ads': 'Ad revenue',
+    'Mã đang theo dõi': 'SKUs tracked', 'Đắt hơn đối thủ >3%': '>3% pricier than rivals', 'Rẻ hơn đối thủ >3%': '>3% cheaper than rivals', 'Khuyến mãi đối thủ': 'Competitor promos', '🔎 So giá với đối thủ hôm nay': "🔎 Today's competitor price check",
+    'Chênh lệch tính với giá rẻ nhất trong 3 đối thủ': 'Gap vs the cheapest of 3 competitors', '🦉 Nhờ Nghiên cứu thị trường đề xuất giá': '🦉 Ask Market Research for prices', 'Giá PWH': 'PWH price', 'Chênh lệch': 'Gap',
+    'Gần hết (< 3 ngày)': 'Almost out (< 3 days)', 'Sắp hết (3–7 ngày)': 'Running low (3–7 days)', 'Lệch tồn với Shopee': 'Shopee stock mismatch', 'Giá trị tồn (giá vốn)': 'Stock value (cost)', '🏷️ Tồn kho & số ngày bán còn lại': '🏷️ Stock & days of cover',
+    'Tốc độ bán tính theo 14 ngày gần nhất. "Giữ cho đơn" là hàng của đơn chờ lấy/chờ xác nhận.': 'Sales speed = last 14 days. "Reserved" = items in orders waiting to ship or be confirmed.', '🐹 Nhờ Kho lập đơn nhập': '🐹 Ask Warehouse for a reorder',
+    'Tồn Shopee': 'Shopee stock', 'Giữ cho đơn': 'Reserved', 'Bán/ngày': 'Sold/day', 'Còn bán được': 'Days of cover', 'Nhập gấp': 'Reorder now',
+    '💰 Lãi lỗ theo shop': '💰 Profit & loss by shop', ' · không tính đơn hủy/hoàn': ' · excl. cancelled/returned', '🐰 Hỏi Kế toán': '🐰 Ask Accounting',
+    '🧾 Đối soát tiền về (30 ngày)': '🧾 Payout reconciliation (30 days)', 'Đơn đã giao thành công so với tiền Shopee chuyển về (sau 7 ngày). Phí sàn giả định: cố định 4%, dịch vụ 3%, thanh toán 4,9%.': 'Delivered orders vs money paid out by Shopee (after 7 days). Assumed fees: fixed 4%, service 3%, payment 4.9%.',
+    'Đơn đã giao': 'Delivered orders', 'Dự kiến về': 'Expected', 'Đã về': 'Received', 'Còn chờ': 'Pending', 'Đơn lệch': 'Mismatches', '⚠️ Đơn về thiếu tiền': '⚠️ Orders paid short', 'Lý do (theo báo cáo sàn)': 'Reason (per platform report)',
+    'Tin chưa trả lời': 'Unanswered chats', 'Tỉ lệ trả lời · phản hồi TB': 'Reply rate · avg response', 'Đánh giá TB (7 ngày)': 'Avg rating (7 days)', 'Yêu cầu đổi trả': 'Exchange requests',
+    '💬 Tin nhắn Shopee chat (2 ngày)': '💬 Shopee chat (2 days)', 'Bấm "Soạn trả lời" để CSKH 🐶 viết câu trả lời theo tồn kho và trạng thái đơn': 'Click "Draft reply" and Customer Care 🐶 writes an answer based on stock and order status',
+    'Chưa trả lời': 'Unanswered', '🐶 Nhờ CSKH xử lý hết': '🐶 Ask Customer Care to handle all', 'Shop · Khách': 'Shop · Customer', 'Hỏi tồn kho': 'Stock question', 'Hỏi giao hàng': 'Delivery question', 'Hỏa tốc': 'Instant delivery',
+    'Tư vấn': 'Advice', 'Đổi trả': 'Exchange', 'Mua sỉ': 'Wholesale', '🐶 Soạn trả lời': '🐶 Draft reply', 'Đã trả lời hết khách rồi 🎉': 'All customers answered 🎉', 'Đã trả lời': 'Answered',
+    '⭐ Đánh giá 7 ngày': '⭐ Reviews (7 days)', 'Đánh giá 1–2 sao cần phản hồi trong ngày để giữ điểm shop': '1–2 star reviews need a reply the same day to protect the shop score', 'Đã phản hồi': 'Replied', 'Cần xử lý gấp': 'Urgent',
+    'Sói Bảo vệ': 'Wolf Guard', 'Canh cổng văn phòng · ghi lại mọi lượt đăng nhập': 'Guards the office gate · logs every sign-in', 'Tình hình an ninh': 'Security status', 'Đăng nhập sai trong 24 giờ: ': 'Failed logins in 24h: ', 'Đăng nhập: ': 'Login: ',
+    ' – ai có link cũng vào được': ' – anyone with the link can get in', ' ⚠️ nhiều bất thường, nên đổi mật khẩu': ' ⚠️ unusual, consider changing the password', 'Sai 10 lần liên tiếp sẽ bị khóa 15 phút': '10 failed attempts in a row = 15-minute lock',
+    'Ca trực bắt đầu: ': 'Shift started: ', ' (nhật ký lưu tạm, mất khi app khởi động lại)': ' (temporary log, cleared when the app restarts)', 'Chưa có lượt ra vào nào trong ca trực này 🐺': 'No sign-ins during this shift yet 🐺',
+    '🦁 Sếp Sư Tử Vàng đang đi kiểm tra từng bàn. Đây là báo cáo sếp đọc mỗi ngày 👇': '🦁 The Golden Lion Boss is checking every desk. This is the report the boss reads daily 👇',
+    'Sếp Sư Tử Vàng': 'Golden Lion Boss', ' · đang xem ': ' · checking ', '🐺 Bảo vệ Sói': '🐺 Wolf Guard', 'Bảo vệ Sói': 'Wolf Guard', ' · đang làm…': ' · working…', ' · ⚠️ lỗi': ' · ⚠️ error',
+    'Lập danh sách đóng gói các đơn chờ lấy hàng theo SKU và chỉ ra đơn sắp quá hạn.': 'Build the packing list by SKU for orders ready to ship and flag orders close to the deadline.',
+    'Phân tích quảng cáo hôm nay: chiến dịch nào lỗ, nên tăng/giảm ngân sách ra sao, khung giờ nào hiệu quả?': 'Analyse today’s ads: which campaigns lose money, how to change budgets, and which hours work best?',
+    'Đề xuất điều chỉnh giá cho các mã đang đắt hơn đối thủ, nhưng vẫn giữ lãi tối thiểu 18%.': 'Suggest new prices for SKUs that are pricier than competitors while keeping at least an 18% margin.',
+    'Lập đề xuất nhập hàng cho các mã sắp hết, đủ bán 21 ngày, và liệt kê mã lệch tồn với Shopee.': 'Draft a 21-day reorder for SKUs running low and list SKUs whose Shopee stock is mismatched.',
+    'Báo cáo lợi nhuận tháng này và các đơn bị trừ tiền bất thường.': 'Report this month’s profit and orders with unusual deductions.',
+    'Soạn câu trả lời cho tất cả tin nhắn chưa trả lời và đánh giá 1–2 sao.': 'Draft replies to all unanswered chats and 1–2 star reviews.',
+    'Chạy nhiệm vụ hằng ngày và báo cáo kết quả.': 'Run the daily tasks and report the results.',
+    ' (kỳ trước)': ' (previous)', 'Đang tải…': 'Loading…', 'Tổng quan': 'Overview', '⚠️ Lỗi: ': '⚠️ Error: ', 'Tổng': 'Total',
+  };
+  const RX = [
+    [/^Soạn câu trả lời cho khách (\S+) \((.+), chờ (\d+) phút\): "(.*)" \(SKU (\S+), đơn (\S+)\)$/, 'Draft a reply for customer $1 ($2, waiting $3 min): "$4" (SKU $5, order $6)'],
+    [/^Phòng ban · (\d+)$/, 'Departments · $1'],
+    [/Doanh số (\d{4}) theo tháng/, 'Revenue $1 by month'],
+    [/Doanh số tháng (\d+)\/(\d{4}) theo ngày/, 'Revenue for $1/$2 by day'],
+    [/Tổng cả năm (\d{4}): /, 'Total for $1: '],
+    [/(\d+) phút trước/, '$1 min ago'], [/(\d+) giờ trước/, '$1 h ago'],
+    [/ · (\d+) đơn hủy/, ' · $1 cancelled'], [/([\d.,]+%) doanh số/, '$1 of revenue'],
+    [/^Giao việc cho (.+)… \(Ctrl\+Enter để gửi\)$/, 'Assign a task to $1… (Ctrl+Enter to send)'],
+    [/([\d.,]+) đơn · trang (\d+)\/(\d+)/, '$1 orders · page $2/$3'],
+  ];
+  const RX_POST = [[/([\d.,∞]+) ngày/g, '$1 days'], [/([\d.,]+) phút/g, '$1 min']];
+  const PKEYS = Object.keys(PHRASE).sort((a, b) => b.length - a.length);
+  const VN = /[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđĐÀÁÂÃÈÉÊÌÍÒÓÔÕÙÚĂƠƯẠẢẤẦẨẪẬẮẰẲẴẶẸẺẼẾỀỂỄỆỈỊỌỎỐỒỔỖỘỚỜỞỠỢỤỦỨỪỬỮỰỲỴỶỸ]/;
+
+  function T(s) {
+    if (LANG !== 'en' || typeof s !== 'string') return s;
+    const mm = s.match(/^(\s*)([\s\S]*?)(\s*)$/);
+    if (EXACT[mm[2]]) return mm[1] + EXACT[mm[2]] + mm[3];
+    if (!VN.test(s)) return s;
+    let out = s;
+    for (const [re, rep] of RX) out = out.replace(re, rep);
+    for (const k of PKEYS) if (out.includes(k)) out = out.split(k).join(PHRASE[k]);
+    for (const [re, rep] of RX_POST) out = out.replace(re, rep);
+    return out;
+  }
+  window.T = T;
+
+  // ---- dịch DOM ----
+  function fix(node) {
+    if (node.nodeType === 3) {
+      const p = node.parentNode; if (!p || p.nodeName === 'SCRIPT' || p.nodeName === 'STYLE') return;
+      const t = T(node.data); if (t !== node.data) node.data = t;
+    } else if (node.nodeType === 1) {
+      for (const a of ['placeholder', 'title', 'aria-label']) { const v = node.getAttribute(a); if (v) { const t = T(v); if (t !== v) node.setAttribute(a, t); } }
+      if (node.nodeName === 'SCRIPT' || node.nodeName === 'STYLE' || node.nodeName === 'CANVAS') return;
+      for (const c of node.childNodes) fix(c);
+    }
+  }
+  if (LANG === 'en') {
+    const start = () => {
+      document.title = T(document.title);
+      fix(document.body);
+      new MutationObserver((list) => {
+        for (const r of list) {
+          if (r.type === 'characterData') fix(r.target);
+          else if (r.type === 'attributes') fix(r.target);
+          else r.addedNodes.forEach(fix);
+        }
+      }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['placeholder', 'title'] });
+    };
+    if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+  }
+
+  // ---- nút chuyển ngôn ngữ ----
+  window.setLang = (l) => { document.cookie = `lang=${l}; path=/; max-age=31536000; samesite=lax`; location.reload(); };
+  function addButton() {
+    const host = document.getElementById('langSlot');
+    if (!host) return;
+    const b = document.createElement('button');
+    b.className = 'pill langbtn'; b.type = 'button';
+    b.innerHTML = LANG === 'en' ? '🇻🇳 Tiếng Việt' : '🇬🇧 English';
+    b.title = LANG === 'en' ? 'Chuyển sang tiếng Việt' : 'Switch to English';
+    b.onclick = () => window.setLang(LANG === 'en' ? 'vi' : 'en');
+    host.replaceWith(b);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', addButton); else addButton();
+})();

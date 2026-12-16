@@ -1,7 +1,7 @@
 /* =====================================================================
    VĂN PHÒNG 3D · PET'S WAREHOUSE
    6 nhân viên AI là 6 bé thú cưng, có "dây chuyền" dữ liệu nối các bàn.
-   🐕 Corgi gõ máy (Trợ lý Tổng hợp) · 🦉 Cú bay tuần tra giá (Thị trường)
+   🐕 Husky gõ máy (Trợ lý Tổng hợp) · 🦉 Cú bay tuần tra giá (Thị trường)
    🦜 Vẹt cầm loa (Ads) · 🐈 Mèo đóng hộp trên băng chuyền (Admin Sàn)
    🐹 Hamster chạy vòng quay ở kho (Kho) · 🐰 Thỏ đếm xu (Kế toán)
    ===================================================================== */
@@ -73,31 +73,36 @@ function plant(s = 1) {
 }
 
 // ================== NHÂN VẬT ==================
-// 🐕 Corgi – Trợ lý Tổng hợp (gõ máy, vẫy đuôi, đội vương miện)
-function corgi() {
+// 🐕 Husky – Trợ lý Tổng hợp (gõ máy, vẫy đuôi cong, đội vương miện)
+function husky() {
+  const GR = 0x6b7486, WH = 0xf8fafc;
   const g = new THREE.Group();
-  const body = grp(sc(Sph(0.42, K.corgi), 1, 1.05, 0.9), at(sc(Sph(0.3, K.white), 1, 1.1, 0.6), 0, -0.02, 0.2));
+  const body = grp(sc(Sph(0.42, GR), 1, 1.05, 0.9), at(sc(Sph(0.31, WH), 1, 1.12, 0.62), 0, -0.02, 0.2),
+    at(rot(Tor(0.3, 0.045, K.pink), Math.PI / 2 - 0.15, 0, 0), 0, 0.36, 0.02), at(Sph(0.055, K.yellow, { metalness: 0.5 }), 0, 0.3, 0.3));
   g.add(body);
-  const head = grp(Sph(0.33, K.corgi), at(sc(Sph(0.17, K.white), 1.2, 0.85, 1), 0, -0.08, 0.24), at(Sph(0.05, K.ink, { roughness: 0.3 }), 0, -0.03, 0.41),
-    at(eye(0.055), -0.12, 0.07, 0.27), at(eye(0.055), 0.12, 0.07, 0.27),
-    at(sc(Sph(0.05, K.pinkL), 1, 0.6, 0.4), -0.2, -0.05, 0.24), at(sc(Sph(0.05, K.pinkL), 1, 0.6, 0.4), 0.2, -0.05, 0.24),
-    at(rot(Cone(0.13, 0.34, K.corgi), 0, 0, 0.35), -0.19, 0.31, 0), at(rot(Cone(0.13, 0.34, K.corgi), 0, 0, -0.35), 0.19, 0.31, 0),
-    at(rot(Cone(0.07, 0.2, K.pinkL), 0, 0, 0.35), -0.18, 0.29, 0.05), at(rot(Cone(0.07, 0.2, K.pinkL), 0, 0, -0.35), 0.18, 0.29, 0.05),
-    at(rot(Cyl(0.03, 0.03, 0.18, K.red), 0, 0, Math.PI / 2), 0, -0.29, 0.12));
+  const head = grp(Sph(0.33, GR), at(sc(Sph(0.27, WH), 1.12, 0.92, 0.85), 0, -0.05, 0.1),
+    at(rot(Cone(0.075, 0.24, GR), Math.PI, 0, 0), 0, 0.15, 0.28),
+    at(sc(Sph(0.15, WH), 1.15, 0.85, 1.15), 0, -0.1, 0.27), at(Sph(0.055, K.ink, { roughness: 0.3 }), 0, -0.05, 0.43),
+    at(eye(0.055, 0x3b9cff), -0.13, 0.05, 0.28), at(eye(0.055, 0x3b9cff), 0.13, 0.05, 0.28),
+    at(Sph(0.03, WH), -0.13, 0.16, 0.28), at(Sph(0.03, WH), 0.13, 0.16, 0.28),
+    at(rot(Box(0.08, 0.02, 0.02, 0xd24b7e), 0.3, 0, 0), 0, -0.21, 0.33));
+  for (const sx of [-1, 1]) head.add(at(rot(Cone(0.12, 0.32, GR), 0, 0, -sx * 0.18), sx * 0.18, 0.33, -0.02), at(rot(Cone(0.07, 0.2, WH), 0, 0, -sx * 0.18), sx * 0.18, 0.31, 0.03));
   at(head, 0, 0.64, 0.02); g.add(head);
-  const pawL = at(Sph(0.1, K.white), -0.2, -0.27, 0.45), pawR = at(Sph(0.1, K.white), 0.2, -0.27, 0.45);
+  const pawL = at(Sph(0.1, WH), -0.2, -0.27, 0.45), pawR = at(Sph(0.1, WH), 0.2, -0.27, 0.45);
   g.add(pawL, pawR);
-  const tail = new THREE.Group(); tail.position.set(0, -0.12, -0.38); tail.add(at(Sph(0.12, K.corgi), 0, 0.05, -0.06)); g.add(tail);
+  const tail = new THREE.Group(); tail.position.set(0, -0.05, -0.36); g.add(tail);
+  const curl = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.075, 10, 20, Math.PI * 1.35), mat(GR)); curl.rotation.set(0, Math.PI / 2, 0.6); curl.position.set(0, 0.17, -0.06); curl.castShadow = true; tail.add(curl);
+  tail.add(at(Sph(0.08, WH), 0, 0.28, 0.08));
   const crown = new THREE.Group(); crown.add(Cyl(0.17, 0.19, 0.12, K.yellow, { metalness: 0.4, roughness: 0.35 }, 20));
   for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; crown.add(at(Cone(0.045, 0.12, K.yellow, { metalness: 0.4, roughness: 0.35 }), Math.cos(a) * 0.15, 0.11, Math.sin(a) * 0.15)); }
-  crown.add(at(Sph(0.035, K.pink), 0, 0.02, 0.19)); at(crown, 0, 1.13, 0); g.add(crown);
+  crown.add(at(Sph(0.035, K.pink), 0, 0.02, 0.19)); at(crown, 0, 1.15, 0); g.add(crown);
   g.userData.tick = (t, sp) => {
-    const s = 9 * sp;
-    pawL.position.y = -0.27 + Math.max(0, Math.sin(t * s)) * 0.07;
-    pawR.position.y = -0.27 + Math.max(0, Math.sin(t * s + Math.PI)) * 0.07;
-    tail.rotation.y = Math.sin(t * 10) * 0.6;
+    const s2 = 9 * sp;
+    pawL.position.y = -0.27 + Math.max(0, Math.sin(t * s2)) * 0.07;
+    pawR.position.y = -0.27 + Math.max(0, Math.sin(t * s2 + Math.PI)) * 0.07;
+    tail.rotation.z = Math.sin(t * 8) * 0.35;
     head.rotation.z = Math.sin(t * 1.3) * 0.06; head.rotation.x = 0.12 + Math.sin(t * 2.6) * 0.03;
-    crown.rotation.y = t * 0.8; crown.position.y = 1.13 + Math.sin(t * 2) * 0.03;
+    crown.rotation.y = t * 0.8; crown.position.y = 1.15 + Math.sin(t * 2) * 0.03;
   };
   return g;
 }
@@ -228,66 +233,69 @@ function bunny() {
   return g;
 }
 
-// 😺 Mèo CSKH – thức dậy trong ổ, đeo tai nghe, cầm điện thoại trả lời khách
-function cskhCat() {
+// 🐶 Pug – CSKH: ngồi trong ổ, đeo tai nghe, cầm điện thoại trả lời khách
+function pugCare() {
+  const FA = 0xe3c08f, FL = 0xf3dcb4, BK = 0x2a2420;
   const g = grp(at(rot(Tor(0.6, 0.21, K.pink), Math.PI / 2, 0, 0), 0, 0.17, 0), at(Cyl(0.6, 0.6, 0.1, K.pinkL), 0, 0.06, 0));
   const k = new THREE.Group(); at(k, 0, 0.12, 0); g.add(k);
-  k.add(at(sc(Sph(0.3, K.yellow), 1, 1.05, 0.9), 0, 0.42, 0), at(sc(Sph(0.2, K.cream), 1, 1.1, 0.6), 0, 0.38, 0.16));
-  for (const sx of [-1, 1]) k.add(at(rot(Box(0.04, 0.16, 0.02, K.yellowD), 0, 0, sx * 0.4), sx * 0.24, 0.48, 0.1));
-  const head = grp(Sph(0.25, K.yellow), at(sc(Sph(0.12, K.cream), 1.3, 0.8, 0.8), 0, -0.07, 0.17), at(Sph(0.03, K.pink), 0, -0.03, 0.25),
-    at(eye(0.045, 0x2f9e6a), -0.1, 0.04, 0.2), at(eye(0.045, 0x2f9e6a), 0.1, 0.04, 0.2),
-    at(sc(Sph(0.04, K.pinkL), 1, 0.6, 0.4), -0.16, -0.06, 0.18), at(sc(Sph(0.04, K.pinkL), 1, 0.6, 0.4), 0.16, -0.06, 0.18));
+  k.add(at(sc(Sph(0.31, FA), 1.05, 1.0, 0.92), 0, 0.42, 0), at(sc(Sph(0.2, FL), 1, 1.1, 0.6), 0, 0.38, 0.17));
+  k.add(at(rot(Tor(0.24, 0.035, 0x14b8a6), Math.PI / 2 - 0.2, 0, 0), 0, 0.64, 0.03));
+  const head = grp(sc(Sph(0.27, FA), 1.08, 0.95, 0.95),
+    at(sc(Sph(0.16, BK), 1.3, 0.9, 0.75), 0, -0.07, 0.19), at(sc(Sph(0.06, 0x000000, { roughness: 0.3 }), 1.3, 0.8, 1), 0, -0.02, 0.3),
+    at(eye(0.065), -0.12, 0.05, 0.2), at(eye(0.065), 0.12, 0.05, 0.2),
+    at(rot(Box(0.16, 0.018, 0.02, 0xb08a5a), 0, 0, 0.12), -0.02, 0.16, 0.23), at(rot(Box(0.12, 0.018, 0.02, 0xb08a5a), 0, 0, -0.15), 0.03, 0.2, 0.21),
+    at(sc(Box(0.07, 0.03, 0.06, 0xf27aa6), 1, 1, 1), 0, -0.17, 0.27));
   for (const sx of [-1, 1]) {
-    head.add(at(rot(Cone(0.09, 0.2, K.yellow), 0, 0, -sx * 0.3), sx * 0.14, 0.25, 0), at(rot(Cone(0.05, 0.12, K.pinkL), 0, 0, -sx * 0.3), sx * 0.14, 0.23, 0.04));
-    head.add(at(rot(Box(0.05, 0.02, 0.01, K.yellowD), 0, 0, sx * 0.5), sx * 0.07, 0.19, 0.2));
-    head.add(at(rot(Cyl(0.08, 0.08, 0.06, K.ink), 0, 0, Math.PI / 2), sx * 0.26, 0.0, 0)); // chụp tai nghe
+    head.add(at(rot(sc(Sph(0.085, BK), 1, 0.55, 1.2), 0.3, 0, sx * 0.6), sx * 0.21, 0.17, 0.04));
+    head.add(at(rot(Cyl(0.08, 0.08, 0.06, K.ink), 0, 0, Math.PI / 2), sx * 0.29, 0.0, 0));
   }
-  const band = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.025, 8, 24, Math.PI), mat(K.ink)); band.position.set(0, 0.0, 0); head.add(band);
-  const mic = grp(at(rot(Cyl(0.012, 0.012, 0.22, K.ink), 0.3, 0, 1.1), 0.18, -0.1, 0.1), at(Sph(0.035, 0x14b8a6), 0.08, -0.15, 0.2)); head.add(mic);
-  at(head, 0, 0.82, 0.02); k.add(head);
+  const band = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.025, 8, 24, Math.PI), mat(K.ink)); head.add(band);
+  head.add(at(rot(Cyl(0.012, 0.012, 0.22, K.ink), 0.3, 0, 1.1), 0.2, -0.1, 0.1), at(Sph(0.035, 0x14b8a6), 0.1, -0.16, 0.22));
+  at(head, 0, 0.84, 0.02); k.add(head);
   const phone = grp(Box(0.14, 0.24, 0.025, K.ink), at(new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.2), new THREE.MeshBasicMaterial({ color: 0x5eead4 })), 0, 0, -0.014));
   phone.children[1].rotation.y = Math.PI;
-  const pawL = at(Sph(0.07, K.cream), -0.09, 0.42, 0.3), pawR = at(Sph(0.07, K.cream), 0.09, 0.42, 0.3);
+  const pawL = at(Sph(0.07, FA), -0.09, 0.42, 0.3), pawR = at(Sph(0.07, FA), 0.09, 0.42, 0.3);
   at(phone, 0, 0.5, 0.33); phone.rotation.x = -0.5; k.add(phone, pawL, pawR);
-  const tail = new THREE.Group(); tail.position.set(0.2, 0.25, -0.2); k.add(tail);
-  const seg = []; for (let i = 0; i < 6; i++) { const t = Sph(0.06 - i * 0.004, i % 2 ? K.yellowD : K.yellow); tail.add(t); seg.push(t); }
+  const tail = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.04, 8, 16, Math.PI * 1.6), mat(FA)); tail.position.set(0, 0.5, -0.3); tail.rotation.y = Math.PI / 2; k.add(tail);
   g.userData.tick = (t, sp) => {
     pawR.position.y = 0.42 + Math.max(0, Math.sin(t * 9 * sp)) * 0.05; pawL.position.y = 0.42 + Math.max(0, Math.sin(t * 9 * sp + 1.7)) * 0.04;
-    head.rotation.z = Math.sin(t * 1.2) * 0.1; head.rotation.x = 0.25 + Math.sin(t * 2.4) * 0.05;
-    seg.forEach((m, i) => m.position.set(i * 0.08 + Math.sin(t * 2.5 + i * 0.6) * 0.03 * i, Math.sin(i * 0.5) * 0.08, -Math.sin(t * 2.5 + i * 0.5) * 0.04 * i));
+    head.rotation.z = Math.sin(t * 1.2) * 0.12; head.rotation.x = 0.22 + Math.sin(t * 2.4) * 0.05;
+    tail.rotation.x = Math.sin(t * 9) * 0.4;
   };
   return g;
 }
 
-// 🐯 Sếp Hổ Trắng – thắt cà vạt, chống gậy đi kiểm tra
-function tiger() {
-  const W2 = 0xf8f8fc, S2 = 0x2b2b3a;
+// 🦁 Sếp Sư Tử Vàng – bờm rực, cà vạt tím, chống gậy đi kiểm tra
+function lion() {
+  const GO = 0xf2b33d, CR = 0xfde7b0, MA = 0xc8641c, MD = 0xa94f12;
   const g = new THREE.Group();
-  const legs = [-1, 1].map((sx) => { const p = new THREE.Group(); p.position.set(sx * 0.16, 0.62, 0); p.add(at(Cap(0.13, 0.3, W2), 0, -0.3, 0), at(sc(Sph(0.13, W2), 1, 0.6, 1.3), 0, -0.58, 0.05), at(rot(Box(0.2, 0.03, 0.03, S2), 0, 0, 0.3), 0, -0.25, 0.12)); g.add(p); return p; });
+  const legs = [-1, 1].map((sx) => { const p = new THREE.Group(); p.position.set(sx * 0.16, 0.62, 0); p.add(at(Cap(0.13, 0.3, GO), 0, -0.3, 0), at(sc(Sph(0.13, GO), 1, 0.6, 1.3), 0, -0.58, 0.05)); g.add(p); return p; });
   const torso = new THREE.Group(); g.add(torso);
-  torso.add(at(sc(Sph(0.42, W2), 1, 1.12, 0.85), 0, 1.0, 0), at(sc(Sph(0.3, 0xfff6e8), 1, 1.1, 0.55), 0, 0.97, 0.17));
-  for (const sx of [-1, 1]) for (let i = -1; i <= 1; i++) torso.add(at(rot(Box(0.04, 0.26, 0.05, S2), 0, sx * 0.4, sx * (0.25 + i * 0.12)), sx * 0.39, 1.0 + i * 0.17, -0.05));
-  for (let i = 0; i < 3; i++) torso.add(at(rot(Box(0.3, 0.035, 0.04, S2), 0.2, 0, 0), 0, 1.25 - i * 0.14, -0.33));
-  torso.add(at(Sph(0.06, K.yellowD), 0, 1.32, 0.33), at(rot(Cone(0.08, 0.36, K.yellow), Math.PI, 0, 0), 0, 1.1, 0.35));
-  const head = grp(Sph(0.34, W2), at(sc(Sph(0.17, 0xfff6e8), 1.4, 0.85, 1), 0, -0.1, 0.24), at(sc(Sph(0.05, K.pink), 1.3, 0.8, 1), 0, -0.04, 0.38),
-    at(eye(0.055, 0x3b82f6), -0.13, 0.06, 0.27), at(eye(0.055, 0x3b82f6), 0.13, 0.06, 0.27),
-    at(rot(Box(0.13, 0.025, 0.02, S2), 0, 0, -0.25), -0.13, 0.16, 0.29), at(rot(Box(0.13, 0.025, 0.02, S2), 0, 0, 0.25), 0.13, 0.16, 0.29),
-    at(sc(Sph(0.15, W2), 1.2, 0.9, 0.9), -0.25, -0.12, 0.1), at(sc(Sph(0.15, W2), 1.2, 0.9, 0.9), 0.25, -0.12, 0.1));
-  for (let i = -1; i <= 1; i++) head.add(at(Box(0.04, 0.12 - Math.abs(i) * 0.03, 0.02, S2), i * 0.07, 0.27, 0.2));
-  for (const sx of [-1, 1]) { head.add(at(Sph(0.1, W2), sx * 0.24, 0.27, -0.02), at(sc(Sph(0.065, S2), 1, 1, 0.5), sx * 0.24, 0.28, -0.07)); for (const k of [-1, 1]) head.add(at(rot(Box(0.12, 0.025, 0.02, S2), 0, 0, k * 0.2), sx * 0.32, k * 0.05, 0.12)); }
-  at(head, 0, 1.72, 0.02); g.add(head);
-  const armL = new THREE.Group(); armL.position.set(-0.4, 1.28, -0.05); armL.add(at(Cap(0.09, 0.28, W2), 0, -0.22, 0)); armL.rotation.set(0.6, 0, -0.25); g.add(armL);
-  const armR = new THREE.Group(); armR.position.set(0.4, 1.28, 0); armR.add(at(Cap(0.09, 0.28, W2), 0, -0.22, 0), at(Sph(0.1, W2), 0, -0.42, 0)); g.add(armR);
-  const cane = grp(at(Cyl(0.028, 0.028, 1.05, 0x7a4a26), 0, -0.52, 0), at(new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.03, 8, 16, Math.PI), mat(K.yellow, { metalness: 0.5, roughness: 0.3 })), -0.09, 0.0, 0), at(Sph(0.035, K.yellow, { metalness: 0.5 }), 0, -1.05, 0));
+  torso.add(at(sc(Sph(0.42, GO), 1, 1.12, 0.85), 0, 1.0, 0), at(sc(Sph(0.3, CR), 1, 1.1, 0.55), 0, 0.97, 0.17));
+  torso.add(at(Sph(0.065, K.purpleD), 0, 1.32, 0.33), at(rot(Cone(0.085, 0.38, K.purple), Math.PI, 0, 0), 0, 1.09, 0.35), at(Box(0.04, 0.12, 0.02, K.yellow), 0, 1.06, 0.41));
+  const head = new THREE.Group();
+  const mane = grp(at(Sph(0.44, MA), 0, 0.02, -0.12));
+  for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; mane.add(at(Sph(0.15, i % 2 ? MA : MD), Math.cos(a) * 0.38, Math.sin(a) * 0.38 + 0.02, 0.02)); }
+  head.add(mane);
+  head.add(Sph(0.3, GO), at(sc(Sph(0.16, CR), 1.4, 0.85, 1), 0, -0.1, 0.22), at(rot(sc(Cone(0.06, 0.07, 0x5b2a12), 1.4, 1, 0.8), Math.PI, 0, 0), 0, -0.02, 0.34),
+    at(eye(0.05, 0x7a3e12), -0.12, 0.07, 0.25), at(eye(0.05, 0x7a3e12), 0.12, 0.07, 0.25),
+    at(rot(Box(0.12, 0.028, 0.02, MD), 0, 0, -0.2), -0.12, 0.16, 0.27), at(rot(Box(0.12, 0.028, 0.02, MD), 0, 0, 0.2), 0.12, 0.16, 0.27),
+    at(Box(0.1, 0.012, 0.01, 0x5b2a12), 0, -0.17, 0.3));
+  for (const sx of [-1, 1]) head.add(at(Sph(0.09, GO), sx * 0.26, 0.3, 0.02), at(sc(Sph(0.055, 0xf5c7a0), 1, 1, 0.5), sx * 0.26, 0.3, 0.07));
+  at(head, 0, 1.74, 0.02); g.add(head);
+  const armL = new THREE.Group(); armL.position.set(-0.4, 1.28, -0.05); armL.add(at(Cap(0.09, 0.28, GO), 0, -0.22, 0)); armL.rotation.set(0.6, 0, -0.25); g.add(armL);
+  const armR = new THREE.Group(); armR.position.set(0.4, 1.28, 0); armR.add(at(Cap(0.09, 0.28, GO), 0, -0.22, 0), at(Sph(0.1, GO), 0, -0.42, 0)); g.add(armR);
+  const cane = grp(at(Cyl(0.028, 0.028, 1.05, 0x4a2a14), 0, -0.52, 0), at(new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.03, 8, 16, Math.PI), mat(K.yellow, { metalness: 0.5, roughness: 0.3 })), -0.09, 0.0, 0), at(Sph(0.035, K.yellow, { metalness: 0.5 }), 0, -1.05, 0));
   cane.position.set(0, -0.42, 0.05); armR.add(cane);
   const tail = new THREE.Group(); tail.position.set(0, 0.8, -0.32); g.add(tail);
-  const tseg = []; for (let i = 0; i < 8; i++) { const m = Sph(0.07, i % 2 ? S2 : W2); tail.add(m); tseg.push(m); }
+  const tseg = []; for (let i = 0; i < 8; i++) { const m = Sph(i === 7 ? 0.11 : 0.05, i === 7 ? MD : GO); tail.add(m); tseg.push(m); }
   g.userData.tick = (t, walking, tapping) => {
     const w = walking ? Math.sin(t * 7) : 0;
     legs[0].rotation.x = w * 0.5; legs[1].rotation.x = -w * 0.5;
-    torso.position.y = walking ? Math.abs(Math.sin(t * 7)) * 0.04 : 0; head.position.y = 1.72 + torso.position.y;
+    torso.position.y = walking ? Math.abs(Math.sin(t * 7)) * 0.04 : 0; head.position.y = 1.74 + torso.position.y;
     armR.rotation.x = walking ? -w * 0.35 : tapping ? -0.3 + Math.max(0, Math.sin(t * 6)) * -0.25 : -0.2;
     head.rotation.x = tapping ? 0.15 + Math.sin(t * 3) * 0.12 : 0; head.rotation.y = tapping ? Math.sin(t * 1.3) * 0.2 : 0;
+    mane.rotation.z = Math.sin(t * 2) * 0.05;
     tseg.forEach((m, i) => m.position.set(Math.sin(t * 2 + i * 0.5) * 0.04 * i, 0.06 * i * (i > 4 ? 1.4 : 0.6), -0.09 * i));
   };
   return g;
@@ -329,6 +337,7 @@ function wolf() {
 // ================== CẢNH ==================
 export function mount(container, opts = {}) {
   const { agents = [], onPick = () => {}, kpi = null } = opts;
+  const EN = opts.lang === 'en'; const L = (vi, en) => (EN ? en : vi);
   let renderer;
   try {
     renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
@@ -401,10 +410,11 @@ export function mount(container, opts = {}) {
   const drawScreen = (k) => {
     const { ctx, canvas } = screenTex.userData; const w = canvas.width, h = canvas.height;
     const gr = ctx.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#1f1b3a'); gr.addColorStop(1, '#2d2566'); ctx.fillStyle = gr; ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#ffc93c'; ctx.font = '800 54px "Baloo 2", Roboto, sans-serif'; ctx.fillText("🐾 PHÒNG TMĐT · PET'S WAREHOUSE", 46, 84);
-    const now = new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
-    ctx.fillStyle = '#b9b2ff'; ctx.font = '500 30px Roboto, sans-serif'; ctx.fillText('Hôm nay · cập nhật ' + now, 50, 130);
-    const items = k ? [['Doanh số', short(k.revenue), '#ffc93c'], ['Đơn hàng', String(k.orders), '#ff8ab8'], ['Giá trị TB/đơn', short(k.aov), '#7ee2a8'], ['Chi phí QC', short(k.ads), '#8fd0ff']] : [['Doanh số', '…', '#ffc93c'], ['Đơn hàng', '…', '#ff8ab8'], ['Giá trị TB/đơn', '…', '#7ee2a8'], ['Chi phí QC', '…', '#8fd0ff']];
+    ctx.fillStyle = '#ffc93c'; ctx.font = '800 54px "Baloo 2", Roboto, sans-serif'; ctx.fillText(L("🐾 PHÒNG TMĐT · PET'S WAREHOUSE", "🐾 E-COMMERCE OFFICE · PET'S WAREHOUSE"), 46, 84);
+    const now = new Date().toLocaleString(L('vi-VN', 'en-GB'), { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+    ctx.fillStyle = '#b9b2ff'; ctx.font = '500 30px Roboto, sans-serif'; ctx.fillText(L('Hôm nay · cập nhật ', 'Today · updated ') + now, 50, 130);
+    const LB = [L('Doanh số', 'Revenue'), L('Đơn hàng', 'Orders'), L('Giá trị TB/đơn', 'Avg order'), L('Chi phí QC', 'Ad spend')];
+    const items = k ? [[LB[0], short(k.revenue), '#ffc93c'], [LB[1], String(k.orders), '#ff8ab8'], [LB[2], short(k.aov), '#7ee2a8'], [LB[3], short(k.ads), '#8fd0ff']] : LB.map((t, i) => [t, '…', ['#ffc93c', '#ff8ab8', '#7ee2a8', '#8fd0ff'][i]]);
     items.forEach(([t, v, c], i) => {
       const x = 46 + i * 300, y = 170;
       ctx.fillStyle = 'rgba(255,255,255,.07)'; roundRect(ctx, x, y, 280, 170, 22); ctx.fill();
@@ -415,7 +425,7 @@ export function mount(container, opts = {}) {
     bars.forEach((v, i) => { const bh = (v / max) * 150; ctx.fillStyle = i % 2 ? '#6e61ef' : '#8b7ff5'; roundRect(ctx, 50 + i * 49, 520 - bh, 36, Math.max(4, bh), 8); ctx.fill(); });
     screenTex.needsUpdate = true;
   };
-  const short = (n) => { n = n || 0; if (n >= 1e9) return (n / 1e9).toFixed(2).replace('.', ',') + ' tỷ'; if (n >= 1e6) return (n / 1e6).toFixed(1).replace('.', ',') + ' tr'; if (n >= 1e3) return Math.round(n / 1e3) + 'k'; return String(Math.round(n)); };
+  const short = (n) => { n = n || 0; if (n >= 1e9) return (n / 1e9).toFixed(2).replace('.', L(',', '.')) + L(' tỷ', 'B'); if (n >= 1e6) return (n / 1e6).toFixed(1).replace('.', L(',', '.')) + L(' tr', 'M'); if (n >= 1e3) return Math.round(n / 1e3) + 'k'; return String(Math.round(n)); };
   drawScreen(kpi);
   const tv = grp(at(Box(6.6, 2.15, 0.16, K.ink), 0, 0, 0), at(new THREE.Mesh(new THREE.PlaneGeometry(6.35, 1.95), new THREE.MeshBasicMaterial({ map: screenTex })), 0, 0, 0.085));
   at(tv, 0, 1.85, -FD / 2 + 0.12); scene.add(tv);
@@ -430,7 +440,7 @@ export function mount(container, opts = {}) {
   const posterTex = canvasTex(600, 400, (ctx, w, h) => {
     ctx.fillStyle = '#ffc93c'; roundRect(ctx, 0, 0, w, h, 30); ctx.fill();
     ctx.fillStyle = '#6e61ef'; pawPath(ctx, 300, 150, 60);
-    ctx.fillStyle = '#1f1b3a'; ctx.font = '800 50px "Baloo 2", Roboto, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('Boss cần gì', 300, 290); ctx.fillText('Sen đều có!', 300, 350);
+    ctx.fillStyle = '#1f1b3a'; ctx.font = '800 50px "Baloo 2", Roboto, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(L('Boss cần gì', 'Whatever pets'), 300, 290); ctx.fillText(L('Sen đều có!', 'need, we have!'), 300, 350);
   });
   const poster = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.45), new THREE.MeshStandardMaterial({ map: posterTex, roughness: 0.8 }));
   poster.position.set(-FW / 2 + 0.07, 1.8, -2.5); poster.rotation.y = Math.PI / 2; scene.add(poster);
@@ -467,7 +477,7 @@ export function mount(container, opts = {}) {
     d.add(at(Cyl(0.12, 0.1, 0.22, K.pink), 0.85, 1.01, 0.1), at(Cyl(0.09, 0.09, 0.02, 0x8b5e3c), 0.85, 1.12, 0.1));
     d.add(at(rot(Cyl(0.06, 0.06, 0.35, K.white), 0, 0, Math.PI / 2), -0.8, 0.96, 0.15), at(Sph(0.08, K.white), -0.98, 0.98, 0.12), at(Sph(0.08, K.white), -0.98, 0.98, 0.2), at(Sph(0.08, K.white), -0.62, 0.98, 0.12), at(Sph(0.08, K.white), -0.62, 0.98, 0.2));
     const st = stool(K.yellow); at(st, 0, 0, -0.62); d.add(st);
-    const c = corgi(); at(c, 0, 1.12, -0.6); d.add(c);
+    const c = husky(); at(c, 0, 1.12, -0.6); d.add(c);
     at(d, p.x, 0, p.z); scene.add(d); tag(d, 'tong-hop');
     ticks.push((t) => { c.userData.tick(t, speed['tong-hop']); lap.userData.screen.material.color.setHSL(0.68, 0.75, 0.6 + Math.sin(t * 4) * 0.05); });
   }
@@ -503,7 +513,7 @@ export function mount(container, opts = {}) {
       const gr = ctx.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#e85e9c'); gr.addColorStop(1, '#6e61ef'); ctx.fillStyle = gr; roundRect(ctx, 0, 0, w, h, 26); ctx.fill();
       ctx.fillStyle = '#fff'; ctx.font = '800 76px "Baloo 2", Roboto'; ctx.fillText('SALE 12.12', 40, 120);
       ctx.fillStyle = '#ffc93c'; ctx.font = '800 52px "Baloo 2", Roboto'; ctx.fillText('Shopee Ads 📣', 40, 210);
-      ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.font = '500 30px Roboto'; ctx.fillText('ROAS mục tiêu ≥ 5', 40, 268);
+      ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.font = '500 30px Roboto'; ctx.fillText(L('ROAS mục tiêu ≥ 5', 'Target ROAS ≥ 5'), 40, 268);
     });
     const board = grp(at(new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.12, 0.08), [mat(K.purpleD), mat(K.purpleD), mat(K.purpleD), mat(K.purpleD), new THREE.MeshBasicMaterial({ map: bb }), mat(K.purpleD)]), 0, 1.55, 0),
       at(Cyl(0.05, 0.05, 1.0, K.ink), -0.7, 0.5, 0), at(Cyl(0.05, 0.05, 1.0, K.ink), 0.7, 0.5, 0));
@@ -592,16 +602,16 @@ export function mount(container, opts = {}) {
     ticks.push((t) => { bag.position.y = 0.98 + Math.abs(Math.sin(t * 2 + i)) * 0.08; });
   });
   // trang trí
-  // 😺 CSKH: mèo trong ổ + bong bóng chat
+  // 🐶 CSKH: Pug trong ổ + bong bóng chat
   {
     const p = Z['cskh'];
     const g = new THREE.Group();
-    const kc = cskhCat(); g.add(kc);
+    const kc = pugCare(); g.add(kc);
     const sign = canvasTex(360, 120, (ctx, w, h) => { ctx.fillStyle = '#14b8a6'; roundRect(ctx, 0, 0, w, h, 26); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = '800 52px "Baloo 2", Roboto'; ctx.fillText('💬 Shopee chat', 22, 80); });
     const board = grp(at(new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.4), new THREE.MeshBasicMaterial({ map: sign, transparent: true })), 0, 1.45, 0), at(Cyl(0.03, 0.03, 1.25, K.ink), 0, 0.62, -0.02));
     at(board, -0.25, 0, -1.1); g.add(board);
     at(g, p.x, 0, p.z); g.rotation.y = -0.35; scene.add(g); tag(g, 'cskh');
-    const icons = ['💬', '❤️', '⭐', '✅', '📦', '😻'];
+    const icons = ['💬', '❤️', '⭐', '✅', '📦', '🐾'];
     const bubbles = [0, 1, 2].map(() => { const d = document.createElement('div'); d.className = 'o3-bubble'; const o = new CSS2DObject(d); scene.add(o); return { o, d, last: -1 }; });
     ticks.push((t) => {
       kc.userData.tick(t, speed['cskh']);
@@ -615,7 +625,7 @@ export function mount(container, opts = {}) {
   // 🐺 Chốt bảo vệ + thanh chắn + sói tuần tra
   {
     const BX = -4.15, BZ = 6.45;
-    const signTex = canvasTex(320, 100, (ctx, w, h) => { ctx.fillStyle = '#24305e'; roundRect(ctx, 0, 0, w, h, 20); ctx.fill(); ctx.fillStyle = '#ffc93c'; ctx.font = '800 54px "Baloo 2", Roboto'; ctx.fillText('🐺 BẢO VỆ', 18, 72); });
+    const signTex = canvasTex(320, 100, (ctx, w, h) => { ctx.fillStyle = '#24305e'; roundRect(ctx, 0, 0, w, h, 20); ctx.fill(); ctx.fillStyle = '#ffc93c'; ctx.font = '800 54px "Baloo 2", Roboto'; ctx.fillText(L('🐺 BẢO VỆ', '🐺 SECURITY'), 18, 72); });
     const booth = grp(at(Box(1.05, 1.45, 1.0, K.white), 0, 0.73, 0), at(Box(1.25, 0.1, 1.2, K.purple), 0, 1.5, 0), at(Box(1.27, 0.05, 1.22, K.yellow), 0, 1.43, 0),
       at(new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.45), new THREE.MeshStandardMaterial({ color: 0xbfe7ff, roughness: 0.2 })), 0, 0.95, 0.505),
       at(new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.28), new THREE.MeshBasicMaterial({ map: signTex, transparent: true })), 0, 1.72, 0.12),
@@ -646,9 +656,9 @@ export function mount(container, opts = {}) {
       const g2 = (t % 9) / 9; arm.rotation.z = g2 < 0.1 ? (g2 / 0.1) * 1.25 : g2 < 0.35 ? 1.25 : g2 < 0.45 ? 1.25 * (1 - (g2 - 0.35) / 0.1) : 0;
     });
   }
-  // 🐯 Sếp Hổ Trắng đi kiểm tra từng bàn
-  const boss = tiger(); scene.add(boss); tag(boss, 'boss');
-  const bLbl = document.createElement('div'); bLbl.className = 'o3-label boss'; bLbl.innerHTML = '<span>🐯 Sếp Hổ Trắng</span><em></em>';
+  // 🦁 Sếp Sư Tử Vàng đi kiểm tra từng bàn
+  const boss = lion(); scene.add(boss); tag(boss, 'boss');
+  const bLbl = document.createElement('div'); bLbl.className = 'o3-label boss'; bLbl.innerHTML = '<span>🦁 Sếp Sư Tử Vàng</span><em></em>';
   bLbl.addEventListener('click', (e) => { e.stopPropagation(); onPick('boss'); });
   const bl = new CSS2DObject(bLbl); bl.position.set(0, 2.55, 0); boss.add(bl);
   const TOUR = [['tong-hop', 0, -2.55], ['ke-toan', 5.2, -2.25], ['kho', 4.3, 2.95], ['cskh', 7.35, 3.35], ['admin-san', -0.6, 2.95], ['ads', -4.9, 2.95], ['thi-truong', -5.1, -2.2]]
@@ -719,7 +729,7 @@ export function mount(container, opts = {}) {
     const o = new CSS2DObject(el); o.position.copy(pos); scene.add(o); return el;
   }
   const LABEL_Y = { 'tong-hop': 3.25, 'thi-truong': 3.55, 'ke-toan': 2.75, 'ads': 2.75, 'admin-san': 2.45, 'kho': 2.75, 'cskh': 2.35 };
-  const EMO = { 'tong-hop': '🐕', 'thi-truong': '🦉', 'ke-toan': '🐰', 'ads': '🦜', 'admin-san': '🐈', 'kho': '🐹', 'cskh': '😺' };
+  const EMO = { 'tong-hop': '🐕', 'thi-truong': '🦉', 'ke-toan': '🐰', 'ads': '🦜', 'admin-san': '🐈', 'kho': '🐹', 'cskh': '🐶' };
   agents.forEach((a) => {
     if (!Z[a.id]) return;
     labelEls[a.id] = makeLabel(`<i class="d"></i><span>${EMO[a.id]} ${esc(a.name)}${a.lead ? ' 👑' : ''}</span><em></em>`, 'o3-label' + (a.lead ? ' lead' : ''), new THREE.Vector3(Z[a.id].x, LABEL_Y[a.id], Z[a.id].z), () => onPick(a.id));
