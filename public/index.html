@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Phòng TMĐT · Pet's Warehouse</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/style.css" />
+  <script src="/chart.umd.js"></script>
+</head>
+<body>
+  <div class="app">
+    <aside class="side">
+      <div class="brand"><img src="https://pwh.vn/cdn/shop/files/Logo-Final.png?v=1737115623&width=240" alt="Pet's Warehouse" onerror="this.replaceWith(Object.assign(document.createElement('span'),{textContent:'🐾',style:'font-size:34px'}))" /></div>
+      <nav class="nav" id="nav">
+        <a href="#/office" data-p="office"><span class="ic">🏢</span>Văn phòng</a>
+        <a href="#/orders" data-p="orders"><span class="ic">📦</span>Đơn hàng</a>
+        <a href="#/ads" data-p="ads"><span class="ic">📣</span>Ads theo giờ</a>
+        <a href="#/market" data-p="market"><span class="ic">🔎</span>Thị trường</a>
+        <a href="#/stock" data-p="stock"><span class="ic">🏷️</span>Kho</a>
+        <a href="#/profit" data-p="profit"><span class="ic">💰</span>Lợi nhuận</a>
+      </nav>
+      <div class="me" id="me"></div>
+    </aside>
+    <main class="main">
+      <div class="top">
+        <div>
+          <h1 id="title">Văn phòng</h1>
+          <div class="sub" id="subtitle">Tổng quan</div>
+        </div>
+        <div class="spacer"></div>
+        <span class="pill sample" title="Số liệu giả lập để dựng giao diện. Nối Shopee Open Platform để có số thật.">🧪 Dữ liệu mẫu</span>
+        <span class="pill" id="aiPill">…</span>
+        <span class="pill" id="clock"></span>
+      </div>
+      <div id="banner"></div>
+      <div id="page"><div class="loading">Đang tải…</div></div>
+      <div class="foot">🐾 Phòng TMĐT · Pet's Warehouse – Boss cần gì, Sen đều có</div>
+    </main>
+  </div>
+
+  <div class="drawer-bg" id="drawerBg"></div>
+  <aside class="drawer" id="drawer"></aside>
+
+  <script src="/app.js"></script>
+</body>
+</html>

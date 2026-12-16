@@ -1,0 +1,13 @@
+{
+  "name": "pwh-phong-tmdt",
+  "version": "1.0.0",
+  "description": "Phòng TMĐT Pet's Warehouse – dashboard Shopee với 6 nhân viên AI",
+  "main": "server.js",
+  "private": true,
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

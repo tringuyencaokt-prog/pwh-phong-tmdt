@@ -1,0 +1,124 @@
+'use strict';
+// Phòng TMĐT – Pet's Warehouse · server không cần thư viện ngoài (Node 18+)
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const D = require('./lib/data');
+const A = require('./lib/agents');
+
+const PORT = process.env.PORT || 3000;
+const APP_USER = process.env.APP_USER || 'pwh';
+const APP_PASSWORD = process.env.APP_PASSWORD || '';
+const SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+const PUB = path.join(__dirname, 'public');
+const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json' };
+
+const sign = (v) => crypto.createHmac('sha256', SECRET).update(v).digest('hex');
+function makeToken(user) { const exp = Date.now() + 14 * 864e5; const v = `${user}|${exp}`; return Buffer.from(`${v}|${sign(v)}`).toString('base64url'); }
+function readToken(t) {
+  try {
+    const [user, exp, sig] = Buffer.from(t, 'base64url').toString().split('|');
+    const good = sign(`${user}|${exp}`);
+    if (sig.length !== good.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(good)) || +exp < Date.now()) return null;
+    return user;
+  } catch { return null; }
+}
+const cookies = (req) => Object.fromEntries((req.headers.cookie || '').split(';').map((c) => c.trim().split('=').map(decodeURIComponent)).filter((x) => x[0]));
+function currentUser(req) { if (!APP_PASSWORD) return 'demo'; const t = cookies(req).pwh_session; return t ? readToken(t) : null; }
+function safeEq(a, b) { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); }
+
+function send(res, code, body, type = 'application/json; charset=utf-8', extra = {}) {
+  res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...extra });
+  res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
+}
+function readBody(req) {
+  return new Promise((ok, fail) => {
+    let s = '';
+    req.on('data', (c) => { s += c; if (s.length > 1e5) { fail(new Error('Body quá lớn')); req.destroy(); } });
+    req.on('end', () => ok(s));
+  });
+}
+function serveFile(res, file) {
+  const p = path.join(PUB, file);
+  if (!p.startsWith(PUB) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) return send(res, 404, { error: 'Không tìm thấy' });
+  res.writeHead(200, { 'content-type': MIME[path.extname(p)] || 'application/octet-stream', 'cache-control': 'no-cache' });
+  fs.createReadStream(p).pipe(res);
+}
+
+const loginAttempts = new Map();
+
+const API = {
+  'GET /api/me': (q, u) => ({ user: u, authRequired: !!APP_PASSWORD, aiMode: A.aiMode(), model: A.model(), shops: D.SHOPS, today: D.db().today, sample: true }),
+  'GET /api/monthly': (q) => D.monthly(q),
+  'GET /api/daily': (q) => D.dailyOfMonth(q),
+  'GET /api/perf': (q) => D.perf(q),
+  'GET /api/top': (q) => D.topProducts(q),
+  'GET /api/orders': (q) => D.ordersList({ ...q, page: +q.page || 1 }),
+  'GET /api/ads': (q) => D.adsView(q),
+  'GET /api/inventory': () => D.inventory(),
+  'GET /api/market': () => D.market(),
+  'GET /api/finance': (q) => D.finance(q),
+  'GET /api/profit': (q) => D.profit(q),
+  'GET /api/agents': () => A.list(),
+};
+
+const server = http.createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url, 'http://x');
+    const q = Object.fromEntries(url.searchParams);
+    const p = url.pathname;
+
+    if (p === '/healthz') return send(res, 200, { ok: true });
+    if (p === '/login' && req.method === 'GET') return serveFile(res, 'login.html');
+    if (p === '/login' && req.method === 'POST') {
+      const ip = req.headers['x-forwarded-for']?.split(',')[0] || req.socket.remoteAddress;
+      const a = loginAttempts.get(ip) || { n: 0, t: Date.now() };
+      if (Date.now() - a.t > 15 * 60e3) { a.n = 0; a.t = Date.now(); }
+      if (a.n >= 10) return send(res, 302, '', 'text/plain', { location: '/login?e=2' });
+      const f = new URLSearchParams(await readBody(req));
+      if (APP_PASSWORD && safeEq(f.get('user') || '', APP_USER) && safeEq(f.get('password') || '', APP_PASSWORD)) {
+        loginAttempts.delete(ip);
+        return send(res, 302, '', 'text/plain', { location: '/', 'set-cookie': `pwh_session=${makeToken(APP_USER)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${14 * 86400}${req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''}` });
+      }
+      a.n++; loginAttempts.set(ip, a);
+      return send(res, 302, '', 'text/plain', { location: '/login?e=1' });
+    }
+    if (p === '/logout') return send(res, 302, '', 'text/plain', { location: '/login', 'set-cookie': 'pwh_session=; Path=/; Max-Age=0' });
+    if (['/login.css', '/favicon.svg'].includes(p)) return serveFile(res, p.slice(1));
+
+    const user = currentUser(req);
+    if (!user) {
+      if (p.startsWith('/api/')) return send(res, 401, { error: 'Chưa đăng nhập' });
+      return send(res, 302, '', 'text/plain', { location: '/login' });
+    }
+
+    if (p.startsWith('/api/')) {
+      const key = `${req.method} ${p}`;
+      if (API[key]) return send(res, 200, API[key](q, user));
+      const m = p.match(/^\/api\/agents\/([\w-]+)(?:\/(chat|run|clear))?$/);
+      if (m) {
+        const [, id, action] = m;
+        if (!action && req.method === 'GET') { const a = A.get(id); return a ? send(res, 200, a) : send(res, 404, { error: 'Không có nhân viên này' }); }
+        if (req.method === 'POST' && action === 'clear') { A.clear(id); return send(res, 200, { ok: true }); }
+        if (req.method === 'POST' && (action === 'chat' || action === 'run')) {
+          let body = {};
+          try { body = JSON.parse((await readBody(req)) || '{}'); } catch { /* bỏ qua */ }
+          const msg = action === 'run' ? '' : String(body.message || '').slice(0, 4000);
+          return send(res, 200, await A.ask(id, msg, { isRun: action === 'run' }));
+        }
+      }
+      return send(res, 404, { error: 'API không tồn tại' });
+    }
+    if (p === '/' || !path.extname(p)) return serveFile(res, 'index.html');
+    return serveFile(res, p.slice(1));
+  } catch (e) {
+    console.error(e);
+    send(res, 500, { error: e.message });
+  }
+});
+
+server.listen(PORT, () => {
+  D.db();
+  console.log(`🐾 Phòng TMĐT PWH chạy ở cổng ${PORT} · AI: ${A.aiMode()} (${A.model()}) · đăng nhập: ${APP_PASSWORD ? 'bật' : 'TẮT (chưa đặt APP_PASSWORD)'}`);
+});

@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Đăng nhập · Phòng TMĐT Pet's Warehouse</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Roboto:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; font: 14px/1.5 Roboto, system-ui, sans-serif; color: #1f1b3a;
+      background: radial-gradient(circle at 15% 20%, #8b7ff5 0, transparent 40%), radial-gradient(circle at 85% 80%, #e85e9c55 0, transparent 40%), linear-gradient(135deg, #6e61ef, #574bd6); overflow: hidden; }
+    .paw { position: fixed; font-size: 90px; opacity: .09; transform: rotate(-20deg); user-select: none; }
+    .box { position: relative; background: #fff; width: min(380px, 92vw); border-radius: 24px; padding: 30px 28px 26px; box-shadow: 0 6px 0 #ffc93c, 0 30px 60px rgba(30, 20, 90, .35); text-align: center; }
+    .box img { width: 170px; margin: 0 auto 4px; display: block; }
+    h1 { font: 800 24px/1.1 'Baloo 2', sans-serif; margin: 6px 0 2px; }
+    p.sub { color: #6b6890; margin: 0 0 20px; font-size: 13px; }
+    label { display: block; text-align: left; font-size: 12.5px; color: #6b6890; margin: 10px 0 4px; font-weight: 500; }
+    input { width: 100%; border: 1.5px solid #e7e4f7; border-radius: 12px; padding: 11px 13px; font: inherit; outline: none; }
+    input:focus { border-color: #6e61ef; box-shadow: 0 0 0 3px #efedfe; }
+    button { width: 100%; margin-top: 18px; border: 0; border-radius: 12px; padding: 12px; font: 700 15px Roboto, sans-serif; background: #ffc93c; color: #1f1b3a; box-shadow: 0 3px 0 #e0a514; cursor: pointer; }
+    button:active { transform: translateY(2px); box-shadow: none; }
+    .err { background: #fdecec; color: #b42328; border-radius: 10px; padding: 8px 10px; font-size: 13px; margin-bottom: 8px; display: none; }
+    .foot { margin-top: 16px; font-size: 12px; color: #6b6890; }
+  </style>
+</head>
+<body>
+  <div class="paw" style="left:6%;top:10%">🐾</div><div class="paw" style="right:8%;top:18%">🐾</div><div class="paw" style="left:14%;bottom:8%">🐾</div><div class="paw" style="right:16%;bottom:14%">🐾</div>
+  <form class="box" method="post" action="/login">
+    <img src="https://pwh.vn/cdn/shop/files/Logo-Final.png?v=1737115623&width=400" alt="Pet's Warehouse" onerror="this.style.display='none'" />
+    <h1>Phòng TMĐT</h1>
+    <p class="sub">Đăng nhập để gặp đội nhân viên AI của Pet's Warehouse 🐶🐱</p>
+    <div class="err" id="err"></div>
+    <label for="user">Tên đăng nhập</label>
+    <input id="user" name="user" autocomplete="username" required />
+    <label for="password">Mật khẩu</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required />
+    <button type="submit">Vào văn phòng ➤</button>
+    <div class="foot">Boss cần gì, Sen đều có 🐾</div>
+  </form>
+  <script>
+    const e = new URLSearchParams(location.search).get('e');
+    if (e) { const el = document.getElementById('err'); el.style.display = 'block'; el.textContent = e === '2' ? 'Sai quá nhiều lần, thử lại sau 15 phút.' : 'Sai tên đăng nhập hoặc mật khẩu.'; }
+  </script>
+</body>
+</html>

@@ -1,0 +1,488 @@
+/* Phòng TMĐT · Pet's Warehouse – giao diện */
+'use strict';
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const vnd = (n) => Math.round(n || 0).toLocaleString('vi-VN') + 'đ';
+const nf = (n) => Math.round(n || 0).toLocaleString('vi-VN');
+const short = (n) => { n = n || 0; const a = Math.abs(n); if (a >= 1e9) return (n / 1e9).toFixed(2).replace('.', ',') + ' tỷ'; if (a >= 1e6) return (n / 1e6).toFixed(1).replace('.', ',') + ' tr'; if (a >= 1e3) return Math.round(n / 1e3) + 'k'; return nf(n); };
+const pct = (x, d = 1) => ((x || 0) * 100).toFixed(d).replace('.', ',') + '%';
+const delta = (a, b, invert = false) => {
+  if (!b) return '<span class="d">chưa có kỳ trước</span>';
+  const c = (a - b) / b; const up = c >= 0;
+  const cls = up ? (invert ? 'up bad' : 'up') : (invert ? 'down good' : 'down');
+  return `<span class="${cls}">${up ? '▲' : '▼'} ${pct(Math.abs(c))}</span>`;
+};
+async function api(path, opt) {
+  const r = await fetch(path, opt);
+  if (r.status === 401) { location.href = '/login'; throw new Error('401'); }
+  return r.json();
+}
+const post = (path, body) => api(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) });
+
+function md(text) {
+  const lines = esc(text).split('\n');
+  let html = '', list = null;
+  const inline = (s) => s.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|\s)_(.+?)_(?=\s|$)/g, '$1<em>$2</em>').replace(/`(.+?)`/g, '<code>$1</code>');
+  const close = () => { if (list) { html += `</${list}>`; list = null; } };
+  for (const raw of lines) {
+    let m;
+    if ((m = raw.match(/^\s{2,}[•\-*]\s+(.*)/))) { if (!list) { html += '<ul>'; list = 'ul'; } html += `<li class="sub">${inline(m[1])}</li>`; }
+    else if ((m = raw.match(/^[-*•]\s+(.*)/))) { if (list !== 'ul') { close(); html += '<ul>'; list = 'ul'; } html += `<li>${inline(m[1])}</li>`; }
+    else if ((m = raw.match(/^\d+[.)]\s+(.*)/))) { if (list !== 'ol') { close(); html += '<ol>'; list = 'ol'; } html += `<li>${inline(m[1])}</li>`; }
+    else if ((m = raw.match(/^#{1,4}\s+(.*)/))) { close(); html += `<p><b>${inline(m[1])}</b></p>`; }
+    else if (raw.trim() === '') { close(); }
+    else { close(); html += `<p>${inline(raw)}</p>`; }
+  }
+  close();
+  return `<div class="md">${html}</div>`;
+}
+
+const S = { me: null, agents: [], charts: {}, perf: { range: 'today', shop: 'all', metrics: ['revenue', 'orders'] }, monthly: { metric: 'revenue', compare: 'year', month: null }, orders: { status: 'all', shop: 'all', q: '', page: 1 }, drawer: null };
+const METRICS = {
+  revenue: { label: 'Doanh số (chưa trừ hủy)', color: '#6E61EF', money: true },
+  cancelRevenue: { label: 'Doanh số đơn hủy', color: '#E5484D', money: true, invert: true },
+  net: { label: 'Doanh số đã trừ hủy', color: '#22A565', money: true },
+  orders: { label: 'Đơn hàng', color: '#F5B82E' },
+  aov: { label: 'Giá trị TB/đơn (AOV)', color: '#2FA4E7', money: true },
+  ads: { label: 'Chi phí quảng cáo', color: '#E85E9C', money: true, invert: true },
+};
+
+function chart(id, cfg) {
+  if (S.charts[id]) S.charts[id].destroy();
+  const el = document.getElementById(id);
+  if (!el || !window.Chart) return;
+  Chart.defaults.font.family = 'Roboto, system-ui, sans-serif';
+  Chart.defaults.color = '#6b6890';
+  S.charts[id] = new Chart(el, cfg);
+  return S.charts[id];
+}
+const gridOpts = { grid: { color: '#efedf8' }, border: { display: false } };
+
+// ================= khung =================
+async function boot() {
+  S.me = await api('/api/me');
+  const ai = $('#aiPill');
+  if (S.me.aiMode === 'claude') { ai.className = 'pill live'; ai.innerHTML = `<span class="dot"></span> AI: Claude (${esc(S.me.model)})`; }
+  else { ai.className = 'pill demo'; ai.innerHTML = `<span class="dot"></span> AI: chế độ demo`; ai.title = 'Chưa có ANTHROPIC_API_KEY trên Render, nhân viên AI trả báo cáo tính sẵn.'; }
+  $('#me').innerHTML = S.me.authRequired ? `👤 ${esc(S.me.user)}<br><a href="/logout">Đăng xuất</a>` : '🔓 Chưa bật<br>đăng nhập';
+  if (!S.me.authRequired) $('#banner').innerHTML = `<div class="banner">🔓 App đang <b>chưa đặt mật khẩu</b>, ai có link cũng xem được. Vào Render → Environment, thêm <code>APP_PASSWORD</code> để bật đăng nhập.</div>`;
+  const tick = () => { $('#clock').textContent = '🕒 ' + new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' }); };
+  tick(); setInterval(tick, 30e3);
+  await loadAgents();
+  window.addEventListener('hashchange', route);
+  route();
+  setInterval(loadAgents, 20e3);
+}
+async function loadAgents() {
+  S.agents = await api('/api/agents');
+  const desks = $('#desks');
+  if (desks) desks.innerHTML = renderDesks();
+}
+const PAGES = {
+  office: ['Văn phòng', 'Tổng quan · 6 nhân viên AI làm việc cho Pet\'s Warehouse', pageOffice],
+  orders: ['Đơn hàng', '30 ngày gần nhất · tất cả shop Shopee', pageOrders],
+  ads: ['Quảng cáo theo giờ', 'Shopee Ads · chi phí, doanh thu và ROAS', pageAds],
+  market: ['Nghiên cứu thị trường', 'So giá với Paddy, Petmart, Pet Choice', pageMarket],
+  stock: ['Kho', 'Tồn kho, số ngày bán còn lại, lệch tồn với Shopee', pageStock],
+  profit: ['Lợi nhuận & đối soát', 'Doanh thu − giá vốn − phí sàn − quảng cáo', pageProfit],
+};
+function route() {
+  const p = (location.hash.match(/#\/(\w+)/) || [])[1] || 'office';
+  const [t, sub, fn] = PAGES[p] || PAGES.office;
+  document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.p === p));
+  $('#title').textContent = t; $('#subtitle').textContent = sub;
+  Object.values(S.charts).forEach((c) => c.destroy()); S.charts = {};
+  fn($('#page'));
+}
+
+// ================= VĂN PHÒNG =================
+function ago(ts) { if (!ts) return 'chưa chạy'; const m = Math.round((Date.now() - ts) / 60e3); return m < 1 ? 'vừa xong' : m < 60 ? `${m} phút trước` : `${Math.round(m / 60)} giờ trước`; }
+function renderDesks() {
+  const ordered = [...S.agents].sort((a, b) => (b.lead ? 1 : 0) - (a.lead ? 1 : 0));
+  return ordered.map((a) => `
+    <div class="desk ${a.lead ? 'lead' : ''} st-${a.status}" data-agent="${a.id}">
+      <div class="who">
+        <div class="ava" style="background:${a.color}22">${a.avatar}<span class="st"></span></div>
+        <div><div class="nm">${a.lead ? '👑 ' : ''}${esc(a.name)}</div><div class="rl">${esc(a.role)}</div></div>
+      </div>
+      <div class="meta">
+        ${a.status === 'error' ? '<span class="err">⚠️ Lỗi lần chạy gần nhất</span>' : a.status === 'running' ? '<span>⏳ Đang làm…</span>' : `<span>${a.status === 'ok' ? '✅' : '💤'} ${ago(a.lastRun)}</span>`}
+        <button class="btn y sm" data-run="${a.id}">▶ Chạy</button>
+      </div>
+    </div>`).join('');
+}
+
+async function pageOffice(el) {
+  el.innerHTML = `
+  <div class="hero">
+    <section class="office">
+      <div class="office-head">
+        <div style="font-size:30px">🏢</div>
+        <div><h2>Văn phòng PWH</h2><small style="opacity:.85">${S.me.shops.length} shop Shopee · bấm vào bàn để giao việc</small></div>
+        <div class="today"><small>Doanh số hôm nay</small><b id="todayRev">…</b></div>
+      </div>
+      <div class="desks" id="desks">${renderDesks()}</div>
+      <div class="assign">
+        <div class="mentions" id="mentions"></div>
+        <input id="assignInput" placeholder="Giao việc: gõ @ để chọn nhân viên (mặc định Trợ lý Tổng hợp)…" autocomplete="off" />
+        <button class="btn y" id="assignBtn">Gửi ➤</button>
+      </div>
+    </section>
+    <section class="card report" style="margin:0">
+      <div class="card-head"><div class="grow"><h2>📋 Báo cáo cho chủ shop</h2><p class="hint" style="margin:0">Trợ lý Tổng hợp gom cảnh báo của cả phòng</p></div><button class="btn sm" id="reportRun">↻ Làm mới</button></div>
+      <div class="body" id="reportBody"><div class="loading">Đang soạn báo cáo…</div></div>
+    </section>
+  </div>
+
+  <section class="card">
+    <div class="card-head">
+      <div class="grow"><h2 id="mTitle">Doanh số theo tháng</h2>
+        <p class="hint" style="margin:0">Doanh số (cách tính của Shopee): giá sau giảm × số lượng, mọi đơn đã xác nhận (kể cả đơn hủy sau xác nhận), theo ngày đặt đơn. Bấm vào cột để xem từng ngày của tháng đó.</p></div>
+      <div class="row">
+        <select id="mMetric"><option value="revenue">Doanh số (như Shopee)</option><option value="net">Doanh số thực (trừ đơn hủy)</option></select>
+        <button class="btn ghost sm" id="mBack" style="display:none">← Theo tháng</button>
+      </div>
+    </div>
+    <div class="totals" id="mTotals"></div>
+    <div class="legend" id="mLegend"></div>
+    <div class="chart-box"><canvas id="cMonthly"></canvas></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <div class="grow"><h2>Hiệu quả bán hàng</h2><p class="hint" style="margin:0" id="pLabel"></p></div>
+      <div class="row">
+        <select id="pShop"><option value="all">Tất cả shop</option>${S.me.shops.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select>
+      </div>
+    </div>
+    <div class="row">
+      <div class="tabs" id="pRange">
+        ${[['today', 'Hôm nay'], ['yesterday', 'Hôm qua'], ['7d', '7 ngày'], ['30d', '30 ngày'], ['thisMonth', 'Tháng này'], ['lastMonth', 'Tháng trước']].map(([k, l]) => `<button data-r="${k}">${l}</button>`).join('')}
+      </div>
+      <span style="color:var(--muted);font-size:12.5px;margin-left:6px">Từ</span><input type="date" id="pFrom" /><span style="color:var(--muted);font-size:12.5px">đến</span><input type="date" id="pTo" />
+    </div>
+    <div class="kpis" id="kpis"></div>
+    <p class="hint">Đã chọn <b id="mCount">2</b>/2 chỉ số, bấm vào ô để bật/tắt. Nét liền là kỳ này, nét đứt là kỳ trước.</p>
+    <div class="chart-box"><canvas id="cPerf"></canvas></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><div class="grow"><h2>🏆 Top 10 sản phẩm bán chạy</h2><p class="hint" style="margin:0" id="topLabel"></p></div></div>
+    <div class="tbl-wrap" id="topTbl"><div class="loading">Đang tải…</div></div>
+  </section>`;
+
+  // giao việc
+  const inp = $('#assignInput'), mbox = $('#mentions');
+  const showMentions = () => {
+    const m = inp.value.match(/@([^\s@]*)$/);
+    if (!m) { mbox.classList.remove('on'); return; }
+    const q = m[1].toLowerCase();
+    const hits = S.agents.filter((a) => a.name.toLowerCase().includes(q) || a.id.includes(q));
+    mbox.innerHTML = hits.map((a) => `<div data-id="${a.id}">${a.avatar} ${esc(a.name)}</div>`).join('') || '<div>Không có ai</div>';
+    mbox.classList.add('on');
+  };
+  inp.addEventListener('input', showMentions);
+  mbox.addEventListener('click', (e) => {
+    const d = e.target.closest('[data-id]'); if (!d) return;
+    const a = S.agents.find((x) => x.id === d.dataset.id);
+    inp.value = inp.value.replace(/@([^\s@]*)$/, `@${a.name} `); mbox.classList.remove('on'); inp.focus();
+  });
+  const send = () => {
+    let v = inp.value.trim(); if (!v) return;
+    let target = S.agents.find((a) => a.lead);
+    for (const a of S.agents) if (v.includes('@' + a.name)) { target = a; v = v.replace('@' + a.name, '').trim(); }
+    inp.value = ''; mbox.classList.remove('on');
+    openDrawer(target.id, v || 'Chạy nhiệm vụ hằng ngày và báo cáo kết quả.');
+  };
+  $('#assignBtn').onclick = send;
+  inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') send(); });
+  $('#desks').addEventListener('click', (e) => {
+    const run = e.target.closest('[data-run]');
+    if (run) { e.stopPropagation(); runAgent(run.dataset.run); return; }
+    const d = e.target.closest('[data-agent]'); if (d) openDrawer(d.dataset.agent);
+  });
+
+  // báo cáo
+  const loadReport = async (fresh) => {
+    const lead = S.agents.find((a) => a.lead);
+    const info = await api(`/api/agents/${lead.id}`);
+    const last = [...info.history].reverse().find((h) => h.role === 'assistant');
+    if (last && !fresh) { $('#reportBody').innerHTML = md(last.content) + `<div class="sku">Cập nhật ${ago(last.ts)}</div>`; return; }
+    $('#reportBody').innerHTML = '<div class="loading"><span class="typing"><i></i><i></i><i></i></span> Trợ lý đang tổng hợp…</div>';
+    const r = await post(`/api/agents/${lead.id}/run`);
+    $('#reportBody').innerHTML = md(r.reply) + `<div class="sku">Cập nhật vừa xong</div>`;
+    loadAgents();
+  };
+  $('#reportRun').onclick = () => loadReport(true);
+  loadReport(false);
+
+  // biểu đồ tháng
+  $('#mMetric').value = S.monthly.metric;
+  $('#mMetric').onchange = (e) => { S.monthly.metric = e.target.value; drawMonthly(); };
+  $('#mBack').onclick = () => { S.monthly.month = null; drawMonthly(); };
+  drawMonthly();
+
+  // hiệu quả bán hàng
+  $('#pShop').value = S.perf.shop;
+  $('#pShop').onchange = (e) => { S.perf.shop = e.target.value; drawPerf(); };
+  $('#pRange').onclick = (e) => { const b = e.target.closest('[data-r]'); if (!b) return; S.perf.range = b.dataset.r; S.perf.from = S.perf.to = null; $('#pFrom').value = $('#pTo').value = ''; drawPerf(); };
+  const custom = () => { if ($('#pFrom').value && $('#pTo').value) { S.perf.range = 'custom'; S.perf.from = $('#pFrom').value; S.perf.to = $('#pTo').value; drawPerf(); } };
+  $('#pFrom').onchange = custom; $('#pTo').onchange = custom;
+  $('#pFrom').max = $('#pTo').max = S.me.today;
+  $('#kpis').onclick = (e) => {
+    const k = e.target.closest('[data-k]'); if (!k) return;
+    const m = S.perf.metrics, key = k.dataset.k;
+    if (m.includes(key)) { if (m.length > 1) m.splice(m.indexOf(key), 1); } else { m.push(key); if (m.length > 2) m.shift(); }
+    drawPerf(true);
+  };
+  drawPerf();
+
+  api('/api/perf?range=today').then((p) => { const t = $('#todayRev'); if (t) t.textContent = vnd(p.kpi.revenue); });
+}
+
+async function drawMonthly() {
+  const metric = S.monthly.metric;
+  const daily = S.monthly.month != null;
+  const d = daily ? await api(`/api/daily?month=${S.monthly.month}&metric=${metric}`) : await api(`/api/monthly?metric=${metric}`);
+  if (!daily) S.monthly.data = d;
+  const m = S.monthly.data;
+  $('#mTitle').textContent = daily ? `Doanh số tháng ${S.monthly.month}/${m.year} theo ngày` : `Doanh số ${m.year} theo tháng`;
+  $('#mBack').style.display = daily ? '' : 'none';
+  $('#mTotals').innerHTML = `<span>Tổng cả năm ${m.year}: <b>${vnd(m.total)}</b></span><span><b>${nf(m.orders)}</b> đơn${metric === 'net' ? ' (không tính hủy)' : ' đã xác nhận'}</span><span>Giá trị TB/đơn: <b>${vnd(m.aov)}</b></span><span>✓ Cập nhật mỗi giờ</span>`;
+  $('#mLegend').innerHTML = d.datasets.map((s) => `<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join('');
+  const labels = daily ? d.labels : d.months;
+  const totals = labels.map((_, i) => d.datasets.reduce((a, s) => a + s.values[i], 0));
+  chart('cMonthly', {
+    type: 'bar',
+    data: { labels, datasets: d.datasets.map((s) => ({ label: s.name, data: s.values, backgroundColor: s.color, borderRadius: 6, borderSkipped: false, stack: 'a', maxBarThickness: daily ? 22 : 46 })) },
+    options: {
+      maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => ` ${c.dataset.label}: ${vnd(c.raw)}`, footer: (items) => `Tổng: ${vnd(totals[items[0].dataIndex])}` } } },
+      scales: { x: { ...gridOpts, stacked: true, grid: { display: false } }, y: { ...gridOpts, stacked: true, ticks: { callback: (v) => short(v) } } },
+      onClick: (e, els) => { if (!daily && els.length) { S.monthly.month = els[0].index + 1; drawMonthly(); } },
+      onHover: (e, els) => { e.native.target.style.cursor = !daily && els.length ? 'pointer' : 'default'; },
+    },
+    plugins: [{ id: 'tot', afterDatasetsDraw(c) { const ctx = c.ctx; const meta = c.getDatasetMeta(c.data.datasets.length - 1); ctx.save(); ctx.font = '600 11px Roboto'; ctx.fillStyle = '#3d3399'; ctx.textAlign = 'center'; meta.data.forEach((bar, i) => { if (totals[i] && (!daily || labels.length < 32)) { const top = Math.min(...c.data.datasets.map((_, k) => c.getDatasetMeta(k).data[i].y)); if (!daily) ctx.fillText(short(totals[i]), bar.x, top - 6); } }); ctx.restore(); } }],
+  });
+}
+
+async function drawPerf(onlyChart) {
+  const P = S.perf;
+  document.querySelectorAll('#pRange button').forEach((b) => b.classList.toggle('on', b.dataset.r === P.range));
+  if (!onlyChart || !P.data) {
+    const qs = new URLSearchParams({ range: P.range, shop: P.shop, ...(P.from ? { from: P.from, to: P.to } : {}) });
+    P.data = await api('/api/perf?' + qs);
+    const t = await api('/api/top?' + qs);
+    $('#topLabel').textContent = t.label;
+    $('#topTbl').innerHTML = t.rows.length ? `<table class="t"><thead><tr><th>Hạng</th><th>Sản phẩm</th><th class="r">Doanh số</th><th class="r">% doanh số</th><th class="r">Số đơn</th><th class="r">SL bán</th><th class="r">Lượt truy cập</th><th class="r">Tỉ lệ chuyển đổi</th><th>Ads</th></tr></thead><tbody>
+      ${t.rows.map((r, i) => `<tr><td><span class="rank ${i < 3 ? 'g' + (i + 1) : ''}">${i + 1}</span></td><td class="pn">${esc(r.name)}<div class="sku">SKU: ${r.sku}</div></td><td class="r num"><b>${vnd(r.revenue)}</b></td><td class="r num">${pct(r.share)}</td><td class="r num">${r.orders}</td><td class="r num">${r.qty}</td><td class="r num">${nf(r.visits)}</td><td class="r num">${pct(r.conversion, 2)}</td><td>${r.ads ? '<span class="tag k">Đang ads</span>' : '<span class="tag n">–</span>'}</td></tr>`).join('')}
+      </tbody></table>` : '<div class="empty">Chưa có đơn trong kỳ này 🐾</div>';
+  }
+  const d = P.data;
+  $('#pLabel').textContent = `${d.label} · ${d.compareLabel}`;
+  $('#mCount').textContent = P.metrics.length;
+  $('#kpis').innerHTML = Object.entries(METRICS).map(([k, m]) => {
+    const v = d.kpi[k], pv = d.prevKpi[k];
+    let extra = '';
+    if (k === 'cancelRevenue') extra = ` · ${pct(d.kpi.revenue ? v / d.kpi.revenue : 0)} doanh số`;
+    if (k === 'orders') extra = ` · ${d.kpi.cancelled} đơn hủy`;
+    return `<div class="kpi ${P.metrics.includes(k) ? 'on' : ''}" data-k="${k}" style="--kc:${m.color}"><div class="t">${m.label}</div><div class="v num">${m.money ? vnd(v) : nf(v)}</div><div class="d">${delta(v, pv, m.invert)} so với kỳ trước${extra}</div></div>`;
+  }).join('');
+  const sets = [];
+  P.metrics.forEach((k, i) => {
+    const m = METRICS[k]; const axis = i === 0 ? 'y' : 'y1';
+    const pick = (arr) => arr.map((x) => (x ? x[k] : null));
+    sets.push({ label: m.label, data: pick(d.series.cur), borderColor: m.color, backgroundColor: m.color + '22', fill: i === 0, tension: .35, pointRadius: 0, pointHoverRadius: 4, borderWidth: 2.5, yAxisID: axis });
+    sets.push({ label: m.label + ' (kỳ trước)', data: pick(d.series.prev), borderColor: m.color + '88', borderDash: [5, 4], tension: .35, pointRadius: 0, borderWidth: 1.6, yAxisID: axis });
+  });
+  chart('cPerf', {
+    type: 'line', data: { labels: d.series.labels, datasets: sets },
+    options: {
+      maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, spanGaps: false,
+      plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, usePointStyle: true } }, tooltip: { callbacks: { label: (c) => ` ${c.dataset.label}: ${METRICS[P.metrics[Math.floor(c.datasetIndex / 2)]].money ? vnd(c.raw) : nf(c.raw)}` } } },
+      scales: { x: { ...gridOpts, grid: { display: false } }, y: { ...gridOpts, ticks: { callback: (v) => short(v) } }, y1: { display: P.metrics.length > 1, position: 'right', grid: { display: false }, border: { display: false }, ticks: { callback: (v) => short(v) } } },
+    },
+  });
+}
+
+// ================= NGĂN NHÂN VIÊN =================
+async function openDrawer(id, autoMessage) {
+  S.drawer = id;
+  $('#drawer').classList.add('on'); $('#drawerBg').classList.add('on');
+  const a = await api(`/api/agents/${id}`);
+  $('#drawer').innerHTML = `
+    <div class="dr-head">
+      <div class="ava st-${a.status}" style="background:${a.color}22">${a.avatar}<span class="st"></span></div>
+      <div><div class="nm">${a.lead ? '👑 ' : ''}${esc(a.name)}</div><div class="rl">${esc(a.role)} · AI: ${S.me.aiMode === 'claude' ? esc(S.me.model) : 'chế độ demo'}</div></div>
+      <button class="x" id="drClose" aria-label="Đóng">×</button>
+    </div>
+    <div class="dr-tools">
+      <button class="btn y sm" id="drRun">▶ Chạy nhiệm vụ hằng ngày</button>
+      <button class="btn ghost sm" id="drClear">Xóa hội thoại</button>
+      ${a.status === 'error' ? `<span class="tag r" title="${esc(a.lastError)}">⚠️ Lỗi: ${esc((a.lastError || '').slice(0, 60))}</span>` : ''}
+    </div>
+    <div class="dr-body" id="drBody">
+      <div class="tasks-box"><b>Nhiệm vụ của tôi</b><ul>${a.tasks.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></div>
+      ${a.history.map(msgHtml).join('')}
+    </div>
+    <div class="dr-foot"><textarea id="drInput" placeholder="Giao việc cho ${esc(a.name)}… (Ctrl+Enter để gửi)"></textarea><button class="btn" id="drSend">Gửi</button></div>`;
+  $('#drClose').onclick = closeDrawer;
+  $('#drRun').onclick = () => chatSend(id, null);
+  $('#drClear').onclick = async () => { await post(`/api/agents/${id}/clear`); openDrawer(id); };
+  $('#drSend').onclick = () => { const v = $('#drInput').value.trim(); if (v) { $('#drInput').value = ''; chatSend(id, v); } };
+  $('#drInput').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) $('#drSend').click(); });
+  scrollDrawer();
+  if (autoMessage) chatSend(id, autoMessage);
+}
+function msgHtml(h) {
+  const t = h.ts ? new Date(h.ts).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '';
+  return h.role === 'user' ? `<div class="msg user">${esc(h.content)}<div class="tm">${t}</div></div>` : `<div class="msg assistant ${h.error ? 'error' : ''}">${md(h.content)}<div class="tm">${t}</div></div>`;
+}
+const scrollDrawer = () => { const b = $('#drBody'); if (b) b.scrollTop = b.scrollHeight; };
+async function chatSend(id, message) {
+  const body = $('#drBody');
+  body.insertAdjacentHTML('beforeend', msgHtml({ role: 'user', content: message || '▶ Chạy nhiệm vụ hằng ngày', ts: Date.now() }));
+  body.insertAdjacentHTML('beforeend', '<div class="msg assistant" id="typing"><span class="typing"><i></i><i></i><i></i></span></div>');
+  scrollDrawer();
+  $('#drRun').disabled = $('#drSend').disabled = true;
+  const r = message ? await post(`/api/agents/${id}/chat`, { message }) : await post(`/api/agents/${id}/run`);
+  $('#typing')?.remove();
+  if (S.drawer !== id) return;
+  body.insertAdjacentHTML('beforeend', msgHtml({ role: 'assistant', content: r.reply, ts: Date.now(), error: r.error }));
+  $('#drRun').disabled = $('#drSend').disabled = false;
+  scrollDrawer();
+  loadAgents();
+}
+async function runAgent(id) {
+  const a = S.agents.find((x) => x.id === id); if (a) a.status = 'running';
+  const d = $('#desks'); if (d) d.innerHTML = renderDesks();
+  await post(`/api/agents/${id}/run`);
+  loadAgents();
+}
+function closeDrawer() { S.drawer = null; $('#drawer').classList.remove('on'); $('#drawerBg').classList.remove('on'); }
+$('#drawerBg').onclick = closeDrawer;
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDrawer(); });
+
+// ================= ĐƠN HÀNG =================
+const STATUS_TAG = { cho_xac_nhan: 'y', cho_lay_hang: 'o', dang_giao: 'p', da_giao: 'g', da_huy: 'r', tra_hang: 'k' };
+async function pageOrders(el) {
+  el.innerHTML = `<section class="card">
+    <div class="row" style="margin-bottom:12px"><div class="tabs" id="oTabs"></div></div>
+    <div class="row" style="margin-bottom:12px">
+      <select id="oShop"><option value="all">Tất cả shop</option>${S.me.shops.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select>
+      <input type="search" id="oQ" placeholder="Tìm mã đơn, SKU, tên sản phẩm…" style="min-width:280px" />
+      <span class="spacer" style="flex:1"></span>
+      <button class="btn y sm" id="oPack">📦 Nhờ Admin Sàn lập danh sách đóng gói</button>
+    </div>
+    <div class="tbl-wrap" id="oTbl"><div class="loading">Đang tải…</div></div>
+    <div class="pager" id="oPager"></div></section>`;
+  const O = S.orders;
+  $('#oShop').value = O.shop; $('#oQ').value = O.q;
+  $('#oShop').onchange = (e) => { O.shop = e.target.value; O.page = 1; load(); };
+  let t; $('#oQ').oninput = (e) => { clearTimeout(t); t = setTimeout(() => { O.q = e.target.value; O.page = 1; load(); }, 300); };
+  $('#oPack').onclick = () => openDrawer('admin-san', 'Lập danh sách đóng gói các đơn chờ lấy hàng theo SKU và chỉ ra đơn sắp quá hạn.');
+  $('#oTabs').onclick = (e) => { const b = e.target.closest('[data-s]'); if (b) { O.status = b.dataset.s; O.page = 1; load(); } };
+  $('#oPager').onclick = (e) => { const b = e.target.closest('[data-pg]'); if (b) { O.page = +b.dataset.pg; load(); } };
+  async function load() {
+    const d = await api('/api/orders?' + new URLSearchParams({ status: O.status, shop: O.shop, q: O.q, page: O.page }));
+    const all = Object.values(d.counts).reduce((a, b) => a + b, 0);
+    $('#oTabs').innerHTML = `<button data-s="all" class="${O.status === 'all' ? 'on' : ''}">Tất cả<span class="c">${nf(all)}</span></button>` + Object.entries(d.statusLabels).map(([k, l]) => `<button data-s="${k}" class="${O.status === k ? 'on' : ''}">${l}<span class="c">${nf(d.counts[k])}</span></button>`).join('');
+    $('#oTbl').innerHTML = d.rows.length ? `<table class="t"><thead><tr><th>Mã đơn</th><th>Thời gian</th><th>Shop</th><th>Sản phẩm</th><th class="r">Tiền hàng</th><th>Trạng thái</th></tr></thead><tbody>
+      ${d.rows.map((o) => `<tr><td><b>${o.id}</b><div class="sku">${o.buyer}</div></td><td class="num">${o.time}</td><td>${esc(o.shopName)}</td><td class="pn" style="font-weight:400">${esc(o.itemsText)}</td><td class="r num"><b>${vnd(o.revenue)}</b></td><td><span class="tag ${STATUS_TAG[o.status]}">${o.statusLabel}</span></td></tr>`).join('')}
+      </tbody></table>` : '<div class="empty">Không có đơn nào 🐾</div>';
+    const pages = Math.ceil(d.total / d.size);
+    $('#oPager').innerHTML = `${nf(d.total)} đơn · trang ${d.page}/${Math.max(1, pages)} ${d.page > 1 ? `<button class="btn ghost sm" data-pg="${d.page - 1}">←</button>` : ''}${d.page < pages ? `<button class="btn ghost sm" data-pg="${d.page + 1}">→</button>` : ''}`;
+  }
+  load();
+}
+
+// ================= QUẢNG CÁO =================
+async function pageAds(el) {
+  el.innerHTML = `<div class="stats" id="aStats"></div>
+    <section class="card"><div class="card-head"><div class="grow"><h2>📣 Chi phí và doanh thu ads theo giờ</h2><p class="hint" style="margin:0">Cột là chi phí từng shop, đường là doanh thu từ quảng cáo</p></div>
+      <div class="row"><input type="date" id="aDate" /><button class="btn y sm" id="aAsk">🦜 Hỏi NV Ads</button></div></div>
+      <div class="chart-box"><canvas id="cAds"></canvas></div></section>
+    <section class="card"><h2>Chiến dịch</h2><p class="hint">ROAS = doanh thu ads ÷ chi phí. Đỏ là dưới mục tiêu.</p><div class="tbl-wrap" id="aTbl"></div></section>`;
+  $('#aDate').value = S.me.today; $('#aDate').max = S.me.today;
+  $('#aDate').onchange = load;
+  $('#aAsk').onclick = () => openDrawer('ads', 'Phân tích quảng cáo hôm nay: chiến dịch nào lỗ, nên tăng/giảm ngân sách ra sao, khung giờ nào hiệu quả?');
+  async function load() {
+    const d = await api('/api/ads?date=' + $('#aDate').value);
+    const spend = d.campaigns.reduce((a, c) => a + c.spend, 0), rev = d.campaigns.reduce((a, c) => a + c.revenue, 0), clicks = d.campaigns.reduce((a, c) => a + c.clicks, 0);
+    $('#aStats').innerHTML = [
+      ['💸', 'Chi phí quảng cáo', vnd(spend), 'var(--pink-l)'], ['💜', 'Doanh thu từ ads', vnd(rev), 'var(--purple-l)'],
+      ['🎯', 'ROAS', (spend ? rev / spend : 0).toFixed(2).replace('.', ','), 'var(--yellow-l)'], ['🖱️', 'Lượt click · CPC TB', `${nf(clicks)} · ${vnd(clicks ? spend / clicks : 0)}`, 'var(--green-l)'],
+    ].map(([i, t, v, bg]) => `<div class="stat"><div class="ic" style="background:${bg}">${i}</div><div><div class="t">${t}</div><div class="v num">${v}</div></div></div>`).join('');
+    chart('cAds', {
+      data: { labels: d.hours, datasets: [
+        ...d.shops.map((s) => ({ type: 'bar', label: 'Chi phí · ' + s.name, data: s.spend, backgroundColor: s.color, stack: 's', borderRadius: 4, yAxisID: 'y' })),
+        { type: 'line', label: 'Doanh thu ads', data: d.hours.map((_, i) => d.shops.reduce((a, s) => a + s.revenue[i], 0)), borderColor: '#1f1b3a', backgroundColor: '#1f1b3a', tension: .35, pointRadius: 2, yAxisID: 'y1' },
+      ] },
+      options: { maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, plugins: { legend: { position: 'bottom', labels: { boxWidth: 12 } }, tooltip: { callbacks: { label: (c) => ` ${c.dataset.label}: ${vnd(c.raw)}` } } },
+        scales: { x: { stacked: true, grid: { display: false } }, y: { ...gridOpts, stacked: true, title: { display: true, text: 'Chi phí' }, ticks: { callback: (v) => short(v) } }, y1: { position: 'right', grid: { display: false }, title: { display: true, text: 'Doanh thu' }, ticks: { callback: (v) => short(v) } } } },
+    });
+    $('#aTbl').innerHTML = `<table class="t"><thead><tr><th>Shop</th><th>Chiến dịch</th><th class="r">Chi phí</th><th class="r">Doanh thu</th><th class="r">ROAS / mục tiêu</th><th class="r">Click</th><th class="r">CPC</th><th>Đánh giá</th></tr></thead><tbody>
+      ${d.campaigns.sort((a, b) => a.roas - b.roas).map((c) => { const ok = c.roas >= c.roasTarget; return `<tr><td>${esc(c.shopName)}</td><td class="pn">${esc(c.name)}</td><td class="r num">${vnd(c.spend)}</td><td class="r num">${vnd(c.revenue)}</td><td class="r num"><b class="${ok ? 'up' : 'down'}">${c.roas.toFixed(2)}</b> / ${c.roasTarget}</td><td class="r num">${nf(c.clicks)}</td><td class="r num">${vnd(c.cpc)}</td><td>${c.spend === 0 ? '<span class="tag n">Chưa chạy</span>' : ok ? (c.roas > c.roasTarget * 1.3 ? '<span class="tag g">Nên tăng ngân sách</span>' : '<span class="tag p">Đạt</span>') : '<span class="tag r">Dưới mục tiêu</span>'}</td></tr>`; }).join('')}
+      </tbody></table>`;
+  }
+  load();
+}
+
+// ================= THỊ TRƯỜNG =================
+async function pageMarket(el) {
+  el.innerHTML = `<div class="stats" id="kStats"></div><section class="card"><div class="card-head"><div class="grow"><h2>🔎 So giá với đối thủ hôm nay</h2><p class="hint" style="margin:0">Chênh lệch tính với giá rẻ nhất trong 3 đối thủ</p></div><button class="btn y sm" id="kAsk">🦉 Nhờ NV Nghiên cứu đề xuất giá</button></div><div class="tbl-wrap" id="kTbl"><div class="loading">Đang tải…</div></div></section>`;
+  $('#kAsk').onclick = () => openDrawer('thi-truong', 'Đề xuất điều chỉnh giá cho các mã đang đắt hơn đối thủ, nhưng vẫn giữ lãi tối thiểu 18%.');
+  const d = await api('/api/market');
+  const hi = d.filter((x) => x.gap > 0.03).length, lo = d.filter((x) => x.gap < -0.03).length, promos = d.reduce((a, x) => a + x.competitors.filter((c) => c.promo).length, 0);
+  $('#kStats').innerHTML = [['📊', 'Mã đang theo dõi', d.length, 'var(--purple-l)'], ['🔺', 'Đắt hơn đối thủ >3%', hi, 'var(--red-l)'], ['🔻', 'Rẻ hơn đối thủ >3%', lo, 'var(--green-l)'], ['🏷️', 'Khuyến mãi đối thủ', promos, 'var(--yellow-l)']]
+    .map(([i, t, v, bg]) => `<div class="stat"><div class="ic" style="background:${bg}">${i}</div><div><div class="t">${t}</div><div class="v num">${v}</div></div></div>`).join('');
+  const names = d[0].competitors.map((c) => c.name);
+  $('#kTbl').innerHTML = `<table class="t"><thead><tr><th>Sản phẩm</th><th class="r">Giá PWH</th>${names.map((n) => `<th class="r">${n}</th>`).join('')}<th class="r">Chênh lệch</th></tr></thead><tbody>
+    ${d.map((x) => `<tr><td class="pn">${esc(x.name)}<div class="sku">${x.sku}</div></td><td class="r num"><b>${vnd(x.our)}</b></td>${x.competitors.map((c) => `<td class="r num" ${c.price === x.cheapest ? 'style="background:#f3fbf6"' : ''}>${vnd(c.price)}${c.promo ? `<div><span class="tag y">${esc(c.promo)}</span></div>` : ''}</td>`).join('')}<td class="r"><span class="tag ${x.gap > 0.03 ? 'r' : x.gap < -0.03 ? 'g' : 'n'}">${x.gap > 0 ? '+' : ''}${pct(x.gap)}</span></td></tr>`).join('')}
+    </tbody></table>`;
+}
+
+// ================= KHO =================
+async function pageStock(el) {
+  el.innerHTML = `<div class="stats" id="sStats"></div><section class="card"><div class="card-head"><div class="grow"><h2>🏷️ Tồn kho & số ngày bán còn lại</h2><p class="hint" style="margin:0">Tốc độ bán tính theo 14 ngày gần nhất. "Giữ cho đơn" là hàng của đơn chờ lấy/chờ xác nhận.</p></div><button class="btn y sm" id="sAsk">🐹 Nhờ NV Kho lập đơn nhập</button></div><div class="tbl-wrap" id="sTbl"><div class="loading">Đang tải…</div></div></section>`;
+  $('#sAsk').onclick = () => openDrawer('kho', 'Lập đề xuất nhập hàng cho các mã sắp hết, đủ bán 21 ngày, và liệt kê mã lệch tồn với Shopee.');
+  const d = await api('/api/inventory');
+  const het = d.filter((x) => x.status === 'het').length, sap = d.filter((x) => x.status === 'sap_het').length, lech = d.filter((x) => x.shopeeStock !== x.stock).length;
+  const value = d.reduce((a, x) => a + x.stock * x.cost, 0);
+  $('#sStats').innerHTML = [['🔴', 'Gần hết (< 3 ngày)', het, 'var(--red-l)'], ['🟡', 'Sắp hết (3–7 ngày)', sap, 'var(--yellow-l)'], ['⚖️', 'Lệch tồn với Shopee', lech, 'var(--pink-l)'], ['💼', 'Giá trị tồn (giá vốn)', short(value), 'var(--purple-l)']]
+    .map(([i, t, v, bg]) => `<div class="stat"><div class="ic" style="background:${bg}">${i}</div><div><div class="t">${t}</div><div class="v num">${v}</div></div></div>`).join('');
+  $('#sTbl').innerHTML = `<table class="t"><thead><tr><th>Sản phẩm</th><th class="r">Tồn kho</th><th class="r">Tồn Shopee</th><th class="r">Giữ cho đơn</th><th class="r">Đang về</th><th class="r">Bán/ngày</th><th>Còn bán được</th><th>Trạng thái</th></tr></thead><tbody>
+    ${d.map((x) => { const c = Math.min(x.daysCover, 30); const col = x.status === 'het' ? 'var(--red)' : x.status === 'sap_het' ? 'var(--yellow-d)' : 'var(--green)'; return `<tr><td class="pn">${esc(x.name)}<div class="sku">${x.sku}</div></td><td class="r num"><b>${nf(x.stock)}</b></td><td class="r num">${x.shopeeStock !== x.stock ? `<span class="tag k">${nf(x.shopeeStock)}</span>` : nf(x.shopeeStock)}</td><td class="r num">${nf(x.pending)}</td><td class="r num">${x.incoming ? nf(x.incoming) : '–'}</td><td class="r num">${String(x.avgDaily).replace('.', ',')}</td><td><div class="row" style="gap:8px;flex-wrap:nowrap"><div class="bar" style="flex:1"><i style="width:${(c / 30) * 100}%;background:${col}"></i></div><span class="num" style="min-width:58px">${x.daysCover >= 999 ? '∞' : String(x.daysCover).replace('.', ',') + ' ngày'}</span></div></td><td>${x.status === 'het' ? '<span class="tag r">Nhập gấp</span>' : x.status === 'sap_het' ? '<span class="tag y">Sắp hết</span>' : '<span class="tag g">Ổn</span>'}</td></tr>`; }).join('')}
+    </tbody></table>`;
+}
+
+// ================= LỢI NHUẬN =================
+async function pageProfit(el) {
+  el.innerHTML = `<section class="card"><div class="card-head"><div class="grow"><h2>💰 Lãi lỗ theo shop</h2><p class="hint" style="margin:0" id="fLabel"></p></div>
+      <div class="row"><div class="tabs" id="fRange">${[['7d', '7 ngày'], ['30d', '30 ngày'], ['thisMonth', 'Tháng này'], ['lastMonth', 'Tháng trước']].map(([k, l]) => `<button data-r="${k}">${l}</button>`).join('')}</div><button class="btn y sm" id="fAsk">🐰 Hỏi NV Kế toán</button></div></div>
+      <div class="tbl-wrap" id="fTbl"></div><div class="chart-box sm" style="margin-top:16px;height:200px"><canvas id="cProfit"></canvas></div></section>
+    <section class="card"><h2>🧾 Đối soát tiền về (30 ngày)</h2><p class="hint">Đơn đã giao thành công so với tiền Shopee chuyển về (sau 7 ngày). Phí sàn giả định: cố định 4%, dịch vụ 3%, thanh toán 4,9%.</p><div class="tbl-wrap" id="fFin"></div></section>`;
+  let range = 'thisMonth';
+  $('#fAsk').onclick = () => openDrawer('ke-toan', 'Báo cáo lợi nhuận tháng này và các đơn bị trừ tiền bất thường.');
+  $('#fRange').onclick = (e) => { const b = e.target.closest('[data-r]'); if (b) { range = b.dataset.r; load(); } };
+  async function load() {
+    document.querySelectorAll('#fRange button').forEach((b) => b.classList.toggle('on', b.dataset.r === range));
+    const p = await api('/api/profit?range=' + range);
+    $('#fLabel').textContent = p.label + ' · không tính đơn hủy/hoàn';
+    const row = (s, foot) => `<tr><td>${s.color ? `<i style="display:inline-block;width:9px;height:9px;border-radius:3px;background:${s.color};margin-right:6px"></i>` : ''}${esc(s.name)}</td><td class="r num">${vnd(s.revenue)}</td><td class="r num">${vnd(s.cogs)}</td><td class="r num">${vnd(s.fees)}</td><td class="r num">${vnd(s.ads)}</td><td class="r num">${vnd(s.packaging)}</td><td class="r num"><b class="${s.profit >= 0 ? 'up' : 'down'}">${vnd(s.profit)}</b></td><td class="r"><span class="tag ${s.margin >= 0.1 ? 'g' : s.margin >= 0 ? 'y' : 'r'}">${pct(s.margin)}</span></td></tr>`;
+    $('#fTbl').innerHTML = `<table class="t"><thead><tr><th>Shop</th><th class="r">Doanh thu</th><th class="r">Giá vốn</th><th class="r">Phí sàn</th><th class="r">Quảng cáo</th><th class="r">Đóng gói</th><th class="r">Lợi nhuận</th><th class="r">Biên</th></tr></thead><tbody>${p.shops.map((s) => row(s)).join('')}</tbody><tfoot>${row(p.total).replace('<tr>', '<tr>')}</tfoot></table>`;
+    chart('cProfit', {
+      type: 'bar', data: { labels: p.shops.map((s) => s.name), datasets: [['cogs', 'Giá vốn', '#c9c4f5'], ['fees', 'Phí sàn', '#F5B82E'], ['ads', 'Quảng cáo', '#E85E9C'], ['packaging', 'Đóng gói', '#2FA4E7'], ['profit', 'Lợi nhuận', '#22A565']].map(([k, l, c]) => ({ label: l, data: p.shops.map((s) => s[k]), backgroundColor: c, stack: 'a', borderRadius: 4 })) },
+      options: { indexAxis: 'y', maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 12 } }, tooltip: { callbacks: { label: (c) => ` ${c.dataset.label}: ${vnd(c.raw)}` } } }, scales: { x: { ...gridOpts, stacked: true, ticks: { callback: (v) => short(v) } }, y: { stacked: true, grid: { display: false } } } },
+    });
+  }
+  load();
+  const f = await api('/api/finance?range=30d');
+  const mm = f.flatMap((s) => s.mismatches.map((m) => ({ ...m, shop: s.name })));
+  $('#fFin').innerHTML = `<table class="t"><thead><tr><th>Shop</th><th class="r">Đơn đã giao</th><th class="r">Tiền hàng</th><th class="r">Phí sàn</th><th class="r">Dự kiến về</th><th class="r">Đã về</th><th class="r">Còn chờ</th><th class="r">Đơn lệch</th></tr></thead><tbody>
+    ${f.map((s) => `<tr><td>${esc(s.name)}</td><td class="r num">${nf(s.delivered)}</td><td class="r num">${vnd(s.gross)}</td><td class="r num">${vnd(s.fees)}</td><td class="r num">${vnd(s.expected)}</td><td class="r num">${vnd(s.received)}</td><td class="r num"><b>${vnd(s.pending)}</b></td><td class="r">${s.mismatches.length ? `<span class="tag r">${s.mismatches.length}</span>` : '<span class="tag g">0</span>'}</td></tr>`).join('')}
+    </tbody></table>
+    ${mm.length ? `<h2 style="font-size:16px;margin:16px 0 8px">⚠️ Đơn về thiếu tiền</h2><table class="t"><thead><tr><th>Shop</th><th>Mã đơn</th><th class="r">Dự kiến</th><th class="r">Thực nhận</th><th class="r">Thiếu</th><th>Lý do (theo báo cáo sàn)</th></tr></thead><tbody>${mm.map((m) => `<tr><td>${esc(m.shop)}</td><td><b>${m.id}</b></td><td class="r num">${vnd(m.expected)}</td><td class="r num">${vnd(m.received)}</td><td class="r num"><b class="down">${vnd(m.expected - m.received)}</b></td><td>${esc(m.reason)}</td></tr>`).join('')}</tbody></table>` : ''}`;
+}
+
+boot();
