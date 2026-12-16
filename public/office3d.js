@@ -265,6 +265,9 @@ export function mount(container, opts = {}) {
   const camera = new THREE.PerspectiveCamera(34, W() / H(), 0.1, 200);
   const HOME = { pos: new THREE.Vector3(13.2, 12.6, 16.2), target: new THREE.Vector3(0, 0, 0.6) };
   const TOP = { pos: new THREE.Vector3(0, 31, 0.6), target: new THREE.Vector3(0, 0, 0.3) };
+  const BASE_HOME = HOME.pos.clone(), BASE_TOP = TOP.pos.clone();
+  const fitDist = () => { const k = Math.min(1.75, Math.max(1, 1.62 / (W() / H()))); HOME.pos.copy(BASE_HOME).sub(HOME.target).multiplyScalar(k).add(HOME.target); TOP.pos.copy(BASE_TOP).multiplyScalar(Math.min(1.9, Math.max(1, 1.45 / (W() / H())))); };
+  fitDist();
   camera.position.copy(HOME.pos);
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.target.copy(HOME.target);
@@ -606,7 +609,8 @@ export function mount(container, opts = {}) {
   }
   raf = requestAnimationFrame(frame);
 
-  const ro = new ResizeObserver(() => { const w = W(), h = H(); camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setSize(w, h); labels.setSize(w, h); });
+  let lastK = W() / H();
+  const ro = new ResizeObserver(() => { const w = W(), h = H(); camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setSize(w, h); labels.setSize(w, h); if (Math.abs(w / h - lastK) > 0.05) { lastK = w / h; fitDist(); if (!fly) flyTo(HOME); } });
   ro.observe(container);
 
   return {
