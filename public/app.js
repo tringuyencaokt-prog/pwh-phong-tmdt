@@ -149,7 +149,7 @@ async function mountOffice3d(deskClick) {
     agents: S.agents, shops: S.me.shops, kpi: S.todayKpi, lang: window.LANG,
     onPick: (id) => {
       if (id === 'report') { $('#reportCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
-      if (id === 'boss') { toast('🦁 Sếp Sư Tử Vàng đang đi kiểm tra từng bàn. Đây là báo cáo sếp đọc mỗi ngày 👇'); $('#reportCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+      if (id === 'boss') { toast('🦁 Boss đang đi kiểm tra từng bàn. Đây là báo cáo Boss đọc mỗi ngày 👇'); $('#reportCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
       if (id === 'guard') { openSecurity(); return; }
       S.o3d?.focus(id); openDrawer(id);
     },
@@ -566,7 +566,7 @@ async function openSecurity() {
   $('#drawer').innerHTML = `
     <div class="dr-head">
       <div class="ava st-ok" style="background:#7d8aa322">🐺<span class="st"></span></div>
-      <div><div class="nm">Sói Bảo vệ</div><div class="rl">Canh cổng văn phòng · ghi lại mọi lượt đăng nhập</div></div>
+      <div><div class="nm">Security Guard</div><div class="rl">Canh cổng văn phòng · ghi lại mọi lượt đăng nhập</div></div>
       <button class="x" id="drClose" aria-label="Đóng">×</button>
     </div>
     <div class="dr-body">

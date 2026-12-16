@@ -265,7 +265,7 @@ function pugCare() {
   return g;
 }
 
-// 🦁 Sếp Sư Tử Vàng – bờm rực, cà vạt tím, chống gậy đi kiểm tra
+// 🦁 Boss – Sư Tử Vàng: vương miện, áo choàng vua, cà vạt tím, chống gậy đi kiểm tra
 function lion() {
   const GO = 0xf2b33d, CR = 0xfde7b0, MA = 0xc8641c, MD = 0xa94f12;
   const g = new THREE.Group();
@@ -282,7 +282,26 @@ function lion() {
     at(rot(Box(0.12, 0.028, 0.02, MD), 0, 0, -0.2), -0.12, 0.16, 0.27), at(rot(Box(0.12, 0.028, 0.02, MD), 0, 0, 0.2), 0.12, 0.16, 0.27),
     at(Box(0.1, 0.012, 0.01, 0x5b2a12), 0, -0.17, 0.3));
   for (const sx of [-1, 1]) head.add(at(Sph(0.09, GO), sx * 0.26, 0.3, 0.02), at(sc(Sph(0.055, 0xf5c7a0), 1, 1, 0.5), sx * 0.26, 0.3, 0.07));
+  // 👑 vương miện vua
+  const crown = new THREE.Group();
+  const GOLD = { metalness: 0.65, roughness: 0.28 };
+  crown.add(Cyl(0.21, 0.23, 0.17, K.yellow, GOLD, 24), at(Tor(0.225, 0.03, K.yellowD, GOLD), 0, -0.08, 0));
+  for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2; crown.add(at(Cone(0.055, 0.17, K.yellow, GOLD), Math.cos(a) * 0.19, 0.16, Math.sin(a) * 0.19), at(Sph(0.028, K.white, { roughness: 0.2 }), Math.cos(a) * 0.19, 0.26, Math.sin(a) * 0.19)); }
+  [[0, 0xe5484d], [Math.PI / 2, 0x2fa4e7], [Math.PI, 0x22a565], [-Math.PI / 2, 0x6e61ef]].forEach(([a, c]) => crown.add(at(Sph(0.04, c, { roughness: 0.15, metalness: 0.2 }), Math.sin(a) * 0.225, 0.01, Math.cos(a) * 0.225)));
+  crown.add(at(Sph(0.05, 0xe5484d, { roughness: 0.15 }), 0, 0.2, 0), at(Cyl(0.19, 0.19, 0.12, 0xb91c3c), 0, 0.08, 0));
+  at(crown, 0, 0.56, 0.02); crown.scale.setScalar(1.2); crown.rotation.z = -0.08; head.add(crown);
   at(head, 0, 1.74, 0.02); g.add(head);
+  // áo choàng vua: nhung đỏ, viền lông trắng chấm đen
+  const cape = new THREE.Group(); cape.position.set(0, 1.5, -0.05); g.add(cape);
+  const CL = Math.PI * 1.15;
+  const cloth = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.66, 1.42, 28, 1, true, Math.PI - CL / 2, CL), new THREE.MeshStandardMaterial({ color: 0xb91c3c, roughness: 0.6, side: THREE.DoubleSide }));
+  cloth.position.y = -0.68; cloth.castShadow = true; cape.add(cloth);
+  const lining = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.65, 1.4, 28, 1, true, Math.PI - CL / 2, CL), new THREE.MeshStandardMaterial({ color: K.yellow, roughness: 0.5, side: THREE.BackSide }));
+  lining.position.y = -0.68; cape.add(lining);
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.085, 10, 28), mat(0xffffff)); collar.rotation.x = Math.PI / 2; collar.scale.set(1, 0.8, 1); cape.add(collar);
+  for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2; cape.add(at(sc(Sph(0.022, K.ink), 1, 1.6, 1), Math.cos(a) * 0.4, 0.05, Math.sin(a) * 0.32)); }
+  const hem = new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.05, 8, 40, CL), mat(0xffffff)); hem.rotation.set(Math.PI / 2, 0, Math.PI / 2 - CL / 2 + Math.PI); hem.position.y = -1.38; cape.add(hem);
+  cape.add(at(Sph(0.06, K.yellow, GOLD), 0, -0.02, 0.36));
   const armL = new THREE.Group(); armL.position.set(-0.4, 1.28, -0.05); armL.add(at(Cap(0.09, 0.28, GO), 0, -0.22, 0)); armL.rotation.set(0.6, 0, -0.25); g.add(armL);
   const armR = new THREE.Group(); armR.position.set(0.4, 1.28, 0); armR.add(at(Cap(0.09, 0.28, GO), 0, -0.22, 0), at(Sph(0.1, GO), 0, -0.42, 0)); g.add(armR);
   const cane = grp(at(Cyl(0.028, 0.028, 1.05, 0x4a2a14), 0, -0.52, 0), at(new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.03, 8, 16, Math.PI), mat(K.yellow, { metalness: 0.5, roughness: 0.3 })), -0.09, 0.0, 0), at(Sph(0.035, K.yellow, { metalness: 0.5 }), 0, -1.05, 0));
@@ -296,6 +315,8 @@ function lion() {
     armR.rotation.x = walking ? -w * 0.35 : tapping ? -0.3 + Math.max(0, Math.sin(t * 6)) * -0.25 : -0.2;
     head.rotation.x = tapping ? 0.15 + Math.sin(t * 3) * 0.12 : 0; head.rotation.y = tapping ? Math.sin(t * 1.3) * 0.2 : 0;
     mane.rotation.z = Math.sin(t * 2) * 0.05;
+    cape.rotation.x = walking ? -0.12 - Math.abs(Math.sin(t * 7)) * 0.08 : -0.03 + Math.sin(t * 1.5) * 0.02;
+    crown.position.y = 0.56 + torso.position.y * 0.3;
     tseg.forEach((m, i) => m.position.set(Math.sin(t * 2 + i * 0.5) * 0.04 * i, 0.06 * i * (i > 4 ? 1.4 : 0.6), -0.09 * i));
   };
   return g;
@@ -637,10 +658,10 @@ export function mount(container, opts = {}) {
     const arm = new THREE.Group(); arm.position.set(BX + 0.75, 0.87, BZ + 0.45);
     for (let i = 0; i < 6; i++) arm.add(at(Box(0.3, 0.08, 0.08, i % 2 ? K.ink : K.yellow), 0.2 + i * 0.3, 0, 0));
     arm.add(at(Sph(0.06, K.red), 1.95, 0.02, 0)); scene.add(arm);
-    const wf = wolf(); scene.add(wf); tag(wf, 'guard');
-    const wLbl = document.createElement('div'); wLbl.className = 'o3-label guard'; wLbl.innerHTML = '<i class="d" style="background:#3ddc84"></i><span>🐺 Bảo vệ Sói</span>';
+    const wf = wolf(); wf.scale.setScalar(0.72); scene.add(wf); tag(wf, 'guard');
+    const wLbl = document.createElement('div'); wLbl.className = 'o3-label guard'; wLbl.innerHTML = '<i class="d" style="background:#3ddc84"></i><span>🐺 Security Guard</span>';
     wLbl.addEventListener('click', (e) => { e.stopPropagation(); onPick('guard'); });
-    const wl = new CSS2DObject(wLbl); wl.position.set(0, 2.35, 0); wf.add(wl);
+    const wl = new CSS2DObject(wLbl); wl.position.set(0, 2.6, 0); wf.add(wl);
     const A1 = new THREE.Vector3(-2.9, 0, 6.05), A2 = new THREE.Vector3(-0.3, 0, 6.15);
     ticks.push((t) => {
       const cyc = 16, u = (t % cyc) / cyc;
@@ -658,9 +679,9 @@ export function mount(container, opts = {}) {
   }
   // 🦁 Sếp Sư Tử Vàng đi kiểm tra từng bàn
   const boss = lion(); scene.add(boss); tag(boss, 'boss');
-  const bLbl = document.createElement('div'); bLbl.className = 'o3-label boss'; bLbl.innerHTML = '<span>🦁 Sếp Sư Tử Vàng</span><em></em>';
+  const bLbl = document.createElement('div'); bLbl.className = 'o3-label boss'; bLbl.innerHTML = '<span>🦁 Boss</span><em></em>';
   bLbl.addEventListener('click', (e) => { e.stopPropagation(); onPick('boss'); });
-  const bl = new CSS2DObject(bLbl); bl.position.set(0, 2.55, 0); boss.add(bl);
+  const bl = new CSS2DObject(bLbl); bl.position.set(0, 3.0, 0); boss.add(bl);
   const TOUR = [['tong-hop', 0, -2.55], ['ke-toan', 5.2, -2.25], ['kho', 4.3, 2.95], ['cskh', 7.35, 3.35], ['admin-san', -0.6, 2.95], ['ads', -4.9, 2.95], ['thi-truong', -5.1, -2.2]]
     .map(([id, x, z]) => ({ id, p: new THREE.Vector3(x, 0, z) }));
   const NAMES = Object.fromEntries(agents.map((a) => [a.id, a.name]));
@@ -802,7 +823,7 @@ export function mount(container, opts = {}) {
     topView: () => flyTo(TOP),
     setFlows: (on) => { flows.visible = on; },
     focusAt: (x, z) => flyTo({ pos: new THREE.Vector3(x + 3, 4.2, z + 4.8), target: new THREE.Vector3(x, 1, z) }),
-    focusBoss: () => flyTo({ pos: new THREE.Vector3(boss.position.x + 2.6, 3.6, boss.position.z + 4), target: new THREE.Vector3(boss.position.x, 1.2, boss.position.z) }),
+    focusBoss: () => { const fx = Math.sin(boss.rotation.y), fz = Math.cos(boss.rotation.y); flyTo({ pos: new THREE.Vector3(boss.position.x + fx * 3.6 + fz * 1.2, 3.2, boss.position.z + fz * 3.6 - fx * 1.2), target: new THREE.Vector3(boss.position.x, 1.5, boss.position.z) }); },
     focus: (id) => { const p = Z[id]; if (p) flyTo({ pos: new THREE.Vector3(p.x + 3.2, 4.6, p.z + 5.2), target: new THREE.Vector3(p.x, 1.1, p.z) }); },
     dispose() {
       alive = false; cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); controls.dispose();

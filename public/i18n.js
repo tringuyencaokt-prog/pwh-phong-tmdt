@@ -67,7 +67,7 @@
     'Sói Bảo vệ': 'Wolf Guard', 'Canh cổng văn phòng · ghi lại mọi lượt đăng nhập': 'Guards the office gate · logs every sign-in', 'Tình hình an ninh': 'Security status', 'Đăng nhập sai trong 24 giờ: ': 'Failed logins in 24h: ', 'Đăng nhập: ': 'Login: ',
     ' – ai có link cũng vào được': ' – anyone with the link can get in', ' ⚠️ nhiều bất thường, nên đổi mật khẩu': ' ⚠️ unusual, consider changing the password', 'Sai 10 lần liên tiếp sẽ bị khóa 15 phút': '10 failed attempts in a row = 15-minute lock',
     'Ca trực bắt đầu: ': 'Shift started: ', ' (nhật ký lưu tạm, mất khi app khởi động lại)': ' (temporary log, cleared when the app restarts)', 'Chưa có lượt ra vào nào trong ca trực này 🐺': 'No sign-ins during this shift yet 🐺',
-    '🦁 Sếp Sư Tử Vàng đang đi kiểm tra từng bàn. Đây là báo cáo sếp đọc mỗi ngày 👇': '🦁 The Golden Lion Boss is checking every desk. This is the report the boss reads daily 👇',
+    '🦁 Boss đang đi kiểm tra từng bàn. Đây là báo cáo Boss đọc mỗi ngày 👇': '🦁 The Boss is checking every desk. This is the report the Boss reads daily 👇',
     'Sếp Sư Tử Vàng': 'Golden Lion Boss', ' · đang xem ': ' · checking ', '🐺 Bảo vệ Sói': '🐺 Wolf Guard', 'Bảo vệ Sói': 'Wolf Guard', ' · đang làm…': ' · working…', ' · ⚠️ lỗi': ' · ⚠️ error',
     'Lập danh sách đóng gói các đơn chờ lấy hàng theo SKU và chỉ ra đơn sắp quá hạn.': 'Build the packing list by SKU for orders ready to ship and flag orders close to the deadline.',
     'Phân tích quảng cáo hôm nay: chiến dịch nào lỗ, nên tăng/giảm ngân sách ra sao, khung giờ nào hiệu quả?': 'Analyse today’s ads: which campaigns lose money, how to change budgets, and which hours work best?',

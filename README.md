@@ -15,7 +15,7 @@ Bản hiện tại chạy bằng **dữ liệu mẫu** (giả lập, cố địn
 | 🐰 Kế toán | Đối soát tiền Shopee chuyển về, đơn bị trừ tiền bất thường, lãi lỗ theo shop |
 | 🐶 CSKH (Pug) | Soạn trả lời Shopee chat, theo dõi đánh giá 1–2 sao, chuyển yêu cầu đổi trả |
 
-Ngoài ra trong văn phòng 3D: 🦁 **Sếp Sư Tử Vàng** đi kiểm tra từng bàn (bấm vào để xem báo cáo) và 🐺 **Sói bảo vệ** canh cổng (bấm vào để xem nhật ký đăng nhập).
+Ngoài ra trong văn phòng 3D: 🦁 **Boss** (sư tử vàng đội vương miện, áo choàng vua) đi kiểm tra từng bàn (bấm vào để xem báo cáo) và 🐺 **Security Guard** (sói) canh cổng (bấm vào để xem nhật ký đăng nhập).
 
 Các trang: **Văn phòng** (bàn làm việc của AI, giao việc bằng @, báo cáo chủ shop, doanh số theo tháng/ngày, hiệu quả bán hàng, Top 10), **Đơn hàng**, **Ads theo giờ**, **Thị trường**, **Kho**, **Lợi nhuận & đối soát**.
 
