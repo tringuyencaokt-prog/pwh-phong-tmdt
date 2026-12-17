@@ -644,7 +644,7 @@ async function pageProfit(el) {
       ['Tiền sàn đã chuyển', vnd(TT.received), `Còn chờ về ${vnd(TT.pending)}`, ''],
     ];
     $('#pTiles').innerHTML = tiles.map(([t, v, sub, cls]) => `<div class="ptile ${cls}"><div class="t">${t}</div><div class="v num">${v}</div><div class="d">${sub}</div></div>`).join('');
-    const cols = [...d.months, { ...T, label: TT.label, isTotal: true }];
+    const cols = [...d.months, { ...TT, label: TT.label, isTotal: true }];
     $('#pTbl').innerHTML = `<table class="pnl"><thead><tr><th class="sticky">Chỉ số</th>${cols.map((c) => `<th class="r ${c.isTotal ? 'tot' : ''}">${c.label}${c.partial ? '*' : ''}</th>`).join('')}</tr></thead><tbody>
       ${PNL_ROWS.map(([sec, rows]) => `<tr class="sec"><td class="sticky">${sec}</td><td colspan="${cols.length}"></td></tr>` + rows.map(([name, k, kind, indent, extraKey, cls]) => `<tr class="${cls || ''}"><td class="sticky ${indent ? 'ind' : ''}">${name}</td>${cols.map((c) => `<td class="r num ${c.isTotal ? 'tot' : ''}">${pnlCell(c[k], kind, extraKey ? c[extraKey] : null)}</td>`).join('')}</tr>`).join('')).join('')}
       </tbody></table>`;
