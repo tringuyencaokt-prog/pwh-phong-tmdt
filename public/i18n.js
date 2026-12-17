@@ -11,7 +11,7 @@
 
   // khớp nguyên cả đoạn chữ
   const EXACT = {
-    'Văn phòng': 'Office', 'Đơn hàng': 'Orders', 'Ads theo giờ': 'Hourly Ads', 'Thị trường': 'Market', 'Kho': 'Warehouse', 'CSKH': 'Care', 'Lợi nhuận': 'Profit',
+    'Đối soát': 'Reconcile', 'Văn phòng': 'Office', 'Đơn hàng': 'Orders', 'Ads theo giờ': 'Hourly Ads', 'Thị trường': 'Market', 'Kho': 'Warehouse', 'CSKH': 'Care', 'Lợi nhuận': 'Profit',
     'đăng nhập': 'disabled', '🔓 Chưa bật': '🔓 Login', 'Đăng xuất': 'Log out', 'Từ': 'From', 'đến': 'to', 'Gửi': 'Send', 'Tất cả': 'All', 'Ngày': 'Date', 'Shop': 'Shop',
     'Chờ': 'Waiting', 'Loại': 'Type', 'Sao': 'Stars', 'Biên': 'Margin', 'Thiếu': 'Short', 'Ổn': 'OK', 'Đạt': 'On target', 'Chưa': 'Not yet', 'Chi phí': 'Spend', 'Doanh thu': 'Revenue',
     'Doanh số': 'Revenue', 'Quảng cáo': 'Ads', 'Phản hồi': 'Reply', 'Nhận xét': 'Verdict', 'Sản phẩm': 'Product', 'Trạng thái': 'Status', 'Thời gian': 'Time', 'Hạng': 'Rank', 'Số đơn': 'Orders',
@@ -86,9 +86,26 @@
     'Phí thanh toán (4,9%)': 'Payment fee (4.9%)', 'Tổng phí sàn': 'Total platform fees', 'ROAS ước tính': 'Estimated ROAS', 'Đóng gói (3.500đ/đơn)': 'Packaging (3,500₫/order)', 'Phiếu chi khác': 'Other expenses', 'Tổng chi phí vận hành': 'Total operating costs',
     '* Tháng hiện tại chưa trọn tháng. Phí sàn giả định: cố định 4%, dịch vụ 3%, thanh toán 4,9%. Đóng gói 3.500đ/đơn thành công.': '* Current month is not complete. Assumed fees: fixed 4%, service 3%, payment 4.9%. Packaging 3,500₫ per successful order.',
     'Tất cả shop (': 'All shops (',
+    'Đối soát Shopee': 'Shopee reconciliation', 'Đối chiếu doanh thu thực tế với tiền sàn trả · đơn lệch được bôi đỏ': 'Actual revenue vs Shopee payout · mismatched orders highlighted in red',
+    '🧾 Đối soát Shopee': '🧾 Shopee reconciliation', 'Đang mở file…': 'Opening file…', '📥 Tải file đối soát (.xlsx)': '📥 Upload reconciliation file (.xlsx)', 'Xóa file này khỏi trình duyệt': 'Remove this file from the browser',
+    '📂 Kéo thả file Excel đối soát Shopee vào đây (file xuất từ Shopee: ': '📂 Drag & drop the Shopee reconciliation Excel here (exported from Shopee: ', '). File chỉ đọc trong trình duyệt của bạn, không gửi đi đâu.': '). The file is read only in your browser and is not uploaded anywhere.',
+    'Chi tiết đơn': 'Order details', ' Dòng bôi đỏ: ': ' Red rows: ', ' khác ': ' differs from ', ', cần kiểm tra. Đơn lệch luôn được đưa lên đầu bảng.': ', please check. Mismatched orders are always pinned to the top.',
+    'Tìm mã đơn, mã vận đơn…': 'Search order ID, tracking number…', ' Hiện cột phí toàn 0': ' Show all-zero fee columns', '⬇️ Xuất Excel dòng lệch': '⬇️ Export mismatches to Excel', 'Tất cả đơn vị vận chuyển': 'All carriers',
+    'Chưa đối soát': 'Not reconciled', 'Đã đối soát': 'Reconciled', 'ĐÃ ĐỐI SOÁT': 'RECONCILED', 'CHƯA ĐỐI SOÁT': 'NOT RECONCILED', 'Lệch': 'Mismatch', '(Sàn trả − Thực tế)': '(Payout − Actual)',
+    'Tổng đơn': 'Total orders', ' đã đối soát · ': ' reconciled · ', ' chưa': ' pending', 'Tổng giá trị': 'Total value', 'Theo cột "Tổng giá trị"': 'From the "Total value" column', 'Phí và thuế': 'Fees & taxes', ' tổng giá trị': ' of total value',
+    'Doanh thu thực tế': 'Actual revenue', 'Ước tính ': 'Estimated ', 'Sàn trả': 'Shopee payout', 'Tiền Shopee đã trả': 'Money paid by Shopee', 'Chênh lệch': 'Difference', 'Sàn trả − Doanh thu thực tế': 'Payout − Actual revenue', 'Đơn lệch': 'Mismatched orders',
+    'Bấm để xem các đơn lệch': 'Click to see mismatched orders', 'Khớp hết 🎉': 'All matched 🎉', 'Không có đơn nào khớp bộ lọc 🐾': 'No orders match the filter 🐾', 'Chưa có dữ liệu 🐾': 'No data yet 🐾', 'Chưa có file': 'No file',
+    'Chưa có file đối soát. Tải file Excel xuất từ Shopee lên để bắt đầu.': 'No reconciliation file yet. Upload the Excel exported from Shopee to start.', '✅ Không có đơn lệch để xuất': '✅ No mismatched orders to export',
+    'Mã đơn hàng': 'Order ID', 'Trạng thái': 'Status', 'Cửa hàng': 'Store', 'Ngày tạo': 'Created', 'Ngày bàn giao': 'Handed over', 'Ngày thanh toán': 'Paid on', 'Mã giao dịch': 'Transaction ID', 'Đơn vị vận chuyển': 'Carrier', 'Mã vận đơn': 'Tracking no.',
+    'Phí hoa hồng': 'Commission', 'Phí dịch vụ': 'Service fee', 'Phí giao dịch người bán': 'Seller transaction fee', 'Hoàn xu người bán': 'Seller coin refund', 'Thuế khấu trừ': 'Withholding tax', 'Phí hoàn/trả': 'Return fee', 'Phí tiếp thị liên kết': 'Affiliate fee',
+    'Phí PiShip': 'PiShip fee', 'Nạp Ví Quảng Cáo': 'Ads wallet top-up', 'Voucher cửa hàng': 'Shop voucher', 'Chênh lệch phí vận chuyển': 'Shipping fee difference', 'Doanh thu ước tính': 'Estimated revenue', 'Ghi chú': 'Note',
+    'Điểm nhận hàng': 'Pickup point', 'Hàng Cồng Kềnh': 'Bulky', 'Hỏa Tốc - Ưu Tiên': 'Express - Priority', 'Giao Hàng Nhanh': 'Giao Hang Nhanh', ' đơn · ngày tạo ': ' orders · created ', 'nhập lúc ': 'imported ', ' đơn · ': ' orders · ',
+    '⚠️ Trình duyệt hết chỗ lưu, file chỉ xem được đến khi tải lại trang.': '⚠️ Browser storage is full; the file is only kept until you reload.', 'Không tải được thư viện đọc Excel': 'Could not load the Excel reader',
     ' (kỳ trước)': ' (previous)', 'Đang tải…': 'Loading…', 'Tổng quan': 'Overview', '⚠️ Lỗi: ': '⚠️ Error: ', 'Tổng': 'Total',
   };
   const RX = [
+    [/^✅ Đã đọc (\d+) đơn từ (.+)$/, '✅ Read $1 orders from $2'],
+    [/^Không thấy cột "Mã đơn hàng". Hãy dùng file đối soát xuất từ Shopee.$/, 'Column "Mã đơn hàng" (Order ID) not found. Please use the reconciliation file exported from Shopee.'],
     [/^(\d+) shop$/, '$1 shops'],
     [/^Soạn câu trả lời cho khách (\S+) \((.+), chờ (\d+) phút\): "(.*)" \(SKU (\S+), đơn (\S+)\)$/, 'Draft a reply for customer $1 ($2, waiting $3 min): "$4" (SKU $5, order $6)'],
     [/^Phòng ban · (\d+)$/, 'Departments · $1'],

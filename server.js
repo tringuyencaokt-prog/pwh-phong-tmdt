@@ -109,6 +109,12 @@ const server = http.createServer(async (req, res) => {
       return send(res, 302, '', 'text/plain', { location: '/login' });
     }
 
+    if (p === '/api/reconcile/sample') {
+      const f = path.join(__dirname, 'data', 'doi-soat-shopee-01-12-2026.xlsx');
+      if (!fs.existsSync(f)) return send(res, 404, { error: 'Không có file mẫu' });
+      res.writeHead(200, { 'content-type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'cache-control': 'no-store' });
+      return fs.createReadStream(f).pipe(res);
+    }
     if (p.startsWith('/api/')) {
       const key = `${req.method} ${p}`;
       if (API[key]) return send(res, 200, localize(API[key](q, user, lang), lang));

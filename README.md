@@ -17,7 +17,7 @@ Bản hiện tại chạy bằng **dữ liệu mẫu** (giả lập, cố địn
 
 Ngoài ra trong văn phòng 3D: 🦁 **Boss** (sư tử vàng đội vương miện, áo choàng vua) đi kiểm tra từng bàn (bấm vào để xem báo cáo) và 🐺 **Security Guard** (sói) canh cổng (bấm vào để xem nhật ký đăng nhập).
 
-Các trang: **Văn phòng** (bàn làm việc của AI, giao việc bằng @, báo cáo chủ shop, doanh số theo tháng/ngày, hiệu quả bán hàng, Top 10), **Đơn hàng**, **Ads theo giờ**, **Thị trường**, **Kho**, **Lợi nhuận & đối soát**.
+Các trang: **🧾 Đối soát** (tải file Excel đối soát xuất từ Shopee, bôi đỏ đơn có *Doanh thu thực tế* khác *Sàn trả*, lọc Lệch/Chưa đối soát, xuất Excel các đơn lệch; file đọc ngay trong trình duyệt và lưu ở trình duyệt đó), **Văn phòng** (bàn làm việc của AI, giao việc bằng @, báo cáo chủ shop, doanh số theo tháng/ngày, hiệu quả bán hàng, Top 10), **Đơn hàng**, **Ads theo giờ**, **Thị trường**, **Kho**, **Lợi nhuận & đối soát**.
 
 ## Biến môi trường (Render → Environment)
 

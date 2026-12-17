@@ -89,6 +89,7 @@ const PAGES = {
   market: ['Nghiên cứu thị trường', 'So giá với Paddy, Petmart, Pet Choice', pageMarket],
   stock: ['Kho', 'Tồn kho, số ngày bán còn lại, lệch tồn với Shopee', pageStock],
   profit: ['Lợi nhuận & đối soát', 'Doanh thu − giá vốn − phí sàn − quảng cáo', pageProfit],
+  recon: ['Đối soát Shopee', 'Đối chiếu doanh thu thực tế với tiền sàn trả · đơn lệch được bôi đỏ', pageRecon],
   cskh: ['Chăm sóc khách hàng', 'Shopee chat & đánh giá · CSKH 🐶 soạn sẵn câu trả lời', pageCskh],
 };
 function route() {
@@ -661,6 +662,194 @@ async function pageProfit(el) {
   load();
   finData = await api('/api/finance?range=30d');
   if ($('#fFin')) drawFin();
+}
+
+// ================= ĐỐI SOÁT SHOPEE (đọc file Excel) =================
+// File đối soát Shopee: 2 dòng tiêu đề ("Phí và thuế" có 10 cột con). Đọc trong trình duyệt,
+// lưu các file đã nhập ở localStorage của trình duyệt này.
+function loadSheetJS() {
+  if (window.XLSX) return Promise.resolve(window.XLSX);
+  return new Promise((ok, fail) => { const sc = document.createElement('script'); sc.src = '/vendor/sheetjs/xlsx.full.min.js'; sc.onload = () => ok(window.XLSX); sc.onerror = () => fail(new Error('Không tải được thư viện đọc Excel')); document.head.appendChild(sc); });
+}
+const RECON_KEY = 'pwh_recon_files';
+const reconStore = {
+  list() { try { return JSON.parse(localStorage.getItem(RECON_KEY) || '[]'); } catch { return S.reconMem || []; } },
+  save(arr) { S.reconMem = arr; try { localStorage.setItem(RECON_KEY, JSON.stringify(arr)); return true; } catch { return false; } },
+};
+function parseRecon(XLSX, buf, fileName) {
+  const wb = XLSX.read(buf, { type: 'array' });
+  const ws = wb.Sheets[wb.SheetNames[0]];
+  // Giữ đủ chữ số cho số rất dài (mã giao dịch 18 số) – đọc thẳng giá trị gốc trong file
+  try {
+    const cfb = XLSX.CFB.read(new Uint8Array(buf), { type: 'array' });
+    const k = cfb.FullPaths.findIndex((fp) => /xl\/worksheets\/sheet1\.xml$/.test(fp));
+    const ent = k >= 0 ? cfb.FileIndex[k] : null;
+    if (ent) {
+      const xml = new TextDecoder().decode(ent.content);
+      for (const m of xml.matchAll(/<c r="([A-Z]+\d+)"[^>]*?>(?:<f[^>]*>[^<]*<\/f>)?<v>(-?\d{16,})<\/v>/g)) if (ws[m[1]]) ws[m[1]] = { t: 's', v: m[2], w: m[2] };
+    }
+  } catch { /* không đọc được thì dùng giá trị thường */ }
+  const A = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null, blankrows: false });
+  const hi = A.findIndex((r) => r && r.some((v) => String(v ?? '').trim() === 'Mã đơn hàng'));
+  if (hi < 0) throw new Error('Không thấy cột "Mã đơn hàng". Hãy dùng file đối soát xuất từ Shopee.');
+  const h1 = A[hi] || [], h2 = A[hi + 1] || [];
+  const hasSub = !h2[0] && h2.some((v) => typeof v === 'string' && v.trim());
+  const body = A.slice(hi + (hasSub ? 2 : 1)).filter((r) => r && r[h1.indexOf('Mã đơn hàng')] != null && String(r[h1.indexOf('Mã đơn hàng')]).trim());
+  const width = Math.max(h1.length, h2.length, ...body.map((r) => r.length));
+  const columns = []; let group = null;
+  for (let i = 0; i < width; i++) {
+    const top = h1[i] != null ? String(h1[i]).trim() : '', sub = hasSub && h2[i] != null ? String(h2[i]).trim() : '';
+    if (top && sub) { group = top; columns.push({ i, name: sub, group }); }
+    else if (!top && sub && group) columns.push({ i, name: sub, group });
+    else if (top) { group = null; columns.push({ i, name: top, group: null }); }
+    else if (body.some((r) => r[i] != null && r[i] !== '')) { group = null; columns.push({ i, name: 'Ghi chú', group: null }); }
+  }
+  const idx = (n) => columns.find((c) => c.name === n)?.i;
+  if (idx('Doanh thu thực tế') == null || idx('Sàn trả') == null) throw new Error('File thiếu cột "Doanh thu thực tế" hoặc "Sàn trả".');
+  const rows = body.map((r) => columns.map((c) => (r[c.i] === undefined ? null : r[c.i])));
+  return { name: fileName, importedAt: Date.now(), columns: columns.map(({ name, group }) => ({ name, group })), rows };
+}
+
+async function pageRecon(el) {
+  el.innerHTML = `
+    <section class="card pnl-head">
+      <div class="grow"><h2>🧾 Đối soát Shopee</h2><p class="hint" style="margin:0" id="rInfo">Đang mở file…</p></div>
+      <div class="row">
+        <select id="rFile" style="max-width:340px"></select>
+        <label class="btn y sm upl">📥 Tải file đối soát (.xlsx)<input type="file" id="rUp" accept=".xlsx,.xls" hidden /></label>
+        <button class="btn ghost sm" id="rDel" title="Xóa file này khỏi trình duyệt">🗑</button>
+      </div>
+    </section>
+    <div class="drop" id="rDrop">📂 Kéo thả file Excel đối soát Shopee vào đây (file xuất từ Shopee: <b>Doi_soat_Shopee_…xlsx</b>). File chỉ đọc trong trình duyệt của bạn, không gửi đi đâu.</div>
+    <div class="ptiles" id="rTiles"></div>
+    <section class="card">
+      <div class="card-head">
+        <div class="grow"><h2>Chi tiết đơn</h2><p class="hint" style="margin:0"><span class="legend-bad"></span> Dòng bôi đỏ: <b>Doanh thu thực tế</b> khác <b>Sàn trả</b>, cần kiểm tra. Đơn lệch luôn được đưa lên đầu bảng.</p></div>
+      </div>
+      <div class="row" style="margin-bottom:10px">
+        <div class="tabs" id="rTabs"></div>
+        <select id="rCarrier"></select>
+        <input type="search" id="rQ" placeholder="Tìm mã đơn, mã vận đơn…" style="min-width:220px" />
+        <label class="chk"><input type="checkbox" id="rZero" /> Hiện cột phí toàn 0</label>
+        <span style="flex:1"></span>
+        <button class="btn sm" id="rExport">⬇️ Xuất Excel dòng lệch</button>
+      </div>
+      <div class="pnl-wrap rec-wrap" id="rTbl"><div class="loading">Đang tải…</div></div>
+    </section>`;
+  let XLSX;
+  try { XLSX = await loadSheetJS(); } catch (e) { $('#rInfo').textContent = '⚠️ ' + e.message; return; }
+  const st = { files: reconStore.list(), cur: 0, tab: 'all', carrier: '', q: '', zero: false };
+  if (!st.files.length) {
+    try {
+      const buf = await fetch('/api/reconcile/sample').then((r) => { if (!r.ok) throw new Error(); return r.arrayBuffer(); });
+      st.files = [parseRecon(XLSX, buf, 'Doi_soat_Shopee_01_12_2026-01_12_2026.xlsx')];
+      reconStore.save(st.files);
+    } catch { /* không có file mẫu */ }
+  }
+  const addFile = async (file) => {
+    try {
+      const f = parseRecon(XLSX, await file.arrayBuffer(), file.name);
+      st.files = [f, ...st.files.filter((x) => x.name !== f.name)];
+      st.cur = 0; st.tab = 'all';
+      if (!reconStore.save(st.files)) toast('⚠️ Trình duyệt hết chỗ lưu, file chỉ xem được đến khi tải lại trang.');
+      else toast(`✅ Đã đọc ${f.rows.length} đơn từ ${f.name}`);
+      render();
+    } catch (e) { toast('⚠️ ' + e.message); }
+  };
+  $('#rUp').onchange = (e) => { if (e.target.files[0]) addFile(e.target.files[0]); e.target.value = ''; };
+  const drop = $('#rDrop');
+  ['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('on'); }));
+  ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove('on'); }));
+  drop.addEventListener('drop', (e) => { const f = e.dataTransfer.files[0]; if (f) addFile(f); });
+  $('#rFile').onchange = (e) => { st.cur = +e.target.value; st.tab = 'all'; st.carrier = ''; render(); };
+  $('#rDel').onclick = () => { if (!st.files.length) return; st.files.splice(st.cur, 1); st.cur = 0; reconStore.save(st.files); render(); };
+  $('#rTabs').onclick = (e) => { const b = e.target.closest('[data-t]'); if (b) { st.tab = b.dataset.t; draw(); } };
+  $('#rCarrier').onchange = (e) => { st.carrier = e.target.value; draw(); };
+  let tq; $('#rQ').oninput = (e) => { clearTimeout(tq); tq = setTimeout(() => { st.q = e.target.value.trim().toLowerCase(); draw(); }, 200); };
+  $('#rZero').onchange = (e) => { st.zero = e.target.checked; draw(); };
+
+  let F, C, K, rowsAll;
+  const num = (v) => (typeof v === 'number' ? v : v == null || v === '' ? 0 : Number(String(v).replace(/[^\d.-]/g, '')) || 0);
+  const isBad = (r) => num(r[K.actual]) !== num(r[K.paid]);
+  function render() {
+    $('#rFile').innerHTML = st.files.length ? st.files.map((f, i) => `<option value="${i}">${esc(f.name)}</option>`).join('') : '<option>Chưa có file</option>';
+    $('#rFile').value = String(st.cur);
+    if (!st.files.length) { $('#rInfo').textContent = 'Chưa có file đối soát. Tải file Excel xuất từ Shopee lên để bắt đầu.'; $('#rTiles').innerHTML = ''; $('#rTbl').innerHTML = '<div class="empty">Chưa có dữ liệu 🐾</div>'; return; }
+    F = st.files[st.cur]; C = F.columns;
+    const ix = (n) => C.findIndex((c) => c.name === n);
+    K = { order: ix('Mã đơn hàng'), status: ix('Trạng thái'), carrier: ix('Đơn vị vận chuyển'), track: ix('Mã vận đơn'), total: ix('Tổng giá trị'), est: ix('Doanh thu ước tính'), actual: ix('Doanh thu thực tế'), paid: ix('Sàn trả'), tx: ix('Mã giao dịch') };
+    rowsAll = F.rows;
+    const created = K.order >= 0 ? [...new Set(rowsAll.map((r) => r[ix('Ngày tạo')]).filter(Boolean))] : [];
+    $('#rInfo').innerHTML = `${rowsAll.length} đơn · ${created.length ? 'ngày tạo ' + esc(created.slice(0, 3).join(', ')) + (created.length > 3 ? '…' : '') + ' · ' : ''}nhập lúc ${new Date(F.importedAt).toLocaleString(LOC, { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' })}`;
+    const carriers = [...new Set(rowsAll.map((r) => r[K.carrier]).filter(Boolean))].sort();
+    $('#rCarrier').innerHTML = `<option value="">Tất cả đơn vị vận chuyển</option>${carriers.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}`;
+    $('#rCarrier').value = st.carrier;
+    const sum = (k) => rowsAll.reduce((a, r) => a + num(r[k]), 0);
+    const feeCols = C.map((c, i) => (c.group ? i : -1)).filter((i) => i >= 0);
+    const fees = rowsAll.reduce((a, r) => a + feeCols.reduce((b, i) => b + num(r[i]), 0), 0);
+    const bad = rowsAll.filter(isBad), done = rowsAll.filter((r) => String(r[K.status] || '').toUpperCase() === 'ĐÃ ĐỐI SOÁT').length;
+    const diff = sum(K.paid) - sum(K.actual), total = sum(K.total);
+    $('#rTiles').innerHTML = [
+      ['Tổng đơn', nf(rowsAll.length), `${nf(done)} đã đối soát · ${nf(rowsAll.length - done)} chưa`, ''],
+      ['Tổng giá trị', vnd(total), 'Theo cột "Tổng giá trị"', ''],
+      ['Phí và thuế', vnd(fees), total ? `${pct(Math.abs(fees) / total)} tổng giá trị` : '', ''],
+      ['Doanh thu thực tế', vnd(sum(K.actual)), K.est >= 0 ? `Ước tính ${vnd(sum(K.est))}` : '', ''],
+      ['Sàn trả', vnd(sum(K.paid)), 'Tiền Shopee đã trả', ''],
+      ['Chênh lệch', vnd(diff), 'Sàn trả − Doanh thu thực tế', diff ? 'bad' : 'good'],
+      ['Đơn lệch', nf(bad.length), bad.length ? 'Bấm để xem các đơn lệch' : 'Khớp hết 🎉', bad.length ? 'bad click' : 'good'],
+    ].map(([t, v, d, cls]) => `<div class="ptile ${cls}" ${cls.includes('click') ? 'data-goto="bad"' : ''}><div class="t">${t}</div><div class="v num">${v}</div><div class="d">${d}</div></div>`).join('');
+    const tile = $('#rTiles [data-goto]'); if (tile) tile.onclick = () => { st.tab = 'bad'; draw(); $('#rTbl').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+    draw();
+  }
+  function filtered() {
+    let r = rowsAll.map((row, i) => ({ row, i, bad: isBad(row) }));
+    const pending = (x) => String(x.row[K.status] || '').toUpperCase() !== 'ĐÃ ĐỐI SOÁT';
+    if (st.tab === 'bad') r = r.filter((x) => x.bad); else if (st.tab === 'pending') r = r.filter(pending); else if (st.tab === 'done') r = r.filter((x) => !pending(x));
+    if (st.carrier) r = r.filter((x) => x.row[K.carrier] === st.carrier);
+    if (st.q) r = r.filter((x) => [K.order, K.track, K.tx].some((k) => k >= 0 && String(x.row[k] ?? '').toLowerCase().includes(st.q)));
+    return r.sort((a, b) => (b.bad - a.bad) || a.i - b.i);
+  }
+  function draw() {
+    const all = rowsAll.length, nb = rowsAll.filter(isBad).length;
+    const np = rowsAll.filter((r) => String(r[K.status] || '').toUpperCase() !== 'ĐÃ ĐỐI SOÁT').length;
+    $('#rTabs').innerHTML = [['all', 'Tất cả', all], ['bad', 'Lệch', nb], ['pending', 'Chưa đối soát', np], ['done', 'Đã đối soát', all - np]]
+      .map(([k, l, n]) => `<button data-t="${k}" class="${st.tab === k ? 'on' : ''} ${k === 'bad' && n ? 'warn' : ''}">${l}<span class="c">${nf(n)}</span></button>`).join('');
+    const R = filtered();
+    // ẩn cột phí toàn 0 (trừ khi bật)
+    const show = C.map((c, i) => st.zero || !c.group || rowsAll.some((r) => num(r[i]) !== 0));
+    const vis0 = C.map((c, i) => ({ ...c, i })).filter((c) => show[c.i]);
+    // 2 cột cần soi (Doanh thu thực tế, Sàn trả) + cột Lệch ghim ở mép phải
+    const vis = [...vis0.filter((c) => c.i !== K.actual && c.i !== K.paid), vis0.find((c) => c.i === K.actual), vis0.find((c) => c.i === K.paid)].filter(Boolean);
+    const moneyCol = (c) => c.i >= K.total && c.i !== K.tx && c.name !== 'Ghi chú';
+    const head1 = [], head2 = [];
+    for (let j = 0; j < vis.length; j++) {
+      const c = vis[j];
+      if (c.group) { if (j === 0 || vis[j - 1].group !== c.group) { const span = vis.filter((x) => x.group === c.group).length; head1.push(`<th colspan="${span}" class="grp">${esc(c.group)}</th>`); } head2.push(`<th class="r sub">${esc(c.name)}</th>`); }
+      else head1.push(`<th rowspan="2" class="${c.i === K.order ? 'sticky' : ''} ${moneyCol(c) ? 'r' : ''} ${c.i === K.actual ? 'key sr1' : c.i === K.paid ? 'key sr2' : ''}">${esc(c.name)}</th>`);
+      if (c.i === K.paid) head1.push('<th rowspan="2" class="r key sr3">Lệch<br><small>(Sàn trả − Thực tế)</small></th>');
+    }
+    const cell = (c, v, bad) => {
+      if (c.i === K.status) { const ok = String(v || '').toUpperCase() === 'ĐÃ ĐỐI SOÁT'; return `<td><span class="tag ${ok ? 'g' : 'y'}">${esc(v ?? '')}</span></td>`; }
+      if (c.i === K.order) return `<td class="sticky"><b>${bad ? '⚠️ ' : ''}${esc(v ?? '')}</b></td>`;
+      if (c.i === K.tx) return `<td class="num muted">${v == null ? '–' : esc(String(v))}</td>`;
+      if (moneyCol(c) && (typeof v === 'number' || v == null)) { const n = num(v); const pin = c.i === K.actual ? 'sr1' : c.i === K.paid ? 'sr2' : ''; const cls = pin && bad ? 'hot' : ''; return `<td class="r num ${pin} ${cls} ${n < 0 ? 'neg' : ''}">${n === 0 && c.group ? '–' : vnd(n)}</td>`; }
+      return `<td>${v == null ? '–' : esc(String(v))}</td>`;
+    };
+    $('#rTbl').innerHTML = R.length ? `<table class="pnl rec"><thead><tr>${head1.join('')}</tr><tr>${head2.join('')}</tr></thead><tbody>
+      ${R.map(({ row, bad }) => `<tr class="${bad ? 'bad' : ''}">${vis.map((c) => cell(c, row[c.i], bad) + (c.i === K.paid ? `<td class="r num sr3 ${bad ? 'hot' : 'ok0'}">${bad ? vnd(num(row[K.paid]) - num(row[K.actual])) : '✓'}</td>` : '')).join('')}</tr>`).join('')}
+      </tbody></table>` : '<div class="empty">Không có đơn nào khớp bộ lọc 🐾</div>';
+    const tr1 = $('#rTbl thead tr'); if (tr1) document.querySelectorAll('#rTbl thead tr:nth-child(2) th').forEach((th) => { th.style.top = tr1.offsetHeight + 'px'; });
+  }
+  $('#rExport').onclick = () => {
+    if (!F) return;
+    const bad = rowsAll.filter(isBad);
+    if (!bad.length) { toast('✅ Không có đơn lệch để xuất'); return; }
+    const head = [...C.map((c) => (c.group ? `${c.group} - ${c.name}` : c.name)), 'Lệch (Sàn trả − Thực tế)'];
+    const aoa = [head, ...bad.map((r) => [...r.map((v, i) => (i === K.tx && v != null ? String(v) : v)), num(r[K.paid]) - num(r[K.actual])])];
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), 'Don lech');
+    XLSX.writeFile(wb, 'Don_lech_' + F.name.replace(/\.xlsx?$/i, '') + '.xlsx');
+  };
+  render();
 }
 
 // ================= TOAST =================
