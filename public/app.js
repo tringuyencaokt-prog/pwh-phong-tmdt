@@ -60,11 +60,20 @@ function chart(id, cfg) {
 const gridOpts = { grid: { color: '#efedf8' }, border: { display: false } };
 
 // ================= khung =================
+function renderAiPill() {
+  const ai = $('#aiPill');
+  const h = S.me.aiHealth || {};
+  if (S.me.aiMode === 'claude' && h.ok === false) {
+    ai.className = 'pill demo'; ai.innerHTML = `<span class="dot"></span> AI: ${h.kind === 'no_credit' ? 'API chưa nạp tiền · đang demo' : 'API key lỗi · đang demo'}`;
+    ai.title = h.kind === 'no_credit' ? 'Tài khoản API Claude chưa có tiền. Nạp tại platform.claude.com/settings/billing, app sẽ tự dùng Claude.' : 'API key trên Render không dùng được. Tạo key mới và cập nhật ANTHROPIC_API_KEY.';
+  } else if (S.me.aiMode === 'claude') { ai.className = 'pill live'; ai.innerHTML = `<span class="dot"></span> AI: Claude (${esc(S.me.model)})`; }
+  else { ai.className = 'pill demo'; ai.innerHTML = `<span class="dot"></span> AI: chế độ demo`; ai.title = 'Chưa có ANTHROPIC_API_KEY trên Render, nhân viên AI trả báo cáo tính sẵn.'; }
+}
+async function refreshAiPill() { try { S.me = { ...S.me, ...(await api('/api/me')) }; renderAiPill(); } catch { /* bỏ qua */ } }
+
 async function boot() {
   S.me = await api('/api/me');
-  const ai = $('#aiPill');
-  if (S.me.aiMode === 'claude') { ai.className = 'pill live'; ai.innerHTML = `<span class="dot"></span> AI: Claude (${esc(S.me.model)})`; }
-  else { ai.className = 'pill demo'; ai.innerHTML = `<span class="dot"></span> AI: chế độ demo`; ai.title = 'Chưa có ANTHROPIC_API_KEY trên Render, nhân viên AI trả báo cáo tính sẵn.'; }
+  renderAiPill();
   $('#me').innerHTML = S.me.authRequired ? `👤 ${esc(S.me.user)}<br><a href="/logout">Đăng xuất</a>` : '🔓 Chưa bật<br>đăng nhập';
   if (!S.me.authRequired) $('#banner').innerHTML = `<div class="banner">🔓 App đang <b>chưa đặt mật khẩu</b>, ai có link cũng xem được. Vào Render → Environment, thêm <code>APP_PASSWORD</code> để bật đăng nhập.</div>`;
   const tick = () => { $('#clock').textContent = '🕒 ' + new Date().toLocaleString(LOC, { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' }); };
@@ -273,7 +282,7 @@ async function pageOffice(el) {
     $('#reportBody').innerHTML = '<div class="loading"><span class="typing"><i></i><i></i><i></i></span> Trợ lý đang tổng hợp…</div>';
     const r = await post(`/api/agents/${lead.id}/run`);
     $('#reportBody').innerHTML = md(r.reply) + `<div class="sku">Cập nhật vừa xong</div>`;
-    loadAgents();
+    loadAgents(); refreshAiPill();
   };
   $('#reportRun').onclick = () => loadReport(true);
   loadReport(false);
@@ -414,7 +423,7 @@ async function chatSend(id, message) {
   body.insertAdjacentHTML('beforeend', msgHtml({ role: 'assistant', content: r.reply, ts: Date.now(), error: r.error }));
   $('#drRun').disabled = $('#drSend').disabled = false;
   scrollDrawer();
-  loadAgents();
+  loadAgents(); refreshAiPill();
 }
 async function runAgent(id) {
   const a = S.agents.find((x) => x.id === id); if (a) a.status = 'running';
@@ -422,7 +431,7 @@ async function runAgent(id) {
   const dl = $('#deptList'); if (dl) dl.innerHTML = renderDept();
   if (S.o3d) S.o3d.update(S.agents);
   await post(`/api/agents/${id}/run`);
-  loadAgents();
+  loadAgents(); refreshAiPill();
 }
 function closeDrawer() { if (S.drawer && S.o3d) S.o3d.resetView(); S.drawer = null; $('#drawer').classList.remove('on'); $('#drawerBg').classList.remove('on'); }
 $('#drawerBg').onclick = closeDrawer;

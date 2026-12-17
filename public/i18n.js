@@ -101,6 +101,9 @@
     'Phí PiShip': 'PiShip fee', 'Nạp Ví Quảng Cáo': 'Ads wallet top-up', 'Voucher cửa hàng': 'Shop voucher', 'Chênh lệch phí vận chuyển': 'Shipping fee difference', 'Doanh thu ước tính': 'Estimated revenue', 'Ghi chú': 'Note',
     'Điểm nhận hàng': 'Pickup point', 'Hàng Cồng Kềnh': 'Bulky', 'Hỏa Tốc - Ưu Tiên': 'Express - Priority', 'Giao Hàng Nhanh': 'Giao Hang Nhanh', ' đơn · ngày tạo ': ' orders · created ', 'nhập lúc ': 'imported ', ' đơn · ': ' orders · ',
     '⚠️ Trình duyệt hết chỗ lưu, file chỉ xem được đến khi tải lại trang.': '⚠️ Browser storage is full; the file is only kept until you reload.', 'Không tải được thư viện đọc Excel': 'Could not load the Excel reader',
+    'API chưa nạp tiền · đang demo': 'API has no credit · demo mode', 'API key lỗi · đang demo': 'API key error · demo mode',
+    'Tài khoản API Claude chưa có tiền. Nạp tại platform.claude.com/settings/billing, app sẽ tự dùng Claude.': 'The Claude API account has no credit. Buy credits at platform.claude.com/settings/billing and the app will switch to Claude automatically.',
+    'API key trên Render không dùng được. Tạo key mới và cập nhật ANTHROPIC_API_KEY.': 'The API key on Render does not work. Create a new key and update ANTHROPIC_API_KEY.',
     ' (kỳ trước)': ' (previous)', 'Đang tải…': 'Loading…', 'Tổng quan': 'Overview', '⚠️ Lỗi: ': '⚠️ Error: ', 'Tổng': 'Total',
   };
   const RX = [

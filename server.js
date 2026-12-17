@@ -59,7 +59,7 @@ const maskIp = (ip) => String(ip || '').replace(/^::ffff:/, '').replace(/(\d+)\.
 function logSec(ev) { SEC.push({ ts: Date.now(), ...ev }); if (SEC.length > 200) SEC.shift(); }
 
 const API = {
-  'GET /api/me': (q, u) => ({ user: u, authRequired: !!APP_PASSWORD, aiMode: A.aiMode(), model: A.model(), shops: D.SHOPS, today: D.db().today, sample: true }),
+  'GET /api/me': (q, u) => ({ user: u, authRequired: !!APP_PASSWORD, aiMode: A.aiMode(), aiHealth: A.aiHealth(), model: A.model(), shops: D.SHOPS, today: D.db().today, sample: true }),
   'GET /api/monthly': (q) => D.monthly(q),
   'GET /api/daily': (q) => D.dailyOfMonth(q),
   'GET /api/perf': (q) => D.perf(q),
