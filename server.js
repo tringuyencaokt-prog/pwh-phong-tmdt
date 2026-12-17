@@ -16,7 +16,7 @@ const APP_USER = process.env.APP_USER || 'pwh';
 const APP_PASSWORD = process.env.APP_PASSWORD || '';
 const SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
 const PUB = path.join(__dirname, 'public');
-const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.gif': 'image/gif', '.ico': 'image/x-icon', '.json': 'application/json' };
 
 const sign = (v) => crypto.createHmac('sha256', SECRET).update(v).digest('hex');
 function makeToken(user) { const exp = Date.now() + 14 * 864e5; const v = `${user}|${exp}`; return Buffer.from(`${v}|${sign(v)}`).toString('base64url'); }
@@ -104,7 +104,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 302, '', 'text/plain', { location: '/login?e=1' });
     }
     if (p === '/logout') return send(res, 302, '', 'text/plain', { location: '/login', 'set-cookie': 'pwh_session=; Path=/; Max-Age=0' });
-    if (['/login.css', '/favicon.svg'].includes(p)) return serveFile(res, p.slice(1), req);
+    if (['/login.css', '/favicon.svg', '/pwh-logo.gif'].includes(p)) return serveFile(res, p.slice(1), req);
 
     const lang = cookies(req).lang === 'en' ? 'en' : 'vi';
     const user = currentUser(req);

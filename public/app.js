@@ -76,7 +76,7 @@ async function boot() {
   renderAiPill();
   const dp = $('#dataPill');
   if (dp && !S.me.sample) { dp.className = 'pill live'; dp.innerHTML = '🔗 Dữ liệu thật Shopee'; dp.title = 'Đơn hàng, tồn kho, quảng cáo, tiền về lấy từ Shopee. Trang Thị trường và CSKH vẫn là dữ liệu mẫu.'; }
-  $('#me').innerHTML = S.me.authRequired ? `👤 ${esc(S.me.user)}<br><a href="/logout">Đăng xuất</a>` : '🔓 Chưa bật<br>đăng nhập';
+  $('#me').innerHTML = S.me.authRequired ? `👤 ${esc(S.me.user)} · <a href="/logout">Đăng xuất</a>` : '🔓 Chưa bật đăng nhập';
   if (!S.me.authRequired) $('#banner').innerHTML = `<div class="banner">🔓 App đang <b>chưa đặt mật khẩu</b>, ai có link cũng xem được. Vào Render → Environment, thêm <code>APP_PASSWORD</code> để bật đăng nhập.</div>`;
   const tick = () => { $('#clock').textContent = '🕒 ' + new Date().toLocaleString(LOC, { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' }); };
   tick(); setInterval(tick, 30e3);

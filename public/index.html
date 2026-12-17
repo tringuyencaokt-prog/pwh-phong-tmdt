@@ -14,8 +14,19 @@
 </head>
 <body>
   <div class="app">
-    <aside class="side">
-      <div class="brand"><img src="https://pwh.vn/cdn/shop/files/Logo-Final.png?v=1737115623&width=240" alt="Pet's Warehouse" onerror="this.replaceWith(Object.assign(document.createElement('span'),{textContent:'🐾',style:'font-size:34px'}))" /></div>
+    <header class="topbar">
+      <div class="tb-row">
+        <div class="tb-left">
+          <span class="pill me" id="me"></span>
+          <span class="pill" id="clock"></span>
+        </div>
+        <a class="brand" href="#/office" title="Pet's Warehouse"><img src="/pwh-logo.gif" alt="Pet's Warehouse" /></a>
+        <div class="tb-right">
+          <span class="pill sample" id="dataPill" title="Số liệu giả lập để dựng giao diện. Nối Shopee Open Platform để có số thật.">🧪 Dữ liệu mẫu</span>
+          <span class="pill" id="aiPill">…</span>
+          <span id="langSlot"></span>
+        </div>
+      </div>
       <nav class="nav" id="nav">
         <a href="#/office" data-p="office"><span class="ic">🏢</span>Văn phòng</a>
         <a href="#/orders" data-p="orders"><span class="ic">📦</span>Đơn hàng</a>
@@ -27,19 +38,13 @@
         <a href="#/recon" data-p="recon"><span class="ic">🧾</span>Đối soát</a>
         <a href="#/connect" data-p="connect"><span class="ic">🔗</span>Kết nối</a>
       </nav>
-      <div class="me" id="me"></div>
-    </aside>
+    </header>
     <main class="main">
       <div class="top">
         <div>
           <h1 id="title">Văn phòng</h1>
           <div class="sub" id="subtitle">Tổng quan</div>
         </div>
-        <div class="spacer"></div>
-        <span class="pill sample" id="dataPill" title="Số liệu giả lập để dựng giao diện. Nối Shopee Open Platform để có số thật.">🧪 Dữ liệu mẫu</span>
-        <span class="pill" id="aiPill">…</span>
-        <span id="langSlot"></span>
-        <span class="pill" id="clock"></span>
       </div>
       <div id="banner"></div>
       <div id="page"><div class="loading">Đang tải…</div></div>

@@ -12,7 +12,7 @@
   // khớp nguyên cả đoạn chữ
   const EXACT = {
     'Kết nối': 'Connect', 'Đối soát': 'Reconcile', 'Văn phòng': 'Office', 'Đơn hàng': 'Orders', 'Ads theo giờ': 'Hourly Ads', 'Thị trường': 'Market', 'Kho': 'Warehouse', 'CSKH': 'Care', 'Lợi nhuận': 'Profit',
-    'đăng nhập': 'disabled', '🔓 Chưa bật': '🔓 Login', 'Đăng xuất': 'Log out', 'Từ': 'From', 'đến': 'to', 'Gửi': 'Send', 'Tất cả': 'All', 'Ngày': 'Date', 'Shop': 'Shop',
+    'đăng nhập': 'disabled', '🔓 Chưa bật': '🔓 Login', '🔓 Chưa bật đăng nhập': '🔓 Login disabled', 'Đăng xuất': 'Log out', 'Từ': 'From', 'đến': 'to', 'Gửi': 'Send', 'Tất cả': 'All', 'Ngày': 'Date', 'Shop': 'Shop',
     'Chờ': 'Waiting', 'Loại': 'Type', 'Sao': 'Stars', 'Biên': 'Margin', 'Thiếu': 'Short', 'Ổn': 'OK', 'Đạt': 'On target', 'Chưa': 'Not yet', 'Chi phí': 'Spend', 'Doanh thu': 'Revenue',
     'Doanh số': 'Revenue', 'Quảng cáo': 'Ads', 'Phản hồi': 'Reply', 'Nhận xét': 'Verdict', 'Sản phẩm': 'Product', 'Trạng thái': 'Status', 'Thời gian': 'Time', 'Hạng': 'Rank', 'Số đơn': 'Orders',
     'Kết quả': 'Result', 'Tài khoản': 'Account', 'Tin nhắn': 'Message', 'Nội dung': 'Review', 'Dự kiến': 'Expected', 'Thực nhận': 'Received', 'Mã đơn': 'Order ID', 'Giá vốn': 'COGS',
