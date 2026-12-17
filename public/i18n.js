@@ -11,7 +11,7 @@
 
   // khớp nguyên cả đoạn chữ
   const EXACT = {
-    'Đối soát': 'Reconcile', 'Văn phòng': 'Office', 'Đơn hàng': 'Orders', 'Ads theo giờ': 'Hourly Ads', 'Thị trường': 'Market', 'Kho': 'Warehouse', 'CSKH': 'Care', 'Lợi nhuận': 'Profit',
+    'Kết nối': 'Connect', 'Đối soát': 'Reconcile', 'Văn phòng': 'Office', 'Đơn hàng': 'Orders', 'Ads theo giờ': 'Hourly Ads', 'Thị trường': 'Market', 'Kho': 'Warehouse', 'CSKH': 'Care', 'Lợi nhuận': 'Profit',
     'đăng nhập': 'disabled', '🔓 Chưa bật': '🔓 Login', 'Đăng xuất': 'Log out', 'Từ': 'From', 'đến': 'to', 'Gửi': 'Send', 'Tất cả': 'All', 'Ngày': 'Date', 'Shop': 'Shop',
     'Chờ': 'Waiting', 'Loại': 'Type', 'Sao': 'Stars', 'Biên': 'Margin', 'Thiếu': 'Short', 'Ổn': 'OK', 'Đạt': 'On target', 'Chưa': 'Not yet', 'Chi phí': 'Spend', 'Doanh thu': 'Revenue',
     'Doanh số': 'Revenue', 'Quảng cáo': 'Ads', 'Phản hồi': 'Reply', 'Nhận xét': 'Verdict', 'Sản phẩm': 'Product', 'Trạng thái': 'Status', 'Thời gian': 'Time', 'Hạng': 'Rank', 'Số đơn': 'Orders',
@@ -104,9 +104,27 @@
     'API chưa nạp tiền · đang demo': 'API has no credit · demo mode', 'API key lỗi · đang demo': 'API key error · demo mode',
     'Tài khoản API Claude chưa có tiền. Nạp tại platform.claude.com/settings/billing, app sẽ tự dùng Claude.': 'The Claude API account has no credit. Buy credits at platform.claude.com/settings/billing and the app will switch to Claude automatically.',
     'API key trên Render không dùng được. Tạo key mới và cập nhật ANTHROPIC_API_KEY.': 'The API key on Render does not work. Create a new key and update ANTHROPIC_API_KEY.',
+    'Kết nối Shopee': 'Shopee connection', 'Lấy dữ liệu thật từ Shopee Open Platform': 'Pull real data from Shopee Open Platform', '🔗 Kết nối Shopee Open Platform': '🔗 Shopee Open Platform connection',
+    ' · môi trường ': ' · environment ', 'LIVE (thật)': 'LIVE', 'SANDBOX (thử)': 'SANDBOX (test)', 'Chưa có Partner ID / Partner Key trên Render': 'No Partner ID / Partner Key on Render yet', ' · lưu trữ: ': ' · storage: ', 'Postgres (bền)': 'Postgres (persistent)', 'file tạm': 'temporary file',
+    '➕ Kết nối shop Shopee': '➕ Connect a Shopee shop', '⏳ Đang đồng bộ…': '⏳ Syncing…', '🔄 Đồng bộ ngay': '🔄 Sync now', '⚠️ Đang lưu token và đơn hàng vào ': '⚠️ Tokens and orders are stored in a ',
+    '. Trên Render gói Free, dữ liệu này mất khi app khởi động lại và phải bấm kết nối lại. Nên tạo ': '. On the Render Free plan this data is lost when the app restarts and you must reconnect. Create a ', ' rồi thêm biến ': ' and add the variable ',
+    '📝 Các bước để kết nối': '📝 Steps to connect', 'Làm một lần. Sau đó app tự đồng bộ đơn mỗi 10 phút, tồn kho, quảng cáo và tiền về mỗi giờ.': 'Do this once. The app then syncs orders every 10 minutes and stock, ads and payouts every hour.', '📝 Các bước (để tham khảo)': '📝 Steps (for reference)',
+    'Vào ': 'Go to ', ' → đăng ký tài khoản nhà phát triển (loại ': ' → register a developer account (type ', 'App List → Create App': 'App List → Create App', ', loại ': ', type ', ', API ': ', API ', 'Điền ': 'Enter ', 'Chép': 'Copy',
+    ' (nếu Shopee yêu cầu): lấy IP ở Render → service ': ' (if Shopee asks): get the IPs in Render → service ', 'Shopee duyệt xong → lấy ': 'Once Shopee approves → copy the ', ' và ': ' and ', ' trong trang App.': ' from the App page.',
+    'Render → ': 'Render → ', ': thêm ': ': add ', ' (dùng key sandbox thì thêm ': ' (for sandbox keys also add ', 'Quay lại trang này, bấm ': 'Come back here, click ', ', đăng nhập tài khoản từng shop và đồng ý.': ', sign in with each shop account and approve.',
+    '🛍️ Shop đã kết nối': '🛍️ Connected shops', 'Đơn đã tải': 'Orders loaded', 'Mã SKU': 'SKUs', 'Ngày có ads': 'Days with ads', 'Đơn có tiền về': 'Orders paid out', 'Đồng bộ lần cuối': 'Last sync', 'Token hết hạn': 'Token expires',
+    'Cần kết nối lại': 'Reconnect needed', '⏳ Đang tải đơn cũ (': '⏳ Loading past orders (', '⏳ Đang đồng bộ': '⏳ Syncing', '✓ Đang chạy': '✓ Running', 'Ngắt': 'Disconnect', 'Ngắt kết nối và xóa dữ liệu đã tải của shop này': 'Disconnect and delete the data loaded for this shop',
+    'Chưa có shop nào. ': 'No shops yet. ', 'Bấm ': 'Click ', ' ở trên.': ' above.', 'Làm theo các bước ở trên để lấy Partner ID / Key.': 'Follow the steps above to get the Partner ID / Key.',
+    '💰 Giá vốn': '💰 Cost of goods', 'Shopee không có giá vốn. Lãi gộp và lãi ròng được tính bằng tỉ lệ giá vốn mặc định dưới đây, cho tới khi có giá vốn từng mã.': 'Shopee has no cost data. Gross and net profit use the default cost ratio below until per-SKU costs are added.',
+    'Giá vốn mặc định = ': 'Default cost = ', ' % giá bán': ' % of selling price', 'Lưu': 'Save', ' mã đã có giá vốn riêng': ' SKUs have their own cost', '📜 Nhật ký đồng bộ': '📜 Sync log', 'Chưa có hoạt động 🐾': 'No activity yet 🐾',
+    '🔗 Dữ liệu thật Shopee': '🔗 Live Shopee data', 'Đơn hàng, tồn kho, quảng cáo, tiền về lấy từ Shopee. Trang Thị trường và CSKH vẫn là dữ liệu mẫu.': 'Orders, stock, ads and payouts come from Shopee. Market and Customer care pages are still sample data.',
+    '🧪 Trang này vẫn dùng ': '🧪 This page still uses ', 'dữ liệu mẫu': 'sample data', ' (Shopee chưa có API cho phần này hoặc chưa được nối). Các trang đơn hàng, quảng cáo, kho, lợi nhuận đã dùng số thật.': ' (no Shopee API for this part yet, or not connected). Orders, ads, warehouse and profit pages use real numbers.',
+    'Chưa có tồn': 'No stock data', 'Tất cả chiến dịch (Shopee Ads)': 'All campaigns (Shopee Ads)', '⚠️ Chưa có SHOPEE_PARTNER_ID / SHOPEE_PARTNER_KEY trên Render.': '⚠️ SHOPEE_PARTNER_ID / SHOPEE_PARTNER_KEY are not set on Render.', '⚠️ Nhập từ 0 đến 99': '⚠️ Enter 0 to 99',
+    'Ngắt kết nối và xóa dữ liệu đã tải của shop này?': 'Disconnect and delete the data loaded for this shop?', '🔄 Đang đồng bộ…': '🔄 Syncing…',
     ' (kỳ trước)': ' (previous)', 'Đang tải…': 'Loading…', 'Tổng quan': 'Overview', '⚠️ Lỗi: ': '⚠️ Error: ', 'Tổng': 'Total',
   };
   const RX = [
+    [/^✅ Đã kết nối shop (\S+)\. Đang tải đơn từ đầu năm…$/, '✅ Shop $1 connected. Loading orders since January…'], [/^✅ Đã lưu giá vốn mặc định (\d+)%$/, '✅ Default cost saved: $1%'], [/^🔄 Đang đồng bộ shop (\S+)$/, '🔄 Syncing shop $1'], [/^📋 Đã chép (.+)$/, '📋 Copied $1'],
     [/^✅ Đã đọc (\d+) đơn từ (.+)$/, '✅ Read $1 orders from $2'],
     [/^Không thấy cột "Mã đơn hàng". Hãy dùng file đối soát xuất từ Shopee.$/, 'Column "Mã đơn hàng" (Order ID) not found. Please use the reconciliation file exported from Shopee.'],
     [/^(\d+) shop$/, '$1 shops'],

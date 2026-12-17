@@ -321,3 +321,9 @@ table.rec .sr3 { right: 0; } table.rec .sr2 { right: 118px; } table.rec .sr1 { r
 table.rec thead th.sr1, table.rec thead th.sr2, table.rec thead th.sr3 { z-index: 4; background: var(--yellow-l); }
 table.rec tr.bad td.sr1, table.rec tr.bad td.sr2, table.rec tr.bad td.sr3 { background: #ffc9c9; }
 table.rec td.sr1.hot { box-shadow: -6px 0 10px -6px rgba(31, 27, 58, .18), inset 0 0 0 1.5px #e5484d; }
+
+/* ---------- kết nối ---------- */
+.steps { margin: 6px 0 0; padding-left: 22px; line-height: 1.9; }
+.steps code, .banner code, .hint code { background: var(--purple-l); color: var(--purple-d); padding: 1px 6px; border-radius: 6px; font-size: 12.5px; }
+a.btn { text-decoration: none; display: inline-flex; align-items: center; }
+a.btn.disabled { opacity: .5; pointer-events: none; }

@@ -28,6 +28,9 @@ Các trang: **🧾 Đối soát** (tải file Excel đối soát xuất từ Sho
 | `SESSION_SECRET` | Tự tạo | Render tự sinh, không cần đụng |
 | `ANTHROPIC_API_KEY` | Không | Có key thì AI chạy thật bằng Claude. Không có thì chạy **chế độ demo** (báo cáo tính sẵn) |
 | `ANTHROPIC_MODEL` | Không | Mặc định `claude-haiku-5-5` (rẻ, nhanh). Có thể đổi sang `claude-sonnet-5-5` cho thông minh hơn |
+| `SHOPEE_PARTNER_ID`, `SHOPEE_PARTNER_KEY` | Khi nối Shopee | Lấy ở App trên open.shopee.com |
+| `SHOPEE_ENV` | Không | `live` (mặc định) hoặc `test` cho key sandbox |
+| `DATABASE_URL` | Nên có | Render Postgres, để lưu bền token và đơn hàng |
 
 ## Lấy API key Claude (bạn tự làm, ~3 phút)
 
@@ -48,12 +51,23 @@ Các trang: **🧾 Đối soát** (tải file Excel đối soát xuất từ Sho
 - **Lịch sử chat mất sau khi deploy lại**: bình thường, bản hiện tại lưu trong bộ nhớ. Khi nối dữ liệu thật sẽ thêm database.
 - Bạn **tự bật lại được** vì Render và GitHub đều đứng tên bạn.
 
-## Bước tiếp theo: nối Shopee thật
+## Kết nối Shopee thật (đã có sẵn trong app, trang 🔗 Kết nối)
 
-1. Đăng ký **Shopee Open Platform** (open.shopee.com) → tạo App loại *Seller In-house System* → chờ duyệt → nhận `Partner ID` + `Partner Key`.
-2. Ủy quyền từng shop PWH cho app.
-3. Thay hàm `build()` trong `lib/data.js` bằng dữ liệu từ API Shopee (`get_order_list`, `get_order_detail`, `get_escrow_detail`, Ads API…). Các hàm truy vấn và giao diện giữ nguyên.
-4. Thêm database (Render Postgres) để lưu đơn, lịch sử nhân viên.
+1. Đăng ký **open.shopee.com** (tài khoản nhà phát triển loại Seller) → **App List → Create App**, loại **Seller In House System**, API **v2**.
+2. **Redirect URL Domain**: `https://pwh-phong-tmdt.onrender.com`. **IP Whitelist** (nếu Shopee hỏi): Render → service → **Connect → Outbound**.
+3. Shopee duyệt → lấy **Partner ID**, **Partner Key** → Render **Environment** thêm `SHOPEE_PARTNER_ID`, `SHOPEE_PARTNER_KEY` (key sandbox thì thêm `SHOPEE_ENV=test`).
+4. Trong app: **🔗 Kết nối → ➕ Kết nối shop Shopee** → đăng nhập từng shop → đồng ý.
+
+App tự: đổi token, làm mới token (access 4 giờ, refresh 30 ngày), tải đơn từ đầu năm, đồng bộ đơn mỗi 10 phút, tồn kho / quảng cáo / tiền về mỗi giờ.
+Khi có đơn thật, mọi trang (Văn phòng, Đơn hàng, Ads, Kho, Lợi nhuận, nhân viên AI) dùng số thật; Thị trường và CSKH vẫn là dữ liệu mẫu.
+
+**Nên có thêm:**
+- **Render Postgres** → thêm biến `DATABASE_URL` (Internal Database URL). Không có thì token và đơn lưu file tạm, mất khi app khởi động lại.
+- **Gói Render Starter** để app không "ngủ" và đồng bộ liên tục.
+- **Giá vốn**: đặt % giá vốn mặc định ở trang Kết nối (Shopee không có giá vốn).
+
+**Thử không cần Shopee thật:** `node tools/mock-shopee.js` rồi chạy app với
+`SHOPEE_HOST=http://localhost:4500 SHOPEE_PARTNER_ID=1001 SHOPEE_PARTNER_KEY=testkey npm start`.
 
 ## Chạy thử trên máy (không bắt buộc)
 

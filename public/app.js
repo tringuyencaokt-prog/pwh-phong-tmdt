@@ -74,6 +74,8 @@ async function refreshAiPill() { try { S.me = { ...S.me, ...(await api('/api/me'
 async function boot() {
   S.me = await api('/api/me');
   renderAiPill();
+  const dp = $('#dataPill');
+  if (dp && !S.me.sample) { dp.className = 'pill live'; dp.innerHTML = '🔗 Dữ liệu thật Shopee'; dp.title = 'Đơn hàng, tồn kho, quảng cáo, tiền về lấy từ Shopee. Trang Thị trường và CSKH vẫn là dữ liệu mẫu.'; }
   $('#me').innerHTML = S.me.authRequired ? `👤 ${esc(S.me.user)}<br><a href="/logout">Đăng xuất</a>` : '🔓 Chưa bật<br>đăng nhập';
   if (!S.me.authRequired) $('#banner').innerHTML = `<div class="banner">🔓 App đang <b>chưa đặt mật khẩu</b>, ai có link cũng xem được. Vào Render → Environment, thêm <code>APP_PASSWORD</code> để bật đăng nhập.</div>`;
   const tick = () => { $('#clock').textContent = '🕒 ' + new Date().toLocaleString(LOC, { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' }); };
@@ -98,6 +100,7 @@ const PAGES = {
   market: ['Nghiên cứu thị trường', 'So giá với Paddy, Petmart, Pet Choice', pageMarket],
   stock: ['Kho', 'Tồn kho, số ngày bán còn lại, lệch tồn với Shopee', pageStock],
   profit: ['Lợi nhuận & đối soát', 'Doanh thu − giá vốn − phí sàn − quảng cáo', pageProfit],
+  connect: ['Kết nối Shopee', 'Lấy dữ liệu thật từ Shopee Open Platform', pageConnect],
   recon: ['Đối soát Shopee', 'Đối chiếu doanh thu thực tế với tiền sàn trả · đơn lệch được bôi đỏ', pageRecon],
   cskh: ['Chăm sóc khách hàng', 'Shopee chat & đánh giá · CSKH 🐶 soạn sẵn câu trả lời', pageCskh],
 };
@@ -504,7 +507,7 @@ async function pageAds(el) {
 
 // ================= THỊ TRƯỜNG =================
 async function pageMarket(el) {
-  el.innerHTML = `<div class="stats" id="kStats"></div><section class="card"><div class="card-head"><div class="grow"><h2>🔎 So giá với đối thủ hôm nay</h2><p class="hint" style="margin:0">Chênh lệch tính với giá rẻ nhất trong 3 đối thủ</p></div><button class="btn y sm" id="kAsk">🦉 Nhờ Nghiên cứu thị trường đề xuất giá</button></div><div class="tbl-wrap" id="kTbl"><div class="loading">Đang tải…</div></div></section>`;
+  el.innerHTML = sampleNote() + `<div class="stats" id="kStats"></div><section class="card"><div class="card-head"><div class="grow"><h2>🔎 So giá với đối thủ hôm nay</h2><p class="hint" style="margin:0">Chênh lệch tính với giá rẻ nhất trong 3 đối thủ</p></div><button class="btn y sm" id="kAsk">🦉 Nhờ Nghiên cứu thị trường đề xuất giá</button></div><div class="tbl-wrap" id="kTbl"><div class="loading">Đang tải…</div></div></section>`;
   $('#kAsk').onclick = () => openDrawer('thi-truong', 'Đề xuất điều chỉnh giá cho các mã đang đắt hơn đối thủ, nhưng vẫn giữ lãi tối thiểu 18%.');
   const d = await api('/api/market');
   const hi = d.filter((x) => x.gap > 0.03).length, lo = d.filter((x) => x.gap < -0.03).length, promos = d.reduce((a, x) => a + x.competitors.filter((c) => c.promo).length, 0);
@@ -522,11 +525,11 @@ async function pageStock(el) {
   $('#sAsk').onclick = () => openDrawer('kho', 'Lập đề xuất nhập hàng cho các mã sắp hết, đủ bán 21 ngày, và liệt kê mã lệch tồn với Shopee.');
   const d = await api('/api/inventory');
   const het = d.filter((x) => x.status === 'het').length, sap = d.filter((x) => x.status === 'sap_het').length, lech = d.filter((x) => x.shopeeStock !== x.stock).length;
-  const value = d.reduce((a, x) => a + x.stock * x.cost, 0);
+  const value = d.reduce((a, x) => a + (x.stock || 0) * x.cost, 0);
   $('#sStats').innerHTML = [['🔴', 'Gần hết (< 3 ngày)', het, 'var(--red-l)'], ['🟡', 'Sắp hết (3–7 ngày)', sap, 'var(--yellow-l)'], ['⚖️', 'Lệch tồn với Shopee', lech, 'var(--pink-l)'], ['💼', 'Giá trị tồn (giá vốn)', short(value), 'var(--purple-l)']]
     .map(([i, t, v, bg]) => `<div class="stat"><div class="ic" style="background:${bg}">${i}</div><div><div class="t">${t}</div><div class="v num">${v}</div></div></div>`).join('');
   $('#sTbl').innerHTML = `<table class="t"><thead><tr><th>Sản phẩm</th><th class="r">Tồn kho</th><th class="r">Tồn Shopee</th><th class="r">Giữ cho đơn</th><th class="r">Đang về</th><th class="r">Bán/ngày</th><th>Còn bán được</th><th>Trạng thái</th></tr></thead><tbody>
-    ${d.map((x) => { const c = Math.min(x.daysCover, 30); const col = x.status === 'het' ? 'var(--red)' : x.status === 'sap_het' ? 'var(--yellow-d)' : 'var(--green)'; return `<tr><td class="pn">${esc(x.name)}<div class="sku">${x.sku}</div></td><td class="r num"><b>${nf(x.stock)}</b></td><td class="r num">${x.shopeeStock !== x.stock ? `<span class="tag k">${nf(x.shopeeStock)}</span>` : nf(x.shopeeStock)}</td><td class="r num">${nf(x.pending)}</td><td class="r num">${x.incoming ? nf(x.incoming) : '–'}</td><td class="r num">${String(x.avgDaily).replace('.', DEC)}</td><td><div class="row" style="gap:8px;flex-wrap:nowrap"><div class="bar" style="flex:1"><i style="width:${(c / 30) * 100}%;background:${col}"></i></div><span class="num" style="min-width:58px">${x.daysCover >= 999 ? '∞' : String(x.daysCover).replace('.', DEC) + ' ngày'}</span></div></td><td>${x.status === 'het' ? '<span class="tag r">Nhập gấp</span>' : x.status === 'sap_het' ? '<span class="tag y">Sắp hết</span>' : '<span class="tag g">Ổn</span>'}</td></tr>`; }).join('')}
+    ${d.map((x) => { const c = Math.min(x.daysCover ?? 0, 30); const col = x.status === 'het' ? 'var(--red)' : x.status === 'sap_het' ? 'var(--yellow-d)' : 'var(--green)'; return `<tr><td class="pn">${esc(x.name)}<div class="sku">${x.sku}</div></td><td class="r num"><b>${x.stock == null ? '–' : nf(x.stock)}</b></td><td class="r num">${x.shopeeStock == null ? '–' : x.shopeeStock !== x.stock ? `<span class="tag k">${nf(x.shopeeStock)}</span>` : nf(x.shopeeStock)}</td><td class="r num">${nf(x.pending)}</td><td class="r num">${x.incoming ? nf(x.incoming) : '–'}</td><td class="r num">${String(x.avgDaily).replace('.', DEC)}</td><td><div class="row" style="gap:8px;flex-wrap:nowrap"><div class="bar" style="flex:1"><i style="width:${(c / 30) * 100}%;background:${col}"></i></div><span class="num" style="min-width:58px">${x.daysCover == null ? '–' : x.daysCover >= 999 ? '∞' : String(x.daysCover).replace('.', DEC) + ' ngày'}</span></div></td><td>${x.status === 'het' ? '<span class="tag r">Nhập gấp</span>' : x.status === 'sap_het' ? '<span class="tag y">Sắp hết</span>' : x.status === 'unknown' ? '<span class="tag n">Chưa có tồn</span>' : '<span class="tag g">Ổn</span>'}</td></tr>`; }).join('')}
     </tbody></table>`;
 }
 
@@ -861,6 +864,74 @@ async function pageRecon(el) {
   render();
 }
 
+// ================= KẾT NỐI SHOPEE =================
+function sampleNote() { return S.me && !S.me.sample ? '<div class="banner">🧪 Trang này vẫn dùng <b>dữ liệu mẫu</b> (Shopee chưa có API cho phần này hoặc chưa được nối). Các trang đơn hàng, quảng cáo, kho, lợi nhuận đã dùng số thật.</div>' : ''; }
+async function pageConnect(el) {
+  const qs = new URLSearchParams((location.hash.split('?')[1]) || '');
+  if (qs.get('ok')) toast('✅ Đã kết nối shop ' + qs.get('ok') + '. Đang tải đơn từ đầu năm…');
+  if (qs.get('e') === 'noconfig') toast('⚠️ Chưa có SHOPEE_PARTNER_ID / SHOPEE_PARTNER_KEY trên Render.');
+  else if (qs.get('e')) toast('⚠️ ' + qs.get('e'));
+  if (qs.toString()) history.replaceState(null, '', '#/connect');
+  el.innerHTML = '<div class="loading">Đang tải…</div>';
+  let timer = null;
+  const fmt = (t) => (t ? new Date(t).toLocaleString(LOC, { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : '–');
+  async function load() {
+    const d = await api('/api/shopee/status');
+    if (!document.body.contains(el) || !location.hash.startsWith('#/connect')) { clearInterval(timer); return; }
+    const cb = `${location.origin}/shopee/callback`;
+    const steps = `
+      <ol class="steps">
+        <li>Vào <b>open.shopee.com</b> → đăng ký tài khoản nhà phát triển (loại <b>Seller</b>).</li>
+        <li><b>App List → Create App</b>, loại <b>Seller In House System</b>, API <b>v2</b>.</li>
+        <li>Điền <b>Redirect URL Domain</b>: <code>${esc(location.origin)}</code> <button class="btn ghost sm" data-copy="${esc(location.origin)}">Chép</button></li>
+        <li><b>IP Whitelist</b> (nếu Shopee yêu cầu): lấy IP ở Render → service <b>pwh-phong-tmdt</b> → <b>Connect</b> → <b>Outbound</b>.</li>
+        <li>Shopee duyệt xong → lấy <b>Partner ID</b> và <b>Partner Key</b> trong trang App.</li>
+        <li>Render → <b>Environment</b>: thêm <code>SHOPEE_PARTNER_ID</code>, <code>SHOPEE_PARTNER_KEY</code> (dùng key sandbox thì thêm <code>SHOPEE_ENV</code> = <code>test</code>) → <b>Save, rebuild and deploy</b>.</li>
+        <li>Quay lại trang này, bấm <b>➕ Kết nối shop Shopee</b>, đăng nhập tài khoản từng shop và đồng ý.</li>
+      </ol>`;
+    el.innerHTML = `
+      <section class="card pnl-head">
+        <div class="grow"><h2>🔗 Kết nối Shopee Open Platform</h2>
+          <p class="hint" style="margin:0">${d.configured ? `Partner ID <b>${esc(d.partnerId)}</b> · môi trường <span class="tag ${d.env === 'live' ? 'g' : 'y'}">${d.env === 'live' ? 'LIVE (thật)' : 'SANDBOX (thử)'}</span>` : 'Chưa có Partner ID / Partner Key trên Render'}
+          · lưu trữ: ${d.storage === 'postgres' ? '<span class="tag g">Postgres (bền)</span>' : '<span class="tag y">file tạm</span>'}</p></div>
+        <div class="row">
+          <a class="btn y ${d.configured ? '' : 'disabled'}" href="${d.configured ? '/shopee/connect' : '#/connect'}" id="cGo">➕ Kết nối shop Shopee</a>
+          <button class="btn ghost sm" id="cSync" ${d.shops.length ? '' : 'disabled'}>${d.busy ? '⏳ Đang đồng bộ…' : '🔄 Đồng bộ ngay'}</button>
+        </div>
+      </section>
+      ${d.storage !== 'postgres' && d.shops.length ? '<div class="banner">⚠️ Đang lưu token và đơn hàng vào <b>file tạm</b>. Trên Render gói Free, dữ liệu này mất khi app khởi động lại và phải bấm kết nối lại. Nên tạo <b>Render Postgres</b> rồi thêm biến <code>DATABASE_URL</code>.</div>' : ''}
+      ${!d.configured ? `<section class="card"><h2>📝 Các bước để kết nối</h2><p class="hint">Làm một lần. Sau đó app tự đồng bộ đơn mỗi 10 phút, tồn kho, quảng cáo và tiền về mỗi giờ.</p>${steps}</section>` : ''}
+      <section class="card">
+        <h2>🛍️ Shop đã kết nối</h2>
+        ${d.shops.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Shop</th><th>Trạng thái</th><th class="r">Đơn đã tải</th><th class="r">Mã SKU</th><th class="r">Ngày có ads</th><th class="r">Đơn có tiền về</th><th>Đồng bộ lần cuối</th><th>Token hết hạn</th><th></th></tr></thead><tbody>
+          ${d.shops.map((x) => `<tr><td><span class="badge-sp">Shopee</span> <b>${esc(x.name || x.shop_id)}</b><div class="sku">shop_id ${esc(x.shop_id)}${x.region ? ' · ' + esc(x.region) : ''}</div></td>
+            <td>${x.needReauth ? '<span class="tag r">Cần kết nối lại</span>' : x.error ? `<span class="tag r" title="${esc(x.error)}">Lỗi: ${esc(x.error.slice(0, 40))}</span>` : x.backfill && !x.backfill.done ? `<span class="tag y">⏳ Đang tải đơn cũ (${nf(x.backfill.loaded || 0)})</span>` : d.current === x.shop_id ? '<span class="tag p">⏳ Đang đồng bộ</span>' : '<span class="tag g">✓ Đang chạy</span>'}</td>
+            <td class="r num">${nf(x.orders)}</td><td class="r num">${nf(x.skus)}</td><td class="r num">${nf(x.adsDays)}</td><td class="r num">${nf(x.escrow)}</td>
+            <td class="num">${fmt(x.last_sync)}</td><td class="num">${fmt(x.token_expire_at)}</td>
+            <td style="white-space:nowrap"><button class="btn ghost sm" data-sync="${esc(x.shop_id)}">🔄</button> <button class="btn ghost sm" data-off="${esc(x.shop_id)}" title="Ngắt kết nối và xóa dữ liệu đã tải của shop này">Ngắt</button></td></tr>`).join('')}
+        </tbody></table></div>` : `<div class="empty">Chưa có shop nào. ${d.configured ? 'Bấm <b>➕ Kết nối shop Shopee</b> ở trên.' : 'Làm theo các bước ở trên để lấy Partner ID / Key.'}</div>`}
+      </section>
+      <section class="card">
+        <h2>💰 Giá vốn</h2>
+        <p class="hint">Shopee không có giá vốn. Lãi gộp và lãi ròng được tính bằng tỉ lệ giá vốn mặc định dưới đây, cho tới khi có giá vốn từng mã.</p>
+        <div class="row"><label class="chk" style="color:var(--ink)">Giá vốn mặc định = <input type="number" id="cRatio" min="0" max="99" step="1" value="${Math.round((d.settings.costRatio ?? 0.65) * 100)}" style="width:70px" /> % giá bán</label><button class="btn sm" id="cSave">Lưu</button>
+        <span class="hint" style="margin:0">${Object.keys(d.settings.costs || {}).length} mã đã có giá vốn riêng</span></div>
+      </section>
+      ${d.configured ? `<section class="card"><h2>📝 Các bước (để tham khảo)</h2>${steps}</section>` : ''}
+      <section class="card"><h2>📜 Nhật ký đồng bộ</h2>
+        ${d.log.length ? `<div class="tbl-wrap" style="max-height:320px"><table class="t"><tbody>${d.log.map((l) => `<tr><td class="num" style="width:120px">${fmt(l.ts)}</td><td style="width:110px" class="sku">${esc(l.shop || '')}</td><td>${l.level === 'error' ? '❌ ' : l.level === 'warn' ? '⚠️ ' : ''}${esc(l.msg)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">Chưa có hoạt động 🐾</div>'}
+      </section>`;
+    el.querySelectorAll('[data-copy]').forEach((b) => { b.onclick = () => { navigator.clipboard?.writeText(b.dataset.copy); toast('📋 Đã chép ' + b.dataset.copy); }; });
+    $('#cSync').onclick = async () => { await post('/api/shopee/sync', {}); toast('🔄 Đang đồng bộ…'); setTimeout(load, 1500); };
+    el.querySelectorAll('[data-sync]').forEach((b) => { b.onclick = async () => { await post('/api/shopee/sync', { shopId: b.dataset.sync }); toast('🔄 Đang đồng bộ shop ' + b.dataset.sync); setTimeout(load, 1500); }; });
+    el.querySelectorAll('[data-off]').forEach((b) => { b.onclick = async () => { if (!confirm('Ngắt kết nối và xóa dữ liệu đã tải của shop này?')) return; await post('/api/shopee/disconnect', { shopId: b.dataset.off }); S.me = { ...S.me, ...(await api('/api/me')) }; load(); }; });
+    $('#cSave').onclick = async () => { const v = Number($('#cRatio').value); if (!(v >= 0 && v < 100)) { toast('⚠️ Nhập từ 0 đến 99'); return; } await post('/api/shopee/settings', { costRatio: v / 100 }); toast('✅ Đã lưu giá vốn mặc định ' + v + '%'); };
+    const busy = d.busy || d.shops.some((x) => x.backfill && !x.backfill.done);
+    clearInterval(timer); if (busy) timer = setInterval(load, 5000);
+  }
+  load();
+}
+
 // ================= TOAST =================
 function toast(msg) {
   let t = $('#toast');
@@ -897,7 +968,7 @@ async function openSecurity() {
 
 // ================= CSKH =================
 async function pageCskh(el) {
-  el.innerHTML = `<div class="stats" id="cStats"></div>
+  el.innerHTML = sampleNote() + `<div class="stats" id="cStats"></div>
     <section class="card"><div class="card-head"><div class="grow"><h2>💬 Tin nhắn Shopee chat (2 ngày)</h2><p class="hint" style="margin:0">Bấm "Soạn trả lời" để CSKH 🐶 viết câu trả lời theo tồn kho và trạng thái đơn</p></div>
       <div class="row"><div class="tabs" id="cTabs"><button data-f="pending" class="on">Chưa trả lời</button><button data-f="all">Tất cả</button></div><button class="btn y sm" id="cAsk">🐶 Nhờ CSKH xử lý hết</button></div></div>
       <div class="tbl-wrap" id="cTbl"><div class="loading">Đang tải…</div></div></section>

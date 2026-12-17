@@ -8,6 +8,8 @@ const zlib = require('zlib');
 const D = require('./lib/data');
 const A = require('./lib/agents');
 const { localize } = require('./lib/i18n');
+const store = require('./lib/store');
+const SP = require('./lib/shopee');
 
 const PORT = process.env.PORT || 3000;
 const APP_USER = process.env.APP_USER || 'pwh';
@@ -59,7 +61,8 @@ const maskIp = (ip) => String(ip || '').replace(/^::ffff:/, '').replace(/(\d+)\.
 function logSec(ev) { SEC.push({ ts: Date.now(), ...ev }); if (SEC.length > 200) SEC.shift(); }
 
 const API = {
-  'GET /api/me': (q, u) => ({ user: u, authRequired: !!APP_PASSWORD, aiMode: A.aiMode(), aiHealth: A.aiHealth(), model: A.model(), shops: D.SHOPS, today: D.db().today, sample: true }),
+  'GET /api/me': (q, u) => ({ user: u, authRequired: !!APP_PASSWORD, aiMode: A.aiMode(), aiHealth: A.aiHealth(), model: A.model(), shops: D.SHOPS, today: D.db().today, sample: !D.isLive(), shopee: { configured: SP.configured(), shops: SP.status().shops.length, live: D.isLive() } }),
+  'GET /api/shopee/status': () => SP.status(),
   'GET /api/monthly': (q) => D.monthly(q),
   'GET /api/daily': (q) => D.dailyOfMonth(q),
   'GET /api/perf': (q) => D.perf(q),
@@ -109,6 +112,27 @@ const server = http.createServer(async (req, res) => {
       return send(res, 302, '', 'text/plain', { location: '/login' });
     }
 
+    // ---------- Kết nối Shopee ----------
+    const origin = process.env.PUBLIC_URL || `${req.headers['x-forwarded-proto'] || 'http'}://${req.headers.host}`;
+    if (p === '/shopee/connect') {
+      if (!SP.configured()) return send(res, 302, '', 'text/plain', { location: '/#/connect?e=noconfig' });
+      return send(res, 302, '', 'text/plain', { location: SP.authUrl(`${origin}/shopee/callback`) });
+    }
+    if (p === '/shopee/callback') {
+      if (!q.code || !q.shop_id) return send(res, 302, '', 'text/plain', { location: '/#/connect?e=' + encodeURIComponent(q.main_account_id ? 'Bạn đang ủy quyền bằng tài khoản chính (main account). Hãy đăng nhập bằng tài khoản của từng shop.' : 'Shopee không trả về mã ủy quyền') });
+      try {
+        await SP.exchangeCode(q.code, q.shop_id);
+        SP.tick({ force: true, shopId: String(q.shop_id) }).catch((e) => console.error('[shopee]', e.message));
+        return send(res, 302, '', 'text/plain', { location: '/#/connect?ok=' + encodeURIComponent(q.shop_id) });
+      } catch (e) { return send(res, 302, '', 'text/plain', { location: '/#/connect?e=' + encodeURIComponent(e.message) }); }
+    }
+    if (p.startsWith('/api/shopee/') && req.method === 'POST') {
+      let body = {}; try { body = JSON.parse((await readBody(req)) || '{}'); } catch { /* bỏ qua */ }
+      if (p === '/api/shopee/sync') { SP.tick({ force: true, shopId: body.shopId ? String(body.shopId) : null }).catch((e) => console.error('[shopee]', e.message)); return send(res, 200, { ok: true }); }
+      if (p === '/api/shopee/disconnect' && body.shopId) { SP.removeShop(String(body.shopId)); return send(res, 200, { ok: true }); }
+      if (p === '/api/shopee/settings') return send(res, 200, SP.saveSettings(body));
+    }
+    if (p.startsWith('/api/')) SP.kick();
     if (p === '/api/reconcile/sample') {
       const f = path.join(__dirname, 'data', 'doi-soat-shopee-01-12-2026.xlsx');
       if (!fs.existsSync(f)) return send(res, 404, { error: 'Không có file mẫu' });
@@ -140,7 +164,12 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, () => {
+store.init().then(() => {
+  D.setLiveProvider(() => SP.snapshot());
+  SP.start();
+  server.listen(PORT, () => {
   D.db();
-  console.log(`🐾 Phòng TMĐT PWH chạy ở cổng ${PORT} · AI: ${A.aiMode()} (${A.model()}) · đăng nhập: ${APP_PASSWORD ? 'bật' : 'TẮT (chưa đặt APP_PASSWORD)'}`);
+  console.log(`🐾 Phòng TMĐT PWH chạy ở cổng ${PORT} · AI: ${A.aiMode()} (${A.model()}) · đăng nhập: ${APP_PASSWORD ? 'bật' : 'TẮT (chưa đặt APP_PASSWORD)'} · Shopee: ${SP.configured() ? 'đã có Partner ID' : 'chưa cấu hình'}`);
+  });
 });
+process.on('SIGTERM', () => { store.flush().finally(() => process.exit(0)); });
