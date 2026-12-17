@@ -34,7 +34,7 @@
     "🐾 Phòng TMĐT · Pet's Warehouse – Boss cần gì, Sen đều có": "🐾 E-commerce Office · Pet's Warehouse – Whatever the boss needs, we've got it",
     "Phòng TMĐT · Pet's Warehouse": "E-commerce Office · Pet's Warehouse",
     'bấm để giao việc': 'click to assign', '↺ Góc nhìn': '↺ Reset view', '⬒ Nhìn từ trên': '⬒ Top view', '⇄ Dây chuyền: bật': '⇄ Pipelines: on', '⇄ Dây chuyền: tắt': '⇄ Pipelines: off', '⇄ Dây chuyền:': '⇄ Pipelines:', 'Doanh số hôm nay': "Today's revenue",
-    '🐾 Đang mở cửa văn phòng…': '🐾 Opening the office…', 'Kéo để xoay · bấm vào cảnh rồi lăn chuột để phóng to · bấm vào bé thú cưng để giao việc': 'Drag to rotate · click the scene then scroll to zoom · click a pet to assign a task',
+    '🐾 Đang mở cửa văn phòng…': '🐾 Opening the office…', 'Kéo để xoay · bấm vào cảnh rồi lăn chuột để phóng to · rê chuột vào bé thú cưng để xem tên, bấm để giao việc · bấm bảng Shopee trên tường để xem to': 'Drag to rotate · click the scene then scroll to zoom · hover a pet to see its name, click to assign a task · click the Shopee board on the wall to view it large', '📺 Bảng Shopee': '📺 Shopee board',
     'Giao việc: gõ @ để chọn nhân viên (mặc định Trợ lý Tổng hợp)…': 'Assign a task: type @ to pick a staff member (default: Chief Assistant)…',
     'Gửi ➤': 'Send ➤', '📋 Báo cáo cho chủ shop': '📋 Report for the shop owner', 'Báo cáo cho chủ shop': 'Report for the shop owner', 'Trợ lý Tổng hợp gom cảnh báo của cả phòng': 'The Chief Assistant gathers alerts from the whole team',
     '↻ Làm mới': '↻ Refresh', 'Đang soạn báo cáo…': 'Writing the report…', 'Trợ lý đang tổng hợp…': 'The assistant is compiling…', 'Cập nhật vừa xong': 'Updated just now', 'Cập nhật ': 'Updated ',

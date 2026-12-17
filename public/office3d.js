@@ -380,8 +380,8 @@ export function mount(container, opts = {}) {
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(34, W() / H(), 0.1, 200);
-  const HOME = { pos: new THREE.Vector3(13.2, 13.4, 17.4), target: new THREE.Vector3(0, 0, 1.3) };
-  const TOP = { pos: new THREE.Vector3(0, 31, 0.6), target: new THREE.Vector3(0, 0, 0.3) };
+  const HOME = { pos: new THREE.Vector3(-10.8, 21.5, 29.6), target: new THREE.Vector3(1.0, 0, 1.0) };
+  const TOP = { pos: new THREE.Vector3(0, 40, 0.8), target: new THREE.Vector3(0, 0, 0.3) };
   const BASE_HOME = HOME.pos.clone(), BASE_TOP = TOP.pos.clone();
   const fitDist = () => { const k = Math.min(1.75, Math.max(1, 1.62 / (W() / H()))); HOME.pos.copy(BASE_HOME).sub(HOME.target).multiplyScalar(k).add(HOME.target); TOP.pos.copy(BASE_TOP).multiplyScalar(Math.min(1.9, Math.max(1, 1.45 / (W() / H())))); };
   fitDist();
@@ -389,23 +389,24 @@ export function mount(container, opts = {}) {
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.target.copy(HOME.target);
   controls.enableDamping = true; controls.dampingFactor = 0.08;
-  controls.minDistance = 9; controls.maxDistance = 48; controls.maxPolarAngle = 1.38;
+  controls.minDistance = 6; controls.maxDistance = 62; controls.maxPolarAngle = 1.38;
   controls.enableZoom = false; // bấm vào cảnh rồi mới cho lăn chuột zoom, tránh kẹt cuộn trang
   controls.update();
 
   // ánh sáng
   scene.add(new THREE.HemisphereLight(0xffffff, 0xcfc8ff, 1.55));
   const sun = new THREE.DirectionalLight(0xffffff, 1.7);
-  sun.position.set(7, 16, 9); sun.castShadow = true;
+  sun.position.set(-6, 18, 10); sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 12, bottom: -12, near: 1, far: 50 });
+  Object.assign(sun.shadow.camera, { left: -19, right: 19, top: 15, bottom: -15, near: 1, far: 60 });
   sun.shadow.bias = -0.0008; sun.shadow.radius = 3;
   scene.add(sun);
 
   // ---- sàn & tường ----
-  const FW = 22, FD = 15;
+  const FW = 29, FD = 19.5, WH = 4.6; // phòng rộng hơn
+  const SX = FW / 22, SZ = FD / 15; // giãn vị trí các bàn theo phòng mới
   scene.add(at(Box(FW + 0.5, 0.45, FD + 0.5, K.purple), 0, -0.23, 0));
-  const floorTex = canvasTex(1100, 750, (ctx, w, h) => {
+  const floorTex = canvasTex(1450, 975, (ctx, w, h) => {
     ctx.fillStyle = '#f7f5ff'; ctx.fillRect(0, 0, w, h);
     ctx.strokeStyle = '#dcd6fb'; ctx.lineWidth = 2;
     for (let x = 0; x <= w; x += 50) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
@@ -420,42 +421,110 @@ export function mount(container, opts = {}) {
     const gr = ctx.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#7d71f3'); gr.addColorStop(1, '#6155e0'); ctx.fillStyle = gr; ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = 'rgba(255,255,255,.08)'; for (let x = 40; x < w; x += 120) for (let y = 40; y < h; y += 110) pawPath(ctx, x + ((y / 110) % 2) * 60, y, 18);
   });
-  wallTex.wrapS = THREE.RepeatWrapping; wallTex.repeat.set(2.2, 1);
+  wallTex.wrapS = wallTex.wrapT = THREE.RepeatWrapping;
   const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.85 });
-  const back = new THREE.Mesh(new THREE.BoxGeometry(FW + 0.5, 3.2, 0.3), wallMat); back.position.set(0, 1.6, -FD / 2 - 0.1); back.receiveShadow = true; scene.add(back);
-  const left = new THREE.Mesh(new THREE.BoxGeometry(0.3, 3.2, FD + 0.5), wallMat); left.position.set(-FW / 2 - 0.1, 1.6, 0); left.receiveShadow = true; scene.add(left);
-  scene.add(at(Box(FW + 0.6, 0.16, 0.42, K.yellow), 0, 3.25, -FD / 2 - 0.1), at(Box(0.42, 0.16, FD + 0.6, K.yellow), -FW / 2 - 0.1, 3.25, 0));
+  wallTex.repeat.set(2.9, 1.4);
+  const back = new THREE.Mesh(new THREE.BoxGeometry(FW + 0.5, WH, 0.3), wallMat); back.position.set(0, WH / 2, -FD / 2 - 0.1); back.receiveShadow = true; scene.add(back);
+  const left = new THREE.Mesh(new THREE.BoxGeometry(0.3, WH, FD + 0.5), wallMat); left.position.set(-FW / 2 - 0.1, WH / 2, 0); left.receiveShadow = true; scene.add(left);
+  const right = new THREE.Mesh(new THREE.BoxGeometry(0.3, WH, FD + 0.5), wallMat); right.position.set(FW / 2 + 0.1, WH / 2, 0); right.receiveShadow = true; scene.add(right);
+  scene.add(at(Box(FW + 0.8, 0.16, 0.42, K.yellow), 0, WH + 0.05, -FD / 2 - 0.1), at(Box(0.42, 0.16, FD + 0.6, K.yellow), -FW / 2 - 0.1, WH + 0.05, 0), at(Box(0.42, 0.16, FD + 0.6, K.yellow), FW / 2 + 0.1, WH + 0.05, 0));
+  scene.add(at(Box(FW + 0.6, 0.45, 0.42, K.purple), 0, -0.23, FD / 2 + 0.1));
 
-  // màn hình KPI trên tường
-  const screenTex = canvasTex(1280, 560, () => {});
+  // bảng thông tin Shopee — treo tường phải, to, dễ đọc
+  const BW = 12.6, BH = 4.1, BY = 2.35;
+  const screenTex = canvasTex(2048, 666, () => {});
+  screenTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const short = (n) => { n = n || 0; const neg = n < 0; n = Math.abs(n); let r; if (n >= 1e9) r = (n / 1e9).toFixed(2).replace('.', L(',', '.')) + L(' tỷ', 'B'); else if (n >= 1e6) r = (n / 1e6).toFixed(1).replace('.', L(',', '.')) + L(' tr', 'M'); else if (n >= 1e3) r = Math.round(n / 1e3) + 'k'; else r = String(Math.round(n)); return (neg ? '-' : '') + r; };
+  const delta = (a, b) => { if (!b) return null; return (a - b) / b; };
   const drawScreen = (k) => {
     const { ctx, canvas } = screenTex.userData; const w = canvas.width, h = canvas.height;
-    const gr = ctx.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#1f1b3a'); gr.addColorStop(1, '#2d2566'); ctx.fillStyle = gr; ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#ffc93c'; ctx.font = '800 54px "Baloo 2", Roboto, sans-serif'; ctx.fillText(L("🐾 PHÒNG TMĐT · PET'S WAREHOUSE", "🐾 E-COMMERCE OFFICE · PET'S WAREHOUSE"), 46, 84);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    const gr = ctx.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#1d1938'); gr.addColorStop(1, '#2c2468'); ctx.fillStyle = gr; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#ee4d2d'; ctx.fillRect(0, 0, w, 12);
+    // tiêu đề
+    ctx.fillStyle = '#ee4d2d'; roundRect(ctx, 40, 34, 74, 74, 18); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = '800 50px Roboto, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('S', 77, 90); ctx.textAlign = 'left';
+    ctx.fillStyle = '#fff'; ctx.font = '800 58px "Baloo 2", Roboto, sans-serif'; ctx.fillText(L('SHOPEE · HÔM NAY', 'SHOPEE · TODAY'), 134, 92);
     const now = new Date().toLocaleString(L('vi-VN', 'en-GB'), { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
-    ctx.fillStyle = '#b9b2ff'; ctx.font = '500 30px Roboto, sans-serif'; ctx.fillText(L('Hôm nay · cập nhật ', 'Today · updated ') + now, 50, 130);
-    const LB = [L('Doanh số', 'Revenue'), L('Đơn hàng', 'Orders'), L('Giá trị TB/đơn', 'Avg order'), L('Chi phí QC', 'Ad spend')];
-    const items = k ? [[LB[0], short(k.revenue), '#ffc93c'], [LB[1], String(k.orders), '#ff8ab8'], [LB[2], short(k.aov), '#7ee2a8'], [LB[3], short(k.ads), '#8fd0ff']] : LB.map((t, i) => [t, '…', ['#ffc93c', '#ff8ab8', '#7ee2a8', '#8fd0ff'][i]]);
-    items.forEach(([t, v, c], i) => {
-      const x = 46 + i * 300, y = 170;
-      ctx.fillStyle = 'rgba(255,255,255,.07)'; roundRect(ctx, x, y, 280, 170, 22); ctx.fill();
-      ctx.fillStyle = '#cfc9ff'; ctx.font = '500 28px Roboto, sans-serif'; ctx.fillText(t, x + 22, y + 48);
-      ctx.fillStyle = c; ctx.font = '800 58px "Baloo 2", Roboto, sans-serif'; ctx.fillText(v, x + 22, y + 122);
+    ctx.textAlign = 'right';
+    const tag = k && k.live ? L('🔗 Dữ liệu thật', '🔗 Live data') : L('🧪 Dữ liệu mẫu', '🧪 Sample data');
+    ctx.font = '700 30px Roboto, sans-serif'; const tw = ctx.measureText(tag).width + 40;
+    ctx.fillStyle = k && k.live ? '#22a565' : '#5b4fd6'; roundRect(ctx, w - 40 - tw, 44, tw, 54, 27); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.fillText(tag, w - 60, 82);
+    ctx.fillStyle = '#b9b2ff'; ctx.font = '500 30px Roboto, sans-serif'; ctx.fillText(L('cập nhật ', 'updated ') + now, w - 70 - tw, 82);
+    ctx.textAlign = 'left';
+    // 5 ô chỉ số
+    const p = k?.prev || {};
+    const pend = k?.todo ? (k.todo.cho_xac_nhan || 0) + (k.todo.cho_lay_hang || 0) : null;
+    const roas = k && k.ads ? (k.revenue / k.ads).toFixed(1).replace('.', L(',', '.')) : '–';
+    const tiles = [
+      [L('Doanh số', 'Revenue'), k ? short(k.revenue) : '…', '#ffc93c', k ? delta(k.revenue, p.revenue) : null, null],
+      [L('Đơn hàng', 'Orders'), k ? String(k.orders) : '…', '#ff8ab8', k ? delta(k.orders, p.orders) : null, k ? L(`${k.cancelled || 0} đơn hủy`, `${k.cancelled || 0} cancelled`) : ''],
+      [L('Giá trị TB/đơn', 'Avg order value'), k ? short(k.aov) : '…', '#7ee2a8', k ? delta(k.aov, p.aov) : null, null],
+      [L('Chi phí quảng cáo', 'Ad spend'), k ? short(k.ads) : '…', '#8fd0ff', null, `ROAS ${roas}`],
+      [L('Đơn cần xử lý', 'Orders to process'), pend == null ? '…' : String(pend), '#ff9f5a', null, k?.todo ? L(`${k.todo.cho_xac_nhan} chờ xác nhận · ${k.todo.cho_lay_hang} chờ lấy`, `${k.todo.cho_xac_nhan} to confirm · ${k.todo.cho_lay_hang} to pick up`) : ''],
+    ];
+    const tW = (w - 80 - 4 * 22) / 5;
+    tiles.forEach(([t, v, c, d, sub], i) => {
+      const x = 40 + i * (tW + 22), y = 136, th = 236;
+      ctx.fillStyle = 'rgba(255,255,255,.08)'; roundRect(ctx, x, y, tW, th, 26); ctx.fill();
+      ctx.fillStyle = c; roundRect(ctx, x, y, 10, th, 5); ctx.fill();
+      ctx.fillStyle = '#d6d1ff'; ctx.font = '600 32px Roboto, sans-serif'; ctx.fillText(t, x + 32, y + 56);
+      ctx.fillStyle = c; ctx.font = '800 88px "Baloo 2", Roboto, sans-serif'; ctx.fillText(v, x + 30, y + 152);
+      if (d != null) {
+        const up = d >= 0; ctx.fillStyle = up ? '#4ade80' : '#ff6b6b'; ctx.font = '700 30px Roboto, sans-serif';
+        ctx.fillText(`${up ? '▲' : '▼'} ${Math.abs(d * 100).toFixed(0)}% ` + L('so với hôm qua', 'vs yesterday'), x + 32, y + 208);
+      } else if (sub) { ctx.fillStyle = '#b9b2ff'; ctx.font = '600 28px Roboto, sans-serif'; ctx.fillText(sub, x + 32, y + 208); }
     });
+    // doanh số theo shop
+    const py = 400, ph = 236, lw = 780;
+    ctx.fillStyle = 'rgba(255,255,255,.06)'; roundRect(ctx, 40, py, lw, ph, 26); ctx.fill();
+    ctx.fillStyle = '#d6d1ff'; ctx.font = '700 30px Roboto, sans-serif'; ctx.fillText(L('Doanh số theo shop', 'Revenue by shop'), 70, py + 48);
+    const shops = (k?.shops || []).slice(0, 3); const smax = Math.max(1, ...shops.map((x) => x.revenue));
+    const SC = ['#8b7ff5', '#ff8ab8', '#ffc93c'];
+    shops.forEach((sh, i) => {
+      const y = py + 88 + i * 42;
+      ctx.fillStyle = '#fff'; ctx.font = '600 28px Roboto, sans-serif'; ctx.fillText(String(sh.name).slice(0, 14), 70, y + 10);
+      const bx = 300, bw = 300; ctx.fillStyle = 'rgba(255,255,255,.1)'; roundRect(ctx, bx, y - 14, bw, 28, 14); ctx.fill();
+      ctx.fillStyle = SC[i]; roundRect(ctx, bx, y - 14, Math.max(28, (sh.revenue / smax) * bw), 28, 14); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = '700 28px Roboto, sans-serif'; ctx.fillText(`${short(sh.revenue)} · ${sh.orders}` + L(' đơn', ''), bx + bw + 18, y + 10);
+    });
+    if (k?.todo) { ctx.fillStyle = '#ffb27a'; ctx.font = '600 26px Roboto, sans-serif'; ctx.fillText(L(`⚠️ ${k.lowStock || 0} mã sắp hết hàng  ·  🚚 ${k.todo.dang_giao} đơn đang giao`, `⚠️ ${k.lowStock || 0} SKUs low on stock  ·  🚚 ${k.todo.dang_giao} in transit`), 70, py + ph - 18); }
+    // doanh số theo giờ
+    const rx = 40 + lw + 22, rw = w - 40 - rx;
+    ctx.fillStyle = 'rgba(255,255,255,.06)'; roundRect(ctx, rx, py, rw, ph, 26); ctx.fill();
+    ctx.fillStyle = '#d6d1ff'; ctx.font = '700 30px Roboto, sans-serif'; ctx.fillText(L('Doanh số theo giờ', 'Revenue by hour'), rx + 30, py + 48);
     const bars = k?.hourly || []; const max = Math.max(1, ...bars);
-    bars.forEach((v, i) => { const bh = (v / max) * 150; ctx.fillStyle = i % 2 ? '#6e61ef' : '#8b7ff5'; roundRect(ctx, 50 + i * 49, 520 - bh, 36, Math.max(4, bh), 8); ctx.fill(); });
+    const hourNow = +new Date().toLocaleString('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', hour12: false });
+    const step = (rw - 60) / 24, base = py + ph - 44;
+    for (let i = 0; i < 24; i++) {
+      const v = bars[i] || 0; const bh = (v / max) * 120;
+      ctx.fillStyle = i === hourNow ? '#ffc93c' : i < hourNow ? '#8b7ff5' : 'rgba(255,255,255,.12)';
+      roundRect(ctx, rx + 30 + i * step + step * 0.15, base - Math.max(6, bh), step * 0.7, Math.max(6, bh), 7); ctx.fill();
+      if (i % 3 === 0) { ctx.fillStyle = '#9d96d8'; ctx.font = '500 24px Roboto, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(i + 'h', rx + 30 + i * step + step / 2, base + 32); ctx.textAlign = 'left'; }
+    }
     screenTex.needsUpdate = true;
   };
-  const short = (n) => { n = n || 0; if (n >= 1e9) return (n / 1e9).toFixed(2).replace('.', L(',', '.')) + L(' tỷ', 'B'); if (n >= 1e6) return (n / 1e6).toFixed(1).replace('.', L(',', '.')) + L(' tr', 'M'); if (n >= 1e3) return Math.round(n / 1e3) + 'k'; return String(Math.round(n)); };
   drawScreen(kpi);
-  const tv = grp(at(Box(6.6, 2.15, 0.16, K.ink), 0, 0, 0), at(new THREE.Mesh(new THREE.PlaneGeometry(6.35, 1.95), new THREE.MeshBasicMaterial({ map: screenTex })), 0, 0, 0.085));
-  at(tv, 0, 1.85, -FD / 2 + 0.12); scene.add(tv);
+  const board = grp(at(Box(0.18, BH + 0.4, BW + 0.4, K.ink), 0, 0, 0), at(Box(0.2, BH + 0.5, 0.12, K.yellow), 0, 0, BW / 2 + 0.26), at(Box(0.2, BH + 0.5, 0.12, K.yellow), 0, 0, -BW / 2 - 0.26));
+  const boardFace = new THREE.Mesh(new THREE.PlaneGeometry(BW, BH), new THREE.MeshBasicMaterial({ map: screenTex, toneMapped: false }));
+  boardFace.rotation.y = -Math.PI / 2; boardFace.position.x = -0.1; board.add(boardFace);
+  at(board, FW / 2 - 0.12, BY, 0); scene.add(board);
+  const BOARD_VIEW = { pos: new THREE.Vector3(FW / 2 - 13.4, BY + 3.9, 0), target: new THREE.Vector3(FW / 2, BY - 0.1, 0) };
+
+  // biển tên trên tường sau
+  const banTex = canvasTex(1400, 200, (ctx, w, h) => {
+    ctx.fillStyle = '#1f1b3a'; roundRect(ctx, 0, 0, w, h, 40); ctx.fill();
+    ctx.fillStyle = '#ffc93c'; ctx.textAlign = 'center'; let fs = 92; do { ctx.font = `800 ${fs}px "Baloo 2", Roboto, sans-serif`; fs -= 4; } while (ctx.measureText(L("🐾 PHÒNG TMĐT · PET'S WAREHOUSE", "🐾 E-COMMERCE OFFICE · PET'S WAREHOUSE")).width > w - 80 && fs > 40); ctx.fillText(L("🐾 PHÒNG TMĐT · PET'S WAREHOUSE", "🐾 E-COMMERCE OFFICE · PET'S WAREHOUSE"), w / 2, 132);
+  });
+  const banner = new THREE.Mesh(new THREE.PlaneGeometry(7, 1), new THREE.MeshBasicMaterial({ map: banTex, transparent: true }));
+  banner.position.set(0, WH - 0.95, -FD / 2 + 0.07); scene.add(banner);
 
   // đồng hồ tường (giờ Việt Nam)
   const clock = grp(rot(Cyl(0.55, 0.55, 0.08, K.white), Math.PI / 2, 0, 0), at(rot(Tor(0.55, 0.06, K.yellow), 0, 0, 0), 0, 0, 0.02));
   const hHand = at(Box(0.05, 0.28, 0.02, K.ink), 0, 0.14, 0.06), mHand = at(Box(0.035, 0.42, 0.02, K.purple), 0, 0.21, 0.07);
   const hPiv = grp(hHand), mPiv = grp(mHand); clock.add(hPiv, mPiv, at(Sph(0.05, K.pink), 0, 0, 0.08));
-  at(clock, 5.2, 2.2, -FD / 2 + 0.1); scene.add(clock);
+  at(clock, 7.4, WH - 1.4, -FD / 2 + 0.1); clock.scale.setScalar(1.25); scene.add(clock);
 
   // poster tường trái
   const posterTex = canvasTex(600, 400, (ctx, w, h) => {
@@ -464,7 +533,7 @@ export function mount(container, opts = {}) {
     ctx.fillStyle = '#1f1b3a'; ctx.font = '800 50px "Baloo 2", Roboto, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(L('Boss cần gì', 'Whatever pets'), 300, 290); ctx.fillText(L('Sen đều có!', 'need, we have!'), 300, 350);
   });
   const poster = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.45), new THREE.MeshStandardMaterial({ map: posterTex, roughness: 0.8 }));
-  poster.position.set(-FW / 2 + 0.07, 1.8, -2.5); poster.rotation.y = Math.PI / 2; scene.add(poster);
+  poster.position.set(-FW / 2 + 0.07, 2.3, -3.3); poster.scale.setScalar(1.3); poster.rotation.y = Math.PI / 2; scene.add(poster);
 
   // ---- vị trí các phòng ----
   const Z = {
@@ -478,6 +547,7 @@ export function mount(container, opts = {}) {
   };
   const REPORT = { x: 2.4, z: 5.2 };
   const SHOPS = [{ x: -9.4, z: 4.4 }, { x: -8.4, z: 6.3 }, { x: -6.2, z: 6.6 }];
+  [...Object.values(Z), REPORT, ...SHOPS].forEach((p) => { p.x *= SX; p.z *= SZ; });
   for (const [, p] of Object.entries(Z)) {
     const rug = new THREE.Mesh(new THREE.CircleGeometry(1.95, 48), new THREE.MeshBasicMaterial({ color: p.color, transparent: true, opacity: 0.12 }));
     rug.rotation.x = -Math.PI / 2; rug.position.set(p.x, 0.012, p.z); scene.add(rug);
@@ -487,6 +557,7 @@ export function mount(container, opts = {}) {
 
   const ticks = []; // [fn(t, dt)]
   const pickables = [];
+  const HOVER = {}; // id → nhãn chỉ hiện khi rê chuột
   const speed = Object.fromEntries(Object.keys(Z).map((k) => [k, 1]));
   const baseSpeed = Object.fromEntries(Object.keys(Z).map((k) => [k, 1]));
   function tag(obj, id) { obj.traverse((o) => { o.userData.agent = id; }); pickables.push(obj); }
@@ -619,7 +690,7 @@ export function mount(container, opts = {}) {
     for (let k = 0; k < 5; k++) g.add(at(rot(Box(0.25, 0.05, 0.62, k % 2 ? K.white : K.shopee), 0.35, 0, 0), -0.5 + k * 0.25, 1.62, -0.12));
     const bag = grp(Box(0.36, 0.38, 0.2, K.shopee), at(Tor(0.09, 0.02, K.shopee), 0, 0.22, 0)); at(bag, 0, 0.98, 0.05); g.add(bag);
     g.rotation.y = 0.5 - i * 0.18;
-    at(g, s.x, 0, s.z); scene.add(g);
+    at(g, s.x, 0, s.z); scene.add(g); tag(g, 'shop' + i);
     ticks.push((t) => { bag.position.y = 0.98 + Math.abs(Math.sin(t * 2 + i)) * 0.08; });
   });
   // trang trí
@@ -645,7 +716,7 @@ export function mount(container, opts = {}) {
   }
   // 🐺 Chốt bảo vệ + thanh chắn + sói tuần tra
   {
-    const BX = -4.15, BZ = 6.45;
+    const BX = -4.15 * SX, BZ = 6.45 * SZ;
     const signTex = canvasTex(320, 100, (ctx, w, h) => { ctx.fillStyle = '#24305e'; roundRect(ctx, 0, 0, w, h, 20); ctx.fill(); ctx.fillStyle = '#ffc93c'; ctx.font = '800 54px "Baloo 2", Roboto'; ctx.fillText(L('🐺 BẢO VỆ', '🐺 SECURITY'), 18, 72); });
     const booth = grp(at(Box(1.05, 1.45, 1.0, K.white), 0, 0.73, 0), at(Box(1.25, 0.1, 1.2, K.purple), 0, 1.5, 0), at(Box(1.27, 0.05, 1.22, K.yellow), 0, 1.43, 0),
       at(new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.45), new THREE.MeshStandardMaterial({ color: 0xbfe7ff, roughness: 0.2 })), 0, 0.95, 0.505),
@@ -659,10 +730,10 @@ export function mount(container, opts = {}) {
     for (let i = 0; i < 6; i++) arm.add(at(Box(0.3, 0.08, 0.08, i % 2 ? K.ink : K.yellow), 0.2 + i * 0.3, 0, 0));
     arm.add(at(Sph(0.06, K.red), 1.95, 0.02, 0)); scene.add(arm);
     const wf = wolf(); wf.scale.setScalar(0.72); scene.add(wf); tag(wf, 'guard');
-    const wLbl = document.createElement('div'); wLbl.className = 'o3-label guard'; wLbl.innerHTML = '<i class="d" style="background:#3ddc84"></i><span>🐺 Security Guard</span>';
+    const wLbl = document.createElement('div'); wLbl.className = 'o3-label guard hov'; wLbl.innerHTML = '<i class="d" style="background:#3ddc84"></i><span>🐺 Security Guard</span>';
     wLbl.addEventListener('click', (e) => { e.stopPropagation(); onPick('guard'); });
-    const wl = new CSS2DObject(wLbl); wl.position.set(0, 2.6, 0); wf.add(wl);
-    const A1 = new THREE.Vector3(-2.9, 0, 6.05), A2 = new THREE.Vector3(-0.3, 0, 6.15);
+    const wl = new CSS2DObject(wLbl); wl.position.set(0, 2.6, 0); wf.add(wl); HOVER.guard = wLbl;
+    const A1 = new THREE.Vector3(-2.9 * SX, 0, 6.05 * SZ), A2 = new THREE.Vector3(-0.3 * SX, 0, 6.15 * SZ);
     ticks.push((t) => {
       const cyc = 16, u = (t % cyc) / cyc;
       let pos, walking = true, scan = false, dir = 1;
@@ -683,7 +754,7 @@ export function mount(container, opts = {}) {
   bLbl.addEventListener('click', (e) => { e.stopPropagation(); onPick('boss'); });
   const bl = new CSS2DObject(bLbl); bl.position.set(0, 3.0, 0); boss.add(bl);
   const TOUR = [['tong-hop', 0, -2.55], ['ke-toan', 5.2, -2.25], ['kho', 4.3, 2.95], ['cskh', 7.35, 3.35], ['admin-san', -0.6, 2.95], ['ads', -4.9, 2.95], ['thi-truong', -5.1, -2.2]]
-    .map(([id, x, z]) => ({ id, p: new THREE.Vector3(x, 0, z) }));
+    .map(([id, x, z]) => ({ id, p: new THREE.Vector3(x * SX, 0, z * SZ) }));
   const NAMES = Object.fromEntries(agents.map((a) => [a.id, a.name]));
   const tour = { i: 0, phase: 'walk', from: TOUR[TOUR.length - 1].p.clone(), u: 0, wait: 0 };
   boss.position.copy(tour.from);
@@ -708,15 +779,15 @@ export function mount(container, opts = {}) {
     boss.userData.tick(t, walking, tapping);
     for (const id of Object.keys(Z)) { const z = Z[id]; bossNear[id] = Math.hypot(boss.position.x - z.x, boss.position.z - z.z) < 3.3; speed[id] = (baseSpeed[id] || 1) * (bossNear[id] ? 1.8 : 1); }
   });
-  [[-10.3, -6.7, 1.2], [10.3, -6.7, 1.1], [10.45, 7.05, 0.9], [-3.2, -6.7, 0.8], [3.4, -6.7, 0.8]].forEach(([x, z, s]) => scene.add(at(plant(s), x, 0, z)));
+  [[-10.3, -6.7, 1.3], [10.3, -6.7, 1.2], [10.45, 7.05, 1], [-10.4, -1.2, 0.9], [-4.6, -6.7, 0.9], [4.6, -6.7, 0.9]].forEach(([x, z, s]) => scene.add(at(plant(s), x * SX, 0, z * SZ)));
   const ball = Sph(0.18, K.pink); scene.add(ball);
   const stripe = at(Tor(0.18, 0.03, K.yellow), 0, 0, 0); ball.add(stripe);
-  ticks.push((t) => { const a = t * 0.5; ball.position.set(5.0 + Math.cos(a) * 1.1, 0.18 + Math.abs(Math.sin(t * 3)) * 0.18, 5.75 + Math.sin(a) * 0.6); ball.rotation.z -= 0.08; ball.rotation.x += 0.05; });
-  scene.add(at(rot(Cap(0.05, 0.35, K.white), 0, 0, Math.PI / 2), 6.7, 0.06, 6.9), at(Sph(0.08, K.white), 6.45, 0.06, 6.85), at(Sph(0.08, K.white), 6.45, 0.06, 6.97), at(Sph(0.08, K.white), 6.95, 0.06, 6.85), at(Sph(0.08, K.white), 6.95, 0.06, 6.97));
-  scene.add(at(Cyl(0.3, 0.22, 0.16, K.purple), 10.2, 0.08, 3.4), at(sc(Sph(0.24, 0x8b5e3c), 1, 0.25, 1), 10.2, 0.16, 3.4));
+  ticks.push((t) => { const a = t * 0.5; ball.position.set(5.0 * SX + Math.cos(a) * 1.1, 0.18 + Math.abs(Math.sin(t * 3)) * 0.18, 5.75 * SZ + Math.sin(a) * 0.6); ball.rotation.z -= 0.08; ball.rotation.x += 0.05; });
+  { const bone = grp(at(rot(Cap(0.05, 0.35, K.white), 0, 0, Math.PI / 2), 0, 0.06, 0), at(Sph(0.08, K.white), -0.25, 0.06, -0.05), at(Sph(0.08, K.white), -0.25, 0.06, 0.07), at(Sph(0.08, K.white), 0.25, 0.06, -0.05), at(Sph(0.08, K.white), 0.25, 0.06, 0.07)); scene.add(at(bone, 6.7 * SX, 0, 6.9 * SZ)); }
+  scene.add(at(Cyl(0.3, 0.22, 0.16, K.purple), 10.2 * SX, 0.08, 2.4 * SZ), at(sc(Sph(0.24, 0x8b5e3c), 1, 0.25, 1), 10.2 * SX, 0.16, 2.4 * SZ));
 
   // ---- dây chuyền dữ liệu ----
-  const flows = new THREE.Group(); scene.add(flows);
+  const flows = new THREE.Group(); flows.visible = false; scene.add(flows); // mặc định ẩn dây chuyền
   const A = (id) => (id === 'report' ? new THREE.Vector3(REPORT.x, 1.1, REPORT.z) : id.startsWith('shop') ? new THREE.Vector3(SHOPS[+id.slice(4)].x, 1.1, SHOPS[+id.slice(4)].z) : new THREE.Vector3(Z[id].x, 1.35, Z[id].z));
   const FLOWS = [
     ['shop0', 'admin-san', K.shopee], ['shop1', 'admin-san', K.shopee], ['shop2', 'admin-san', K.shopee],
@@ -753,10 +824,18 @@ export function mount(container, opts = {}) {
   const EMO = { 'tong-hop': '🐕', 'thi-truong': '🦉', 'ke-toan': '🐰', 'ads': '🦜', 'admin-san': '🐈', 'kho': '🐹', 'cskh': '🐶' };
   agents.forEach((a) => {
     if (!Z[a.id]) return;
-    labelEls[a.id] = makeLabel(`<i class="d"></i><span>${EMO[a.id]} ${esc(a.name)}${a.lead ? ' 👑' : ''}</span><em></em>`, 'o3-label' + (a.lead ? ' lead' : ''), new THREE.Vector3(Z[a.id].x, LABEL_Y[a.id], Z[a.id].z), () => onPick(a.id));
+    labelEls[a.id] = makeLabel(`<i class="d"></i><span>${EMO[a.id]} ${esc(a.name)}${a.lead ? ' 👑' : ''}</span><em></em>`, 'o3-label hov' + (a.lead ? ' lead' : ''), new THREE.Vector3(Z[a.id].x, LABEL_Y[a.id], Z[a.id].z), () => onPick(a.id));
   });
-  makeLabel('📋 Báo cáo cho chủ shop', 'o3-label podium', new THREE.Vector3(REPORT.x, 2.35, REPORT.z), () => onPick('report'));
-  (opts.shops || []).slice(0, 3).forEach((s, i) => makeLabel(esc(s.name), 'o3-shop', new THREE.Vector3(SHOPS[i].x, 2.25, SHOPS[i].z), null));
+  Object.assign(HOVER, labelEls);
+  HOVER.report = makeLabel('📋 Báo cáo cho chủ shop', 'o3-label podium hov', new THREE.Vector3(REPORT.x, 2.35, REPORT.z), () => onPick('report'));
+  (opts.shops || []).slice(0, 3).forEach((s, i) => { HOVER['shop' + i] = makeLabel(esc(s.name), 'o3-shop hov', new THREE.Vector3(SHOPS[i].x, 2.25, SHOPS[i].z), null); });
+  tag(board, 'board');
+  let hovId = null;
+  function setHover(id) {
+    if (id === hovId) return;
+    if (hovId && HOVER[hovId]) HOVER[hovId].classList.remove('show');
+    hovId = id; if (id && HOVER[id]) HOVER[id].classList.add('show');
+  }
 
   function update(list) {
     list.forEach((a) => {
@@ -780,10 +859,10 @@ export function mount(container, opts = {}) {
   }
   const el = renderer.domElement;
   el.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY }; controls.enableZoom = true; container.classList.add('active'); });
-  el.addEventListener('pointerup', (e) => { if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 6) { const id = hit(e); if (id) onPick(id); } down = null; });
+  el.addEventListener('pointerup', (e) => { if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 6) { const id = hit(e); if (id === 'board') flyTo(BOARD_VIEW); else if (id && !id.startsWith('shop')) onPick(id); } down = null; });
   let hoverT = 0;
-  el.addEventListener('pointermove', (e) => { const now = performance.now(); if (now - hoverT < 60) return; hoverT = now; el.style.cursor = hit(e) ? 'pointer' : 'grab'; });
-  const onLeave = () => { controls.enableZoom = false; container.classList.remove('active'); };
+  el.addEventListener('pointermove', (e) => { const now = performance.now(); if (now - hoverT < 50) return; hoverT = now; const id = hit(e); setHover(id); el.style.cursor = id && !id.startsWith('shop') ? 'pointer' : 'grab'; });
+  const onLeave = () => { controls.enableZoom = false; container.classList.remove('active'); setHover(null); };
   container.addEventListener('pointerleave', onLeave);
 
   // ---- camera ----
@@ -821,6 +900,7 @@ export function mount(container, opts = {}) {
     setKpi: (k) => drawScreen(k),
     resetView: () => flyTo(HOME),
     topView: () => flyTo(TOP),
+    boardView: () => flyTo(BOARD_VIEW),
     setFlows: (on) => { flows.visible = on; },
     focusAt: (x, z) => flyTo({ pos: new THREE.Vector3(x + 3, 4.2, z + 4.8), target: new THREE.Vector3(x, 1, z) }),
     focusBoss: () => { const fx = Math.sin(boss.rotation.y), fz = Math.cos(boss.rotation.y); flyTo({ pos: new THREE.Vector3(boss.position.x + fx * 3.6 + fz * 1.2, 3.2, boss.position.z + fz * 3.6 - fx * 1.2), target: new THREE.Vector3(boss.position.x, 1.5, boss.position.z) }); },

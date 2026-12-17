@@ -66,6 +66,7 @@ const API = {
   'GET /api/monthly': (q) => D.monthly(q),
   'GET /api/daily': (q) => D.dailyOfMonth(q),
   'GET /api/perf': (q) => D.perf(q),
+  'GET /api/wallboard': () => D.wallboard(),
   'GET /api/top': (q) => D.topProducts(q),
   'GET /api/orders': (q) => D.ordersList({ ...q, page: +q.page || 1 }),
   'GET /api/ads': (q) => D.adsView(q),

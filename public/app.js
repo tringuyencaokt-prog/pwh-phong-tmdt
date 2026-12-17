@@ -144,10 +144,9 @@ function renderDept() {
 }
 
 async function loadTodayKpi() {
-  const p = await api('/api/perf?range=today');
-  const t = $('#todayRev'); if (t) t.textContent = vnd(p.kpi.revenue);
-  const hourly = p.series.cur.slice(0, 24).map((x) => (x ? x.revenue : 0));
-  S.todayKpi = { ...p.kpi, hourly };
+  const wb = await api('/api/wallboard');
+  const t = $('#todayRev'); if (t) t.textContent = vnd(wb.revenue);
+  S.todayKpi = wb;
   if (S.o3d) S.o3d.setKpi(S.todayKpi);
 }
 
@@ -170,9 +169,10 @@ async function mountOffice3d(deskClick) {
   if (!o) return fallback();
   S.o3d = o;
   if (S.todayKpi) o.setKpi(S.todayKpi);
-  let flowsOn = true;
+  let flowsOn = false;
   $('#vHome').onclick = () => o.resetView();
   $('#vTop').onclick = () => o.topView();
+  $('#vBoard').onclick = () => o.boardView();
   $('#vFlow').onclick = (e) => { flowsOn = !flowsOn; o.setFlows(flowsOn); e.target.textContent = `⇄ Dây chuyền: ${flowsOn ? 'bật' : 'tắt'}`; e.target.classList.toggle('on', flowsOn); };
 }
 
@@ -187,12 +187,13 @@ async function pageOffice(el) {
       <div class="stage-top">
         <button class="tbtn" id="vHome">↺ Góc nhìn</button>
         <button class="tbtn" id="vTop">⬒ Nhìn từ trên</button>
-        <button class="tbtn on" id="vFlow">⇄ Dây chuyền: bật</button>
+        <button class="tbtn" id="vBoard">📺 Bảng Shopee</button>
+        <button class="tbtn" id="vFlow">⇄ Dây chuyền: tắt</button>
         <span class="grow"></span>
         <div class="today-chip"><small>Doanh số hôm nay</small><b id="todayRev">…</b></div>
       </div>
       <div class="stage-3d" id="stage3d"><div class="loading">🐾 Đang mở cửa văn phòng…</div></div>
-      <div class="stage-hint">Kéo để xoay · bấm vào cảnh rồi lăn chuột để phóng to · bấm vào bé thú cưng để giao việc</div>
+      <div class="stage-hint">Kéo để xoay · bấm vào cảnh rồi lăn chuột để phóng to · rê chuột vào bé thú cưng để xem tên, bấm để giao việc · bấm bảng Shopee trên tường để xem to</div>
       <div class="assign">
         <div class="mentions" id="mentions"></div>
         <input id="assignInput" placeholder="Giao việc: gõ @ để chọn nhân viên (mặc định Trợ lý Tổng hợp)…" autocomplete="off" />
@@ -312,6 +313,7 @@ async function pageOffice(el) {
   drawPerf();
 
   loadTodayKpi();
+  clearInterval(S.wbTimer); S.wbTimer = setInterval(() => { if (document.getElementById('stage3d')) loadTodayKpi().catch(() => {}); else clearInterval(S.wbTimer); }, 60000);
 }
 
 async function drawMonthly() {
