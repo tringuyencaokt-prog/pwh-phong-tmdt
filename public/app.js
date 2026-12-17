@@ -521,32 +521,146 @@ async function pageStock(el) {
 }
 
 // ================= LỢI NHUẬN =================
+const shopLabel = (n) => n.replace(/^Shopee · /, '');
+function shopPicker(host, shops, selected, onChange) {
+  const sel = new Set(selected.length ? selected : shops.map((s) => s.id));
+  host.innerHTML = `<div class="spick"><button type="button" class="spick-btn"><span class="lbl"></span><span class="car">▾</span></button>
+    <div class="spick-pop">
+      <label class="spick-all"><input type="checkbox" data-all /> <b>Tất cả shop (${shops.length})</b></label>
+      ${shops.map((s) => `<label class="spick-it"><input type="checkbox" value="${s.id}" /><span class="badge-sp">Shopee</span><span>${esc(shopLabel(s.name))}</span></label>`).join('')}
+    </div></div>`;
+  const root = host.querySelector('.spick'), lbl = root.querySelector('.lbl');
+  const sync = () => {
+    root.querySelectorAll('input[value]').forEach((i) => { i.checked = sel.has(i.value); });
+    const all = root.querySelector('[data-all]'); all.checked = sel.size === shops.length; all.indeterminate = sel.size > 0 && sel.size < shops.length;
+    lbl.textContent = sel.size === shops.length ? `Tất cả shop (${shops.length})` : sel.size === 1 ? shopLabel(shops.find((s) => sel.has(s.id)).name) : `${sel.size} shop`;
+  };
+  let t;
+  const changed = () => { sync(); clearTimeout(t); t = setTimeout(() => onChange([...sel]), 250); };
+  root.querySelector('.spick-btn').onclick = (e) => { e.stopPropagation(); root.classList.toggle('open'); };
+  root.querySelector('.spick-pop').addEventListener('click', (e) => e.stopPropagation());
+  root.querySelector('[data-all]').onchange = (e) => { sel.clear(); if (e.target.checked) shops.forEach((s) => sel.add(s.id)); else sel.add(shops[0].id); changed(); };
+  root.querySelectorAll('input[value]').forEach((i) => { i.onchange = () => { if (i.checked) sel.add(i.value); else if (sel.size > 1) sel.delete(i.value); else i.checked = true; changed(); }; });
+  document.addEventListener('click', () => root.classList.remove('open'));
+  sync();
+}
+
+const PNL_ROWS = [
+  ['ĐƠN HÀNG', [
+    ['Đơn đã xác nhận', 'confirmed', 'n'],
+    ['Đơn hủy', 'cancelled', 'npct', 1, 'cancelPct'],
+    ['Đơn thành công', 'success', 'n', 1],
+    ['Đơn hoàn/trả hàng', 'returned', 'n', 1],
+    ['Giá trị TB/đơn (AOV)', 'aov', 'm', 1],
+  ]],
+  ['DOANH THU', [
+    ['Doanh thu trước hủy', 'gross', 'm'],
+    ['− Đơn hủy', 'cancelRev', 'neg', 1],
+    ['− Hàng hoàn về kho', 'returnRev', 'neg', 1],
+    ['+ Bán lẻ', 'retail', 'm', 1],
+    ['Doanh thu thuần', 'net', 'm', 0, null, 'strong'],
+  ]],
+  ['GIÁ VỐN', [
+    ['Giá vốn hàng bán', 'cogs', 'neg'],
+    ['Lãi gộp', 'grossProfit', 'm', 0, null, 'strong'],
+    ['Biên lãi gộp', 'grossMargin', 'pct', 1],
+  ]],
+  ['PHÍ SÀN', [
+    ['Phí cố định (4%)', 'feeFixed', 'neg', 1],
+    ['Phí dịch vụ (3%)', 'feeService', 'neg', 1],
+    ['Phí thanh toán (4,9%)', 'feePayment', 'neg', 1],
+    ['Tổng phí sàn', 'fees', 'negpct', 0, 'feePct', 'strong'],
+  ]],
+  ['QUẢNG CÁO', [
+    ['Shopee Ads', 'ads', 'negpct', 0, 'adsPct'],
+    ['ROAS ước tính', 'roas', 'x', 1],
+  ]],
+  ['CHI PHÍ VẬN HÀNH', [
+    ['Đóng gói (3.500đ/đơn)', 'packaging', 'neg', 1],
+    ['Phiếu chi khác', 'otherOpex', 'neg', 1],
+    ['Tổng chi phí vận hành', 'opex', 'neg', 0, null, 'strong'],
+  ]],
+  ['LÃI RÒNG', [
+    ['Lãi ròng ước tính', 'netProfit', 'profit', 0, null, 'total'],
+    ['Biên lãi ròng', 'netMargin', 'pct', 1],
+  ]],
+  ['DÒNG TIỀN', [
+    ['Tiền sàn đã chuyển', 'received', 'm'],
+    ['Tiền còn chờ về', 'pending', 'm', 1],
+  ]],
+];
+function pnlCell(v, kind, extra) {
+  if (kind === 'n') return v ? nf(v) : '–';
+  if (kind === 'npct') return v ? `${nf(v)} <span class="muted">(${pct(extra)})</span>` : '–';
+  if (kind === 'm') return v ? vnd(v) : '–';
+  if (kind === 'neg') return v ? `<span class="neg">-${vnd(v)}</span>` : '–';
+  if (kind === 'negpct') return v ? `<span class="neg">-${vnd(v)}</span> <span class="muted">(${pct(extra)})</span>` : '–';
+  if (kind === 'pct') return pct(v);
+  if (kind === 'x') return v ? v.toFixed(2).replace('.', DEC) + '×' : '–';
+  if (kind === 'profit') return `<b class="${v >= 0 ? 'up' : 'down'}">${vnd(v)}</b>`;
+  return v;
+}
+
 async function pageProfit(el) {
-  el.innerHTML = `<section class="card"><div class="card-head"><div class="grow"><h2>💰 Lãi lỗ theo shop</h2><p class="hint" style="margin:0" id="fLabel"></p></div>
-      <div class="row"><div class="tabs" id="fRange">${[['7d', '7 ngày'], ['30d', '30 ngày'], ['thisMonth', 'Tháng này'], ['lastMonth', 'Tháng trước']].map(([k, l]) => `<button data-r="${k}">${l}</button>`).join('')}</div><button class="btn y sm" id="fAsk">🐰 Hỏi Kế toán</button></div></div>
-      <div class="tbl-wrap" id="fTbl"></div><div class="chart-box sm" style="margin-top:16px;height:200px"><canvas id="cProfit"></canvas></div></section>
+  let saved = []; try { saved = JSON.parse(localStorage.getItem('pwh_pnl_shops') || '[]'); } catch { /* trình duyệt chặn lưu */ }
+  const st = { shops: saved, year: null };
+  el.innerHTML = `
+    <section class="card pnl-head">
+      <div class="grow"><h2>Lợi nhuận <span class="h-sub">(đơn sàn + giá vốn + phiếu thu chi)</span></h2><p class="hint" style="margin:0" id="pAt"></p></div>
+      <div class="row"><div id="pShops"></div><select id="pYear"></select><button class="btn y sm" id="pAsk">🐰 Hỏi Kế toán</button></div>
+    </section>
+    <section class="card">
+      <h2>Lãi lỗ theo tháng</h2>
+      <div class="ptiles" id="pTiles"><div class="loading">Đang tải…</div></div>
+      <div class="chart-box sm" style="height:220px;margin:6px 0 14px"><canvas id="cPnl"></canvas></div>
+      <div class="pnl-wrap" id="pTbl"></div>
+      <p class="hint" style="margin:10px 0 0">* Tháng hiện tại chưa trọn tháng. Phí sàn giả định: cố định 4%, dịch vụ 3%, thanh toán 4,9%. Đóng gói 3.500đ/đơn thành công.</p>
+    </section>
     <section class="card"><h2>🧾 Đối soát tiền về (30 ngày)</h2><p class="hint">Đơn đã giao thành công so với tiền Shopee chuyển về (sau 7 ngày). Phí sàn giả định: cố định 4%, dịch vụ 3%, thanh toán 4,9%.</p><div class="tbl-wrap" id="fFin"></div></section>`;
-  let range = 'thisMonth';
-  $('#fAsk').onclick = () => openDrawer('ke-toan', 'Báo cáo lợi nhuận tháng này và các đơn bị trừ tiền bất thường.');
-  $('#fRange').onclick = (e) => { const b = e.target.closest('[data-r]'); if (b) { range = b.dataset.r; load(); } };
+  $('#pAsk').onclick = () => openDrawer('ke-toan', 'Báo cáo lợi nhuận tháng này và các đơn bị trừ tiền bất thường.');
+  let finData = null;
+  const drawFin = () => {
+    const f = finData.filter((s) => !st.shops.length || st.shops.includes(s.shop));
+    const mm = f.flatMap((s) => s.mismatches.map((m) => ({ ...m, shop: s.name })));
+    $('#fFin').innerHTML = `<table class="t"><thead><tr><th>Shop</th><th class="r">Đơn đã giao</th><th class="r">Tiền hàng</th><th class="r">Phí sàn</th><th class="r">Dự kiến về</th><th class="r">Đã về</th><th class="r">Còn chờ</th><th class="r">Đơn lệch</th></tr></thead><tbody>
+      ${f.map((s) => `<tr><td><span class="badge-sp">Shopee</span> ${esc(s.name)}</td><td class="r num">${nf(s.delivered)}</td><td class="r num">${vnd(s.gross)}</td><td class="r num">${vnd(s.fees)}</td><td class="r num">${vnd(s.expected)}</td><td class="r num">${vnd(s.received)}</td><td class="r num"><b>${vnd(s.pending)}</b></td><td class="r">${s.mismatches.length ? `<span class="tag r">${s.mismatches.length}</span>` : '<span class="tag g">0</span>'}</td></tr>`).join('')}
+      </tbody></table>
+      ${mm.length ? `<h2 style="font-size:16px;margin:16px 0 8px">⚠️ Đơn về thiếu tiền</h2><table class="t"><thead><tr><th>Shop</th><th>Mã đơn</th><th class="r">Dự kiến</th><th class="r">Thực nhận</th><th class="r">Thiếu</th><th>Lý do (theo báo cáo sàn)</th></tr></thead><tbody>${mm.map((m) => `<tr><td>${esc(m.shop)}</td><td><b>${m.id}</b></td><td class="r num">${vnd(m.expected)}</td><td class="r num">${vnd(m.received)}</td><td class="r num"><b class="down">${vnd(m.expected - m.received)}</b></td><td>${esc(m.reason)}</td></tr>`).join('')}</tbody></table>` : ''}`;
+  };
   async function load() {
-    document.querySelectorAll('#fRange button').forEach((b) => b.classList.toggle('on', b.dataset.r === range));
-    const p = await api('/api/profit?range=' + range);
-    $('#fLabel').textContent = p.label + ' · không tính đơn hủy/hoàn';
-    const row = (s, foot) => `<tr><td>${s.color ? `<i style="display:inline-block;width:9px;height:9px;border-radius:3px;background:${s.color};margin-right:6px"></i>` : ''}${esc(s.name)}</td><td class="r num">${vnd(s.revenue)}</td><td class="r num">${vnd(s.cogs)}</td><td class="r num">${vnd(s.fees)}</td><td class="r num">${vnd(s.ads)}</td><td class="r num">${vnd(s.packaging)}</td><td class="r num"><b class="${s.profit >= 0 ? 'up' : 'down'}">${vnd(s.profit)}</b></td><td class="r"><span class="tag ${s.margin >= 0.1 ? 'g' : s.margin >= 0 ? 'y' : 'r'}">${pct(s.margin)}</span></td></tr>`;
-    $('#fTbl').innerHTML = `<table class="t"><thead><tr><th>Shop</th><th class="r">Doanh thu</th><th class="r">Giá vốn</th><th class="r">Phí sàn</th><th class="r">Quảng cáo</th><th class="r">Đóng gói</th><th class="r">Lợi nhuận</th><th class="r">Biên</th></tr></thead><tbody>${p.shops.map((s) => row(s)).join('')}</tbody><tfoot>${row(p.total).replace('<tr>', '<tr>')}</tfoot></table>`;
-    chart('cProfit', {
-      type: 'bar', data: { labels: p.shops.map((s) => s.name), datasets: [['cogs', 'Giá vốn', '#c9c4f5'], ['fees', 'Phí sàn', '#F5B82E'], ['ads', 'Quảng cáo', '#E85E9C'], ['packaging', 'Đóng gói', '#2FA4E7'], ['profit', 'Lợi nhuận', '#22A565']].map(([k, l, c]) => ({ label: T(l), data: p.shops.map((s) => s[k]), backgroundColor: c, stack: 'a', borderRadius: 4 })) },
-      options: { indexAxis: 'y', maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 12 } }, tooltip: { callbacks: { label: (c) => ` ${c.dataset.label}: ${vnd(c.raw)}` } } }, scales: { x: { ...gridOpts, stacked: true, ticks: { callback: (v) => short(v) } }, y: { stacked: true, grid: { display: false } } } },
+    const d = await api('/api/pnl?' + new URLSearchParams({ shops: st.shops.join(','), year: st.year || '' }));
+    if (!$('#pTbl')) return;
+    if (!$('#pYear').options.length) { $('#pYear').innerHTML = d.years.map((y) => `<option value="${y}">${y}</option>`).join(''); $('#pYear').onchange = (e) => { st.year = e.target.value; load(); }; }
+    if (!$('#pShops').firstChild) shopPicker($('#pShops'), d.allShops, st.shops, (ids) => { st.shops = ids.length === d.allShops.length ? [] : ids; try { localStorage.setItem('pwh_pnl_shops', JSON.stringify(st.shops)); } catch { /* bỏ qua */ } load(); if (finData) drawFin(); });
+    $('#pAt').textContent = '✓ Tính lúc ' + new Date(d.computedAt).toLocaleString(LOC, { timeZone: 'UTC', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' });
+    const TT = d.total;
+    const tiles = [
+      [`Doanh thu thuần ${d.year}`, vnd(TT.net), `${nf(TT.success)} đơn · AOV ${vnd(TT.aov)}`, ''],
+      ['Lãi gộp', vnd(TT.grossProfit), `Biên lãi gộp ${pct(TT.grossMargin)}`, ''],
+      ['Phí sàn', vnd(TT.fees), `${pct(TT.feePct)} doanh thu thuần`, ''],
+      ['Quảng cáo', vnd(TT.ads), `${pct(TT.adsPct)} doanh thu · ROAS ${TT.roas.toFixed(1).replace('.', DEC)}`, ''],
+      ['Chi phí vận hành', vnd(TT.opex), `Đóng gói ${vnd(TT.packaging)} + phiếu chi ${vnd(TT.otherOpex)}`, ''],
+      ['Lãi ròng ước tính', vnd(TT.netProfit), `Biên lãi ròng ${pct(TT.netMargin)}`, TT.netProfit >= 0 ? 'good' : 'bad'],
+      ['Tiền sàn đã chuyển', vnd(TT.received), `Còn chờ về ${vnd(TT.pending)}`, ''],
+    ];
+    $('#pTiles').innerHTML = tiles.map(([t, v, sub, cls]) => `<div class="ptile ${cls}"><div class="t">${t}</div><div class="v num">${v}</div><div class="d">${sub}</div></div>`).join('');
+    const cols = [...d.months, { ...T, label: TT.label, isTotal: true }];
+    $('#pTbl').innerHTML = `<table class="pnl"><thead><tr><th class="sticky">Chỉ số</th>${cols.map((c) => `<th class="r ${c.isTotal ? 'tot' : ''}">${c.label}${c.partial ? '*' : ''}</th>`).join('')}</tr></thead><tbody>
+      ${PNL_ROWS.map(([sec, rows]) => `<tr class="sec"><td class="sticky">${sec}</td><td colspan="${cols.length}"></td></tr>` + rows.map(([name, k, kind, indent, extraKey, cls]) => `<tr class="${cls || ''}"><td class="sticky ${indent ? 'ind' : ''}">${name}</td>${cols.map((c) => `<td class="r num ${c.isTotal ? 'tot' : ''}">${pnlCell(c[k], kind, extraKey ? c[extraKey] : null)}</td>`).join('')}</tr>`).join('')).join('')}
+      </tbody></table>`;
+    chart('cPnl', {
+      data: { labels: d.months.map((m) => m.label.slice(0, 3)), datasets: [
+        { type: 'bar', label: T('Doanh thu thuần'), data: d.months.map((m) => m.net), backgroundColor: '#c9c4f5', borderRadius: 6, yAxisID: 'y', order: 2 },
+        { type: 'bar', label: T('Lãi ròng ước tính'), data: d.months.map((m) => m.netProfit), backgroundColor: '#22A565', borderRadius: 6, yAxisID: 'y', order: 1 },
+        { type: 'line', label: T('Biên lãi ròng'), data: d.months.map((m) => +(m.netMargin * 100).toFixed(1)), borderColor: '#F5B82E', backgroundColor: '#F5B82E', tension: 0.35, pointRadius: 3, yAxisID: 'y1', order: 0 },
+      ] },
+      options: { maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, plugins: { legend: { position: 'bottom', labels: { boxWidth: 12 } }, tooltip: { callbacks: { label: (c) => ` ${c.dataset.label}: ${c.dataset.yAxisID === 'y1' ? c.raw + '%' : vnd(c.raw)}` } } },
+        scales: { x: { grid: { display: false } }, y: { ...gridOpts, ticks: { callback: (v) => short(v) } }, y1: { position: 'right', grid: { display: false }, ticks: { callback: (v) => v + '%' } } } },
     });
   }
   load();
-  const f = await api('/api/finance?range=30d');
-  const mm = f.flatMap((s) => s.mismatches.map((m) => ({ ...m, shop: s.name })));
-  $('#fFin').innerHTML = `<table class="t"><thead><tr><th>Shop</th><th class="r">Đơn đã giao</th><th class="r">Tiền hàng</th><th class="r">Phí sàn</th><th class="r">Dự kiến về</th><th class="r">Đã về</th><th class="r">Còn chờ</th><th class="r">Đơn lệch</th></tr></thead><tbody>
-    ${f.map((s) => `<tr><td>${esc(s.name)}</td><td class="r num">${nf(s.delivered)}</td><td class="r num">${vnd(s.gross)}</td><td class="r num">${vnd(s.fees)}</td><td class="r num">${vnd(s.expected)}</td><td class="r num">${vnd(s.received)}</td><td class="r num"><b>${vnd(s.pending)}</b></td><td class="r">${s.mismatches.length ? `<span class="tag r">${s.mismatches.length}</span>` : '<span class="tag g">0</span>'}</td></tr>`).join('')}
-    </tbody></table>
-    ${mm.length ? `<h2 style="font-size:16px;margin:16px 0 8px">⚠️ Đơn về thiếu tiền</h2><table class="t"><thead><tr><th>Shop</th><th>Mã đơn</th><th class="r">Dự kiến</th><th class="r">Thực nhận</th><th class="r">Thiếu</th><th>Lý do (theo báo cáo sàn)</th></tr></thead><tbody>${mm.map((m) => `<tr><td>${esc(m.shop)}</td><td><b>${m.id}</b></td><td class="r num">${vnd(m.expected)}</td><td class="r num">${vnd(m.received)}</td><td class="r num"><b class="down">${vnd(m.expected - m.received)}</b></td><td>${esc(m.reason)}</td></tr>`).join('')}</tbody></table>` : ''}`;
+  finData = await api('/api/finance?range=30d');
+  if ($('#fFin')) drawFin();
 }
 
 // ================= TOAST =================
