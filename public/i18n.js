@@ -49,7 +49,7 @@
     "Xoá lịch sử": "Clear history",
     "Chưa có lượt dịch nào. Lịch sử chỉ lưu trên trình duyệt này.": "No translations yet. History is stored in this browser only.",
     "Bản dịch sẽ hiện ở đây": "The translation will appear here",
-    "Mẹo: bấm \"Nói\" để dịch bằng giọng nói, ngừng nói là tự dịch. Ctrl + Enter để dịch nhanh. Văn bản dài (tối đa 50.000 ký tự) được chia nhỏ và dịch lần lượt. Tên thương hiệu, số liệu và đơn vị được giữ nguyên.": "Tip: click \"Speak\" to translate by voice; it translates when you stop talking. Ctrl + Enter to translate. Long text (up to 50,000 characters) is split and translated part by part. Brand names, numbers and units are kept as-is.",
+    "Mẹo: bấm \"Nói\" rồi nói, ngừng khoảng 1 giây là bản dịch tự hiện (micro vẫn nghe tiếp, bấm lần nữa để tắt). Ctrl + Enter để dịch nhanh. Văn bản dài (tối đa 50.000 ký tự) được chia nhỏ và dịch lần lượt. Tên thương hiệu, số liệu và đơn vị được giữ nguyên.": "Tip: click \"Speak\" and talk; pause for about 1 second and the translation appears (the mic keeps listening, click again to turn it off). Ctrl + Enter to translate. Long text (up to 50,000 characters) is split and translated part by part. Brand names, numbers and units are kept as-is.",
     "Trình duyệt này không hỗ trợ nhận giọng nói. Dùng Chrome hoặc Edge để nói, hoặc gõ chữ.": "This browser does not support speech recognition. Use Chrome or Edge to speak, or type instead.",
     "Bạn đã chặn micro cho trang này. Bấm biểu tượng ổ khoá trên thanh địa chỉ để cho phép lại.": "Microphone is blocked for this page. Click the lock icon in the address bar to allow it.",
     "Một phần bản dịch bị cắt bớt, hãy kiểm tra lại đoạn cuối.": "Part of the translation was trimmed, check the end.",

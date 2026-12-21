@@ -1000,7 +1000,7 @@ async function pageTranslate(el) {
       </div>
     </div>
   </div>
-  <p class="tr-hint">Mẹo: bấm "Nói" để dịch bằng giọng nói, ngừng nói là tự dịch. Ctrl + Enter để dịch nhanh. Văn bản dài (tối đa 50.000 ký tự) được chia nhỏ và dịch lần lượt. Tên thương hiệu, số liệu và đơn vị được giữ nguyên.</p>
+  <p class="tr-hint">Mẹo: bấm "Nói" rồi nói, ngừng khoảng 1 giây là bản dịch tự hiện (micro vẫn nghe tiếp, bấm lần nữa để tắt). Ctrl + Enter để dịch nhanh. Văn bản dài (tối đa 50.000 ký tự) được chia nhỏ và dịch lần lượt. Tên thương hiệu, số liệu và đơn vị được giữ nguyên.</p>
   <div class="card">
     <div class="card-head"><div class="grow"><h2>🕘 <span>Dịch gần đây</span></h2></div><button class="tbtn" id="trClrHist" type="button" hidden>Xoá lịch sử</button></div>
     <ul class="tr-hist" id="trHist"></ul>
@@ -1075,7 +1075,7 @@ async function pageTranslate(el) {
 
   // micro: dùng nhận giọng nói có sẵn của Chrome / Edge
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const mic = $$('trMic'); let rec = null, listening = false, base = '';
+  const mic = $$('trMic'); let rec = null, listening = false, base = '', micTimer = null;
   $$('trSpeech').onchange = (e) => localStorage.setItem('pwh_tr_speech', e.target.value);
   if (!SR) { mic.disabled = true; mic.title = T('Trình duyệt này không hỗ trợ nhận giọng nói. Dùng Chrome hoặc Edge để nói, hoặc gõ chữ.'); }
   mic.onclick = () => {
@@ -1089,12 +1089,15 @@ async function pageTranslate(el) {
       for (let k = e.resultIndex; k < e.results.length; k++) { const r = e.results[k]; if (r.isFinal) fin += r[0].transcript; else tmp += r[0].transcript; }
       if (fin) base = (base + fin).trim() + ' ';
       src.value = (base + tmp).slice(0, TR_LIMIT); count();
+      // ngừng nói ~1 giây là tự dịch, micro vẫn nghe tiếp câu sau
+      clearTimeout(micTimer);
+      if (!tmp) micTimer = setTimeout(() => { if (src.value.trim() && src.value.trim() !== lastSrc) translate(); }, 900);
     };
     rec.onerror = (e) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') note('Bạn đã chặn micro cho trang này. Bấm biểu tượng ổ khoá trên thanh địa chỉ để cho phép lại.'); else if (e.error !== 'no-speech' && e.error !== 'aborted') note('Không mở được micro: ' + e.error); };
     rec.onstart = () => { listening = true; mic.setAttribute('aria-pressed', 'true'); $$('trMicTxt').textContent = T('Đang nghe… bấm để dừng'); };
     rec.onend = () => {
-      listening = false; mic.setAttribute('aria-pressed', 'false'); $$('trMicTxt').textContent = T('Nói');
-      if (src.value.trim() && src.value.trim() !== lastSrc) translate();
+      listening = false; mic.setAttribute('aria-pressed', 'false'); $$('trMicTxt').textContent = T('Nói'); clearTimeout(micTimer);
+      if (src.value.trim() && src.value.trim() !== lastSrc && !busy) translate();
     };
     try { rec.start(); } catch (e) { note('Không mở được micro: ' + e.message); }
   };
