@@ -7,6 +7,7 @@ const crypto = require('crypto');
 const zlib = require('zlib');
 const D = require('./lib/data');
 const A = require('./lib/agents');
+const TR = require('./lib/translate');
 const { localize } = require('./lib/i18n');
 const store = require('./lib/store');
 const SP = require('./lib/shopee');
@@ -36,10 +37,10 @@ function send(res, code, body, type = 'application/json; charset=utf-8', extra =
   res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...extra });
   res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
 }
-function readBody(req) {
+function readBody(req, max = 1e5) {
   return new Promise((ok, fail) => {
     let s = '';
-    req.on('data', (c) => { s += c; if (s.length > 1e5) { fail(new Error('Body quá lớn')); req.destroy(); } });
+    req.on('data', (c) => { s += c; if (s.length > max) { fail(new Error('Body quá lớn')); req.destroy(); } });
     req.on('end', () => ok(s));
   });
 }
@@ -132,6 +133,10 @@ const server = http.createServer(async (req, res) => {
       if (p === '/api/shopee/sync') { SP.tick({ force: true, shopId: body.shopId ? String(body.shopId) : null }).catch((e) => console.error('[shopee]', e.message)); return send(res, 200, { ok: true }); }
       if (p === '/api/shopee/disconnect' && body.shopId) { SP.removeShop(String(body.shopId)); return send(res, 200, { ok: true }); }
       if (p === '/api/shopee/settings') return send(res, 200, SP.saveSettings(body));
+    }
+    if (p === '/api/translate' && req.method === 'POST') {
+      let body = {}; try { body = JSON.parse((await readBody(req, 8e6)) || '{}'); } catch (e) { return send(res, 413, { error: 'Ảnh hoặc văn bản quá lớn.' }); }
+      return send(res, 200, await TR.translate(body));
     }
     if (p.startsWith('/api/')) SP.kick();
     if (p === '/api/reconcile/sample') {

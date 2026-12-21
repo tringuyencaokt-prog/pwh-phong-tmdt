@@ -339,3 +339,43 @@ a.btn.disabled { opacity: .5; pointer-events: none; }
 .o3-label.hov, .o3-shop.hov { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .15s, visibility .15s; }
 .o3-label.hov.show, .o3-shop.hov.show, .o3-label.hov.st-running, .o3-label.hov.st-error { opacity: 1; visibility: visible; pointer-events: auto; }
 .o3-shop.hov.show { pointer-events: none; }
+/* ---------- 🌐 Dịch thuật ---------- */
+.tr-box { padding: 0; overflow: hidden; }
+.tr-modes { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.tr-modes label { position: relative; }
+.tr-modes input { position: absolute; opacity: 0; inset: 0; }
+.tr-modes span { display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border-radius: 999px; background: var(--purple-l); font-weight: 600; font-size: 14px; cursor: pointer; }
+.tr-modes input:checked + span { background: var(--purple); color: #fff; }
+.tr-modes input:focus-visible + span { outline: 3px solid var(--yellow, #ffc93c); outline-offset: 2px; }
+.tr-panes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.tr-pane { display: flex; flex-direction: column; min-height: 360px; }
+.tr-out-pane { border-left: 1px solid var(--line); background: var(--purple-ll); }
+.tr-ph { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 16px 0; font-size: 13px; color: var(--muted); font-weight: 600; min-height: 42px; }
+#trSrc { flex: 1; border: 0; resize: none; background: transparent; padding: 10px 16px; font: 17px/1.6 var(--font); color: var(--ink); min-height: 250px; outline: none; }
+#trOut { flex: 1; padding: 10px 16px; font-size: 17px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 250px; }
+#trOut:empty::before { content: "Bản dịch sẽ hiện ở đây"; color: var(--muted); }
+html[lang=en] #trOut:empty::before { content: "The translation will appear here"; }
+.tr-bar { display: flex; align-items: center; gap: 6px; padding: 10px 12px; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.tr-ic { min-height: 40px; border-radius: 10px; border: 0; background: transparent; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; font-size: 13.5px; font-weight: 600; color: var(--muted); cursor: pointer; }
+.tr-ic:hover { background: var(--purple-l); color: var(--ink); }
+.tr-ic:disabled { opacity: .45; cursor: not-allowed; }
+.tr-mic[aria-pressed=true] { background: var(--purple); color: #fff; animation: trpulse 1.4s ease-in-out infinite; }
+@keyframes trpulse { 50% { box-shadow: 0 0 0 8px rgba(110, 97, 239, .2); } }
+.tr-sel { border: 1px solid var(--line); border-radius: 10px; min-height: 36px; padding: 0 8px; background: #fff; font: inherit; font-size: 13px; color: var(--ink); }
+.tr-count { margin-left: auto; font-size: 12.5px; color: var(--muted); }
+.tr-go { min-height: 44px; padding: 0 26px; border-radius: 999px; font-size: 15px; }
+.tr-go[disabled] { opacity: .65; cursor: progress; }
+.tr-chip { display: none; align-items: center; gap: 8px; margin: 0 16px 10px; padding: 6px; border-radius: 12px; background: var(--purple-l); font-size: 13px; width: max-content; }
+.tr-chip.on { display: flex; }
+.tr-chip img { width: 48px; height: 48px; object-fit: cover; border-radius: 8px; }
+.tr-lang { background: var(--yellow, #ffc93c); color: var(--ink); border-radius: 999px; padding: 2px 10px; font-size: 12.5px; }
+.tr-msg { margin: 6px 16px 0; padding: 9px 12px; border-radius: 10px; background: #fff3cd; font-size: 13.5px; display: none; }
+.tr-msg.on { display: block; }
+.tr-hint { color: var(--muted); font-size: 12.5px; margin: -6px 4px 18px; }
+.tr-hist { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 10px; }
+.tr-hist button { width: 100%; text-align: left; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: grid; gap: 5px; cursor: pointer; font: inherit; color: var(--ink); }
+.tr-hist button:hover { border-color: var(--purple); }
+.tr-hist small { color: var(--purple-d); font-weight: 600; font-size: 12.5px; }
+.tr-hist .s { color: var(--muted); font-size: 13px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tr-hist .t { font-size: 14px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+@media (max-width: 760px) { .tr-panes { grid-template-columns: minmax(0, 1fr); } .tr-out-pane { border-left: 0; border-top: 1px solid var(--line); } .tr-pane { min-height: 240px; } #trSrc, #trOut { min-height: 170px; } }

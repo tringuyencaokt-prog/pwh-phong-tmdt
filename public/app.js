@@ -103,6 +103,7 @@ const PAGES = {
   connect: ['Kết nối Shopee', 'Lấy dữ liệu thật từ Shopee Open Platform', pageConnect],
   recon: ['Đối soát Shopee', 'Đối chiếu doanh thu thực tế với tiền sàn trả · đơn lệch được bôi đỏ', pageRecon],
   cskh: ['Chăm sóc khách hàng', 'Shopee chat & đánh giá · CSKH 🐶 soạn sẵn câu trả lời', pageCskh],
+  translate: ['Dịch thuật', 'Dịch nhanh cho Sen: gõ, nói hoặc dán ảnh nhãn sản phẩm · dùng API của app, không cần tài khoản Claude', pageTranslate],
 };
 function route() {
   const p = (location.hash.match(/#\/(\w+)/) || [])[1] || 'office';
@@ -935,6 +936,187 @@ async function pageConnect(el) {
 }
 
 // ================= TOAST =================
+// ---------- 🌐 Dịch thuật ----------
+const TR_KEY = 'pwh-dich-history', TR_LIMIT = 50000, TR_CHUNK = 2500;
+const TR_LBL = { auto: ['Văn bản gốc', 'Bản dịch'], vi: ['Mọi ngôn ngữ', 'Tiếng Việt'], en: ['Tiếng Việt', 'Tiếng Anh'], zh: ['Tiếng Việt', 'Tiếng Trung'] };
+const TR_SPEECH = [['vi-VN', '🇻🇳 Tiếng Việt'], ['en-US', '🇬🇧 English'], ['zh-CN', '🇨🇳 中文'], ['ja-JP', '🇯🇵 日本語'], ['ko-KR', '🇰🇷 한국어'], ['th-TH', '🇹🇭 ไทย']];
+function trSplit(text) {
+  const parts = []; let cur = '';
+  const push = (s) => { if (cur && cur.length + s.length + 1 > TR_CHUNK) { parts.push(cur); cur = ''; } cur = cur ? cur + '\n' + s : s; };
+  for (const para of text.split('\n')) {
+    if (para.length <= TR_CHUNK) { push(para); continue; }
+    let buf = '';
+    for (const sen of para.split(/(?<=[.!?。！？…])\s+/)) {
+      if (sen.length > TR_CHUNK) { if (buf) { push(buf); buf = ''; } for (let i = 0; i < sen.length; i += TR_CHUNK) push(sen.slice(i, i + TR_CHUNK)); continue; }
+      if ((buf + ' ' + sen).length > TR_CHUNK) { push(buf); buf = sen; } else buf = buf ? buf + ' ' + sen : sen;
+    }
+    if (buf) push(buf);
+  }
+  if (cur) parts.push(cur);
+  return parts;
+}
+function trImage(file) {
+  // thu nhỏ ảnh (tối đa 1600px) rồi gửi dạng base64 để tiết kiệm dung lượng
+  return new Promise((ok, fail) => {
+    const url = URL.createObjectURL(file); const im = new Image();
+    im.onload = () => {
+      const k = Math.min(1, 1600 / Math.max(im.width, im.height)); const c = document.createElement('canvas');
+      c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); ok({ type: 'image/jpeg', data: c.toDataURL('image/jpeg', 0.88).split(',')[1], preview: c.toDataURL('image/jpeg', 0.6) });
+    };
+    im.onerror = () => { URL.revokeObjectURL(url); fail(new Error('Ảnh quá lớn hoặc không đọc được.')); };
+    im.src = url;
+  });
+}
+async function pageTranslate(el) {
+  const speechLang = localStorage.getItem('pwh_tr_speech') || 'vi-VN';
+  el.innerHTML = `
+  <div class="card tr-box">
+    <div class="tr-modes" role="radiogroup" aria-label="Chiều dịch">
+      ${[['auto', 'Tự nhận diện'], ['vi', 'Mọi tiếng → Tiếng Việt'], ['en', 'Tiếng Việt → Tiếng Anh'], ['zh', 'Tiếng Việt → Tiếng Trung']].map(([v, t], i) => `<label><input type="radio" name="trmode" value="${v}" ${i ? '' : 'checked'}><span>${t}</span></label>`).join('')}
+    </div>
+    <div class="tr-panes">
+      <div class="tr-pane">
+        <div class="tr-ph"><span id="trFrom">Văn bản gốc</span><button class="tr-ic" id="trClear" type="button" title="Xoá nội dung" aria-label="Xoá nội dung">✕</button></div>
+        <textarea id="trSrc" data-no-i18n placeholder="${T('Nhập hoặc dán chữ cần dịch… (dán được cả ảnh)')}" aria-label="Văn bản gốc"></textarea>
+        <div class="tr-chip" id="trChip"><img id="trThumb" alt=""><span>Ảnh</span><button class="tr-ic" id="trRmImg" type="button" title="Bỏ ảnh" aria-label="Bỏ ảnh">✕</button></div>
+        <div class="tr-bar">
+          <label class="tr-ic" title="Dịch chữ trong ảnh">🖼️ <span>Ảnh</span><input type="file" id="trFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden></label>
+          <button class="tr-ic tr-mic" id="trMic" type="button" aria-pressed="false">🎙️ <span id="trMicTxt">Nói</span></button>
+          <select id="trSpeech" class="tr-sel" title="Ngôn ngữ nói" aria-label="Ngôn ngữ nói">${TR_SPEECH.map(([v, t]) => `<option value="${v}" ${v === speechLang ? 'selected' : ''}>${t}</option>`).join('')}</select>
+          <span class="tr-count" id="trCount"></span>
+          <button class="btn tr-go" id="trGo" type="button">Dịch</button>
+        </div>
+      </div>
+      <div class="tr-pane tr-out-pane">
+        <div class="tr-ph"><span id="trTo">Bản dịch</span><span class="tr-lang" id="trDet" data-no-i18n hidden></span></div>
+        <div class="tr-msg" id="trMsg" role="status"></div>
+        <div id="trOut" data-no-i18n aria-live="polite"></div>
+        <div class="tr-bar">
+          <button class="tr-ic" id="trCopy" type="button">📋 <span id="trCopyTxt">Sao chép</span></button>
+          <button class="tr-ic" id="trSwap" type="button" title="Dịch ngược">⇄ <span>Dịch ngược</span></button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="tr-hint">Mẹo: bấm "Nói" để dịch bằng giọng nói, ngừng nói là tự dịch. Ctrl + Enter để dịch nhanh. Văn bản dài (tối đa 50.000 ký tự) được chia nhỏ và dịch lần lượt. Tên thương hiệu, số liệu và đơn vị được giữ nguyên.</p>
+  <div class="card">
+    <div class="card-head"><div class="grow"><h2>🕘 <span>Dịch gần đây</span></h2></div><button class="tbtn" id="trClrHist" type="button" hidden>Xoá lịch sử</button></div>
+    <ul class="tr-hist" id="trHist"></ul>
+    <p class="hint" id="trHistEmpty">Chưa có lượt dịch nào. Lịch sử chỉ lưu trên trình duyệt này.</p>
+  </div>`;
+  const $$ = (id) => el.querySelector('#' + id);
+  const src = $$('trSrc'), out = $$('trOut'), go = $$('trGo'), msg = $$('trMsg'), det = $$('trDet');
+  let img = null, busy = null, resume = null, lastSrc = '';
+  const mode = () => el.querySelector('input[name=trmode]:checked').value;
+  const labels = () => { const [a, b] = TR_LBL[mode()]; $$('trFrom').textContent = a; $$('trTo').textContent = b; };
+  el.querySelectorAll('input[name=trmode]').forEach((r) => r.addEventListener('change', labels));
+  const count = () => { const n = src.value.length; $$('trCount').textContent = `${n.toLocaleString(LOC)} / ${TR_LIMIT.toLocaleString(LOC)} ` + T('ký tự'); };
+  src.addEventListener('input', () => { if (src.value.length > TR_LIMIT) src.value = src.value.slice(0, TR_LIMIT); count(); });
+  const note = (t) => { msg.textContent = t ? T(t) : ''; msg.classList.toggle('on', !!t); };
+  const showLang = (l) => { if (l && l.from) { det.textContent = `${l.from} → ${l.to}`; det.hidden = false; } };
+  const reset = () => { go.disabled = false; go.textContent = T(resume ? 'Dịch tiếp' : 'Dịch'); };
+
+  async function translate() {
+    const text = src.value.trim();
+    if (!text && !img) { src.focus(); return; }
+    const my = busy = {}; lastSrc = text;
+    note(''); go.disabled = true; go.textContent = T('Đang dịch…');
+    const m = mode(); const chunks = text ? trSplit(text) : [''];
+    let i = 0, done = '', lang = {};
+    if (resume && resume.text === text && resume.mode === m && !img) ({ i, done, lang } = resume);
+    else { det.hidden = true; out.textContent = ''; }
+    resume = null;
+    try {
+      for (; i < chunks.length; i++) {
+        if (busy !== my) return;
+        if (chunks.length > 1) go.textContent = `${T('Đang dịch…')} ${i + 1}/${chunks.length}`;
+        const body = { text: chunks[i], mode: m, ui: LOC === 'en-US' ? 'en' : 'vi' };
+        if (img && i === 0) body.image = { type: img.type, data: img.data };
+        if (i > 0 && lang.to) { body.target = lang.to; body.source = lang.from; }
+        const r = await fetch('/api/translate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then((x) => x.json()).catch(() => ({ error: 'Mất kết nối tới máy chủ, thử lại nhé.' }));
+        if (busy !== my) return;
+        if (r.error) throw new Error(r.error);
+        if (r.from && !lang.from) lang = { from: r.from, to: r.to };
+        done = done ? done + '\n' + r.text : r.text;
+        out.textContent = done; showLang(lang);
+        if (r.truncated) note('Một phần bản dịch bị cắt bớt, hãy kiểm tra lại đoạn cuối.');
+      }
+      if (done) trSave({ src: (text || T('(ảnh)')).slice(0, 20000), out: done.slice(0, 20000), from: lang.from || '', to: lang.to || '', t: Date.now() });
+      if (chunks.length > 1) note(LOC === 'en-US' ? `Finished translating ${chunks.length} parts.` : `Đã dịch xong ${chunks.length} phần.`);
+    } catch (e) {
+      if (text && !img) resume = { text, mode: m, i, done, lang };
+      note(e.message + (chunks.length > 1 ? (LOC === 'en-US' ? ` Translated ${i}/${chunks.length} parts, click "Continue" to finish.` : ` Đã dịch ${i}/${chunks.length} phần, bấm "Dịch tiếp" để làm nốt.`) : ''));
+    } finally { if (busy === my) { busy = null; reset(); } }
+  }
+  go.onclick = translate;
+  src.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); translate(); } });
+  $$('trClear').onclick = () => { src.value = ''; count(); clearImg(); out.textContent = ''; det.hidden = true; note(''); resume = null; reset(); src.focus(); };
+  $$('trCopy').onclick = () => {
+    const t = out.textContent; if (!t) return;
+    navigator.clipboard.writeText(t).then(() => { $$('trCopyTxt').textContent = T('Đã chép'); setTimeout(() => { $$('trCopyTxt').textContent = T('Sao chép'); }, 1500); }).catch(() => {
+      const r = document.createRange(); r.selectNodeContents(out); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+    });
+  };
+  $$('trSwap').onclick = () => { const t = out.textContent.trim(); if (!t) return; src.value = t; count(); clearImg(); el.querySelector('input[value=auto]').checked = true; labels(); translate(); };
+
+  // ảnh
+  async function setImg(f) {
+    if (!f || !f.type.startsWith('image/')) return;
+    try { img = await trImage(f); $$('trThumb').src = img.preview; $$('trChip').classList.add('on'); note(''); } catch (e) { note(e.message); }
+  }
+  function clearImg() { img = null; $$('trChip').classList.remove('on'); $$('trFile').value = ''; }
+  $$('trFile').onchange = (e) => setImg(e.target.files[0]);
+  $$('trRmImg').onclick = clearImg;
+  src.addEventListener('paste', (e) => { const it = [...(e.clipboardData?.items || [])].find((x) => x.type.startsWith('image/')); if (it) { e.preventDefault(); setImg(it.getAsFile()); } });
+  el.querySelector('.tr-pane').addEventListener('dragover', (e) => e.preventDefault());
+  el.querySelector('.tr-pane').addEventListener('drop', (e) => { const f = e.dataTransfer?.files?.[0]; if (f && f.type.startsWith('image/')) { e.preventDefault(); setImg(f); } });
+
+  // micro: dùng nhận giọng nói có sẵn của Chrome / Edge
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const mic = $$('trMic'); let rec = null, listening = false, base = '';
+  $$('trSpeech').onchange = (e) => localStorage.setItem('pwh_tr_speech', e.target.value);
+  if (!SR) { mic.disabled = true; mic.title = T('Trình duyệt này không hỗ trợ nhận giọng nói. Dùng Chrome hoặc Edge để nói, hoặc gõ chữ.'); }
+  mic.onclick = () => {
+    if (!SR) { note('Trình duyệt này không hỗ trợ nhận giọng nói. Dùng Chrome hoặc Edge để nói, hoặc gõ chữ.'); return; }
+    if (listening && rec) { rec.stop(); return; }
+    clearImg(); note('');
+    base = src.value.trim() ? src.value.trim() + ' ' : '';
+    rec = new SR(); rec.lang = $$('trSpeech').value; rec.interimResults = true; rec.continuous = true;
+    rec.onresult = (e) => {
+      let fin = '', tmp = '';
+      for (let k = e.resultIndex; k < e.results.length; k++) { const r = e.results[k]; if (r.isFinal) fin += r[0].transcript; else tmp += r[0].transcript; }
+      if (fin) base = (base + fin).trim() + ' ';
+      src.value = (base + tmp).slice(0, TR_LIMIT); count();
+    };
+    rec.onerror = (e) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') note('Bạn đã chặn micro cho trang này. Bấm biểu tượng ổ khoá trên thanh địa chỉ để cho phép lại.'); else if (e.error !== 'no-speech' && e.error !== 'aborted') note('Không mở được micro: ' + e.error); };
+    rec.onstart = () => { listening = true; mic.setAttribute('aria-pressed', 'true'); $$('trMicTxt').textContent = T('Đang nghe… bấm để dừng'); };
+    rec.onend = () => {
+      listening = false; mic.setAttribute('aria-pressed', 'false'); $$('trMicTxt').textContent = T('Nói');
+      if (src.value.trim() && src.value.trim() !== lastSrc) translate();
+    };
+    try { rec.start(); } catch (e) { note('Không mở được micro: ' + e.message); }
+  };
+
+  // lịch sử
+  const load = () => { try { return JSON.parse(localStorage.getItem(TR_KEY)) || []; } catch (e) { return []; } };
+  function trSave(item) { const h = [item, ...load().filter((x) => x.src !== item.src)].slice(0, 12); try { localStorage.setItem(TR_KEY, JSON.stringify(h)); } catch (e) { /* đầy bộ nhớ */ } render(); }
+  function render() {
+    const h = load();
+    $$('trHist').innerHTML = h.map((x, i) => `<li><button type="button" data-i="${i}"><small data-no-i18n>${esc(x.from && x.to ? x.from + ' → ' + x.to : T('Bản dịch'))}</small><span class="s" data-no-i18n>${esc(x.src)}</span><span class="t" data-no-i18n>${esc(x.out)}</span></button></li>`).join('');
+    $$('trHistEmpty').hidden = h.length > 0; $$('trClrHist').hidden = !h.length;
+  }
+  $$('trHist').onclick = (e) => {
+    const b = e.target.closest('button[data-i]'); if (!b) return;
+    const x = load()[+b.dataset.i]; if (!x) return;
+    src.value = x.src === '(ảnh)' || x.src === '(image)' ? '' : x.src; count(); out.textContent = x.out; showLang(x); note('');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  $$('trClrHist').onclick = () => { try { localStorage.removeItem(TR_KEY); } catch (e) { /* bỏ qua */ } render(); };
+  labels(); count(); render(); reset();
+}
+
 function toast(msg) {
   let t = $('#toast');
   if (!t) { t = document.createElement('div'); t.id = 'toast'; document.body.appendChild(t); }

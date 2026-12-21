@@ -11,6 +11,50 @@
 
   // khớp nguyên cả đoạn chữ
   const EXACT = {
+    "ký tự": "characters",
+    "Mất kết nối tới máy chủ, thử lại nhé.": "Lost connection to the server, please try again.",
+    "Chưa có nội dung để dịch.": "Nothing to translate yet.",
+    "Tài khoản Claude API đã hết tiền, nạp thêm tại platform.claude.com để dịch tiếp.": "The Claude API account is out of credit, top up at platform.claude.com to keep translating.",
+    "Đang dịch hơi nhiều, đợi một chút rồi thử lại nhé.": "Too many translations at once, wait a moment and try again.",
+    "Ảnh hoặc văn bản quá lớn.": "The image or text is too large.",
+    "Dịch chữ trong ảnh": "Translate text in an image",
+    "Chiều dịch": "Translation direction",
+    "🌐 Dịch": "🌐 Translate",
+    "Dịch": "Translate",
+    "Dịch thuật": "Translator",
+    "Dịch nhanh cho Sen: gõ, nói hoặc dán ảnh nhãn sản phẩm · dùng API của app, không cần tài khoản Claude": "Quick translator: type, speak or paste a product-label photo · uses the app's API, no Claude account needed",
+    "Tự nhận diện": "Auto-detect",
+    "Mọi tiếng → Tiếng Việt": "Any language → Vietnamese",
+    "Tiếng Việt → Tiếng Anh": "Vietnamese → English",
+    "Tiếng Việt → Tiếng Trung": "Vietnamese → Chinese",
+    "Văn bản gốc": "Source text",
+    "Bản dịch": "Translation",
+    "Mọi ngôn ngữ": "Any language",
+    "Tiếng Việt": "Vietnamese",
+    "Tiếng Anh": "English",
+    "Tiếng Trung": "Chinese",
+    "Nhập hoặc dán chữ cần dịch… (dán được cả ảnh)": "Type or paste text to translate… (images can be pasted too)",
+    "Ảnh": "Image",
+    "Nói": "Speak",
+    "Đang nghe… bấm để dừng": "Listening… click to stop",
+    "Đang dịch…": "Translating…",
+    "Dịch tiếp": "Continue",
+    "Sao chép": "Copy",
+    "Đã chép": "Copied",
+    "Dịch ngược": "Reverse",
+    "Xoá nội dung": "Clear",
+    "Bỏ ảnh": "Remove image",
+    "Ngôn ngữ nói": "Speech language",
+    "Dịch gần đây": "Recent translations",
+    "Xoá lịch sử": "Clear history",
+    "Chưa có lượt dịch nào. Lịch sử chỉ lưu trên trình duyệt này.": "No translations yet. History is stored in this browser only.",
+    "Bản dịch sẽ hiện ở đây": "The translation will appear here",
+    "Mẹo: bấm \"Nói\" để dịch bằng giọng nói, ngừng nói là tự dịch. Ctrl + Enter để dịch nhanh. Văn bản dài (tối đa 50.000 ký tự) được chia nhỏ và dịch lần lượt. Tên thương hiệu, số liệu và đơn vị được giữ nguyên.": "Tip: click \"Speak\" to translate by voice; it translates when you stop talking. Ctrl + Enter to translate. Long text (up to 50,000 characters) is split and translated part by part. Brand names, numbers and units are kept as-is.",
+    "Trình duyệt này không hỗ trợ nhận giọng nói. Dùng Chrome hoặc Edge để nói, hoặc gõ chữ.": "This browser does not support speech recognition. Use Chrome or Edge to speak, or type instead.",
+    "Bạn đã chặn micro cho trang này. Bấm biểu tượng ổ khoá trên thanh địa chỉ để cho phép lại.": "Microphone is blocked for this page. Click the lock icon in the address bar to allow it.",
+    "Một phần bản dịch bị cắt bớt, hãy kiểm tra lại đoạn cuối.": "Part of the translation was trimmed, check the end.",
+    "Ảnh quá lớn hoặc không đọc được.": "The image is too large or unreadable.",
+    "(ảnh)": "(image)",
     'Kết nối': 'Connect', 'Đối soát': 'Reconcile', 'Văn phòng': 'Office', 'Đơn hàng': 'Orders', 'Ads theo giờ': 'Hourly Ads', 'Thị trường': 'Market', 'Kho': 'Warehouse', 'CSKH': 'Care', 'Lợi nhuận': 'Profit',
     'đăng nhập': 'disabled', '🔓 Chưa bật': '🔓 Login', '🔓 Chưa bật đăng nhập': '🔓 Login disabled', 'Đăng xuất': 'Log out', 'Từ': 'From', 'đến': 'to', 'Gửi': 'Send', 'Tất cả': 'All', 'Ngày': 'Date', 'Shop': 'Shop',
     'Chờ': 'Waiting', 'Loại': 'Type', 'Sao': 'Stars', 'Biên': 'Margin', 'Thiếu': 'Short', 'Ổn': 'OK', 'Đạt': 'On target', 'Chưa': 'Not yet', 'Chi phí': 'Spend', 'Doanh thu': 'Revenue',
@@ -158,9 +202,10 @@
   // ---- dịch DOM ----
   function fix(node) {
     if (node.nodeType === 3) {
-      const p = node.parentNode; if (!p || p.nodeName === 'SCRIPT' || p.nodeName === 'STYLE') return;
+      const p = node.parentNode; if (!p || p.nodeName === 'SCRIPT' || p.nodeName === 'STYLE' || (p.closest && p.closest('[data-no-i18n]'))) return;
       const t = T(node.data); if (t !== node.data) node.data = t;
     } else if (node.nodeType === 1) {
+      if (node.closest && node.closest('[data-no-i18n]')) return;
       for (const a of ['placeholder', 'title', 'aria-label']) { const v = node.getAttribute(a); if (v) { const t = T(v); if (t !== v) node.setAttribute(a, t); } }
       if (node.nodeName === 'SCRIPT' || node.nodeName === 'STYLE' || node.nodeName === 'CANVAS') return;
       for (const c of node.childNodes) fix(c);
