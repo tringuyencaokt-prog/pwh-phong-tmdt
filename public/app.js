@@ -895,7 +895,7 @@ async function pageConnect(el) {
     el.innerHTML = `
       <section class="card pnl-head">
         <div class="grow"><h2>🔗 Kết nối Shopee Open Platform</h2>
-          <p class="hint" style="margin:0">${d.configured ? `Partner ID <b>${esc(d.partnerId)}</b> · môi trường <span class="tag ${d.env === 'live' ? 'g' : 'y'}">${d.env === 'live' ? 'LIVE (thật)' : 'SANDBOX (thử)'}</span>` : 'Chưa có Partner ID / Partner Key trên Render'}
+          <p class="hint" style="margin:0">${d.configured ? `Partner ID <b>${esc(d.partnerId)}</b> · môi trường <span class="tag ${d.env === 'live' ? 'g' : 'y'}">${d.env === 'live' ? 'LIVE (thật)' : 'SANDBOX (thử)'}</span> · máy chủ <code>${esc((d.host || '').replace('https://', ''))}</code>${d.keyInfo ? ` · Partner Key ${d.keyInfo.length} ký tự` : ''}${d.keyInfo?.masked ? ' <span class="tag r">⚠️ Key đang là dấu *, hãy bấm biểu tượng con mắt trên Shopee rồi chép lại</span>' : ''}` : 'Chưa có Partner ID / Partner Key trên Render'}
           · lưu trữ: ${d.storage === 'postgres' ? '<span class="tag g">Postgres (bền)</span>' : '<span class="tag y">file tạm</span>'}</p></div>
         <div class="row">
           <a class="btn y ${d.configured ? '' : 'disabled'}" href="${d.configured ? '/shopee/connect' : '#/connect'}" id="cGo">➕ Kết nối shop Shopee</a>

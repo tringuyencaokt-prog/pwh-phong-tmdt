@@ -11,6 +11,8 @@
 
   // khớp nguyên cả đoạn chữ
   const EXACT = {
+    " · máy chủ ": " · host ",
+    "⚠️ Key đang là dấu *, hãy bấm biểu tượng con mắt trên Shopee rồi chép lại": "⚠️ The key is just asterisks, click the eye icon on Shopee and copy it again",
     "ký tự": "characters",
     "Mất kết nối tới máy chủ, thử lại nhé.": "Lost connection to the server, please try again.",
     "Chưa có nội dung để dịch.": "Nothing to translate yet.",
