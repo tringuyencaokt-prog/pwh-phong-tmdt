@@ -9,6 +9,7 @@ const D = require('./lib/data');
 const A = require('./lib/agents');
 const TR = require('./lib/translate');
 const CS = require('./lib/cskh');
+const OP = require('./lib/orderops');
 const { localize } = require('./lib/i18n');
 const store = require('./lib/store');
 const SP = require('./lib/shopee');
@@ -135,6 +136,23 @@ const server = http.createServer(async (req, res) => {
       if (p === '/api/shopee/sync') { SP.tick({ force: true, shopId: body.shopId ? String(body.shopId) : null }).catch((e) => console.error('[shopee]', e.message)); return send(res, 200, { ok: true }); }
       if (p === '/api/shopee/disconnect' && body.shopId) { SP.removeShop(String(body.shopId)); return send(res, 200, { ok: true }); }
       if (p === '/api/shopee/settings') return send(res, 200, SP.saveSettings(body));
+    }
+    // thao tác đơn hàng: chuẩn bị hàng, in phiếu, thẻ / bỏ qua / người xử lý
+    if (p.startsWith('/api/orders/file/') && req.method === 'GET') {
+      const f = OP.getFile(p.slice('/api/orders/file/'.length));
+      if (!f) return send(res, 404, { error: 'File đã hết hạn, hãy bấm in lại' });
+      res.writeHead(200, { 'content-type': f.type, 'content-disposition': 'inline; filename="phieu-giao-hang.pdf"', 'cache-control': 'no-store' });
+      return res.end(f.buf);
+    }
+    if (p.startsWith('/api/orders/') && req.method === 'POST') {
+      let body = {}; try { body = JSON.parse((await readBody(req, 2e6)) || '{}'); } catch { /* bỏ qua */ }
+      try {
+        if (p === '/api/orders/meta') return send(res, 200, OP.setMeta((body.ids || []).map(String).slice(0, 500), body));
+        if (p === '/api/orders/ship-params') return send(res, 200, await OP.shipParams(body));
+        if (p === '/api/orders/ship') return send(res, 200, await OP.ship(body));
+        if (p === '/api/orders/labels') return send(res, 200, await OP.labels(body));
+      } catch (e) { return send(res, 200, { error: e.message }); }
+      return send(res, 404, { error: 'Không có' });
     }
     if (p.startsWith('/api/cskh/')) {
       try {

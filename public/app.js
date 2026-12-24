@@ -484,9 +484,56 @@ function rangePreset(key, today) {
 const PRESETS = [['today', 'Hôm nay'], ['yesterday', 'Hôm qua'], ['7d', '7 ngày qua'], ['30d', '30 ngày qua'], ['month', 'Tháng này'], ['lastMonth', 'Tháng trước'], ['90d', '90 ngày qua'], ['year', 'Từ đầu năm'], ['custom', 'Tùy chọn']];
 
 // ================= ĐƠN HÀNG =================
-const ORD_DEF = () => ({ status: 'all', shop: 'all', q: '', page: 1, sort: 'new', field: 'create', preset: '30d', from: '', to: '', carrier: [], recon: '', payment: '', qtyMode: 'qty', qtyOp: 'gte', qty: '', hour: '', hourFrom: '', hourTo: '' });
+// ================= HỘP THOẠI + IN ẤN =================
+function openModal({ title, body, actions = [], wide = false }) {
+  document.querySelector('.md-bg')?.remove();
+  const bg = document.createElement('div'); bg.className = 'md-bg';
+  bg.innerHTML = `<div class="md ${wide ? 'wide' : ''}" role="dialog" aria-label="${esc(T(title))}"><header><b>${title}</b><button class="fd-x" aria-label="Đóng">✕</button></header><div class="md-body">${body}</div>${actions.length ? `<footer>${actions.map((a, i) => `<button class="btn ${a.cls || ''}" data-i="${i}">${a.label}</button>`).join('')}</footer>` : ''}</div>`;
+  document.body.appendChild(bg);
+  const close = () => bg.remove();
+  bg.addEventListener('click', (e) => { if (e.target === bg) close(); });
+  bg.querySelector('.fd-x').onclick = close;
+  bg.querySelectorAll('footer [data-i]').forEach((b) => { b.onclick = () => actions[+b.dataset.i].onClick?.(bg.querySelector('.md'), close, b); });
+  return { el: bg.querySelector('.md'), close };
+}
+// Mã vạch Code 128 (bộ B) vẽ bằng SVG, không cần thư viện ngoài
+const C128 = '212222 222122 222221 121223 121322 131222 122213 122312 132212 221213 221312 231212 112232 122132 122231 113222 123122 123221 223211 221132 221231 213212 223112 312131 311222 321122 321221 312212 322112 322211 212123 212321 232121 111323 131123 131321 112313 132113 132311 211313 231113 231311 112133 112331 132131 113123 113321 133121 313121 211331 231131 213113 213311 213131 311123 311321 331121 312113 312311 332111 314111 221411 431111 111224 111422 121124 121421 141122 141221 112214 112412 122114 122411 142112 142211 241211 221114 413111 241112 134111 111242 121142 121241 114212 124112 124211 411212 421112 421211 212141 214121 412121 111143 111341 131141 114113 114311 411113 411311 113141 114131 311141 411131 211412 211214 211232 2331112'.split(' ');
+function code128(text, h = 44) {
+  const vals = [104]; for (const ch of String(text)) { const v = ch.charCodeAt(0) - 32; if (v >= 0 && v < 95) vals.push(v); }
+  let sum = 104; vals.slice(1).forEach((v, i) => { sum += v * (i + 1); }); vals.push(sum % 103, 106);
+  let x = 10, rects = '';
+  for (const v of vals) { const pat = C128[v]; for (let i = 0; i < pat.length; i++) { const w = +pat[i]; if (i % 2 === 0) rects += `<rect x="${x}" y="0" width="${w}" height="${h}"/>`; x += w; } }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${x + 10} ${h}" preserveAspectRatio="none" style="width:100%;height:${h}px" fill="#000">${rects}</svg>`;
+}
+function printHtml(title, css, html) {
+  const w = window.open('', '_blank');
+  if (!w) { toast(T('Trình duyệt chặn cửa sổ in, hãy cho phép cửa sổ bật lên (pop-up) cho trang này.')); return; }
+  w.document.write(`<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>${esc(title)}</title><style>*{box-sizing:border-box}body{font-family:Roboto,Arial,sans-serif;color:#111;margin:0}${css}@media print{.noprint{display:none}}</style></head><body><div class="noprint" style="padding:10px;background:#f3f1ff;text-align:center;font-size:14px">${esc(T('Bấm Ctrl + P (hoặc ⌘ + P) để in'))} · <button onclick="print()">🖨 ${esc(T('In ngay'))}</button></div>${html}<script>setTimeout(()=>print(),400)<\/script></body></html>`);
+  w.document.close();
+}
+function printSlips(rows) {
+  const css = '@page{size:105mm 148mm;margin:4mm}.slip{page-break-after:always;padding:2mm 1mm;font-size:11px}.slip:last-child{page-break-after:auto}.top{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #000;padding-bottom:4px}.top b{font-size:15px}.id{font-size:16px;font-weight:800;text-align:center;letter-spacing:1px;margin:2px 0 6px}table{width:100%;border-collapse:collapse;margin-top:4px}th,td{border-bottom:1px dashed #999;padding:3px 2px;text-align:left;vertical-align:top}td.q,th.q{text-align:center;width:28px;font-weight:700;font-size:13px}.meta{display:flex;flex-wrap:wrap;gap:4px 12px;margin:4px 0;font-size:10.5px}.tot{text-align:right;font-weight:700;margin-top:4px}.ck{display:inline-block;width:12px;height:12px;border:1.5px solid #000;vertical-align:middle}td.c{width:20px;text-align:center}@media screen{.slip{max-width:105mm;margin:10px auto;border:1px dashed #bbb;padding:4mm}}';
+  const html = rows.map((o) => `<div class="slip"><div class="top"><b>🐾 Pet's Warehouse</b><span>${esc(o.shopName)}</span></div>${code128(o.id)}<div class="id">${esc(o.id)}</div>
+    <div class="meta"><span>${esc(T('Ngày đặt'))}: <b>${esc(o.time)}</b></span><span>${esc(T('Người mua'))}: <b>${esc(o.buyer)}</b></span>${o.carrier ? `<span>${esc(T('Vận chuyển'))}: <b>${esc(o.carrier)}</b></span>` : ''}${o.tracking ? `<span>${esc(T('Mã vận đơn'))}: <b>${esc(o.tracking)}</b></span>` : ''}<span>${o.cod ? 'COD' : esc(T('Đã thanh toán online'))}</span>${o.assignee ? `<span>👤 ${esc(o.assignee)}</span>` : ''}${o.tags?.length ? `<span>🏷 ${esc(o.tags.join(', '))}</span>` : ''}</div>
+    <table><thead><tr><th class="q">${esc(T('SL'))}</th><th>${esc(T('Sản phẩm'))}</th><th></th></tr></thead><tbody>${o.itemsView.map((i) => `<tr><td class="q">${i.qty}</td><td>${esc(i.name)}<div style="color:#555">SKU: ${esc(i.sku)}</div></td><td class="c"><span class="ck"></span></td></tr>`).join('')}</tbody></table>
+    <div class="tot">${esc(T('Tổng SL'))}: ${o.qtyTotal} · ${esc(T('Tiền hàng'))}: ${vnd(o.revenue)}</div></div>`).join('');
+  printHtml(T('Thông tin đơn hàng'), css, html);
+}
+function printPicklist(rows) {
+  const by = {};
+  rows.forEach((o) => o.itemsView.forEach((i) => { const k = i.sku; (by[k] = by[k] || { sku: i.sku, name: i.name, qty: 0, orders: new Set() }); by[k].qty += i.qty; by[k].orders.add(o.id); }));
+  const L = Object.values(by).sort((a, b) => String(a.sku).localeCompare(String(b.sku)));
+  const now = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 16).replace('T', ' ');
+  const css = '@page{size:A4;margin:12mm}body{font-size:12px}h1{font-size:18px;margin:0 0 4px}.sub{color:#555;margin-bottom:10px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #bbb;padding:5px 6px;text-align:left;vertical-align:top}th{background:#f0f0f0}td.n{text-align:center;font-weight:700;font-size:14px;width:60px}td.c{width:34px;text-align:center}.ords{color:#555;font-size:10.5px}h2{font-size:14px;margin:18px 0 6px}';
+  const html = `<div style="padding:4mm"><h1>🐾 ${esc(T('Phiếu nhặt hàng'))} · Pet's Warehouse</h1><div class="sub">${esc(now)} · ${rows.length} ${esc(T('đơn'))} · ${L.length} ${esc(T('mã'))} · ${esc(T('tổng'))} ${L.reduce((a, x) => a + x.qty, 0)} ${esc(T('sản phẩm'))}</div>
+    <table><thead><tr><th>#</th><th>SKU</th><th>${esc(T('Sản phẩm'))}</th><th>${esc(T('SL'))}</th><th>${esc(T('Đơn'))}</th><th>✓</th></tr></thead><tbody>${L.map((x, i) => `<tr><td class="c">${i + 1}</td><td><b>${esc(x.sku)}</b></td><td>${esc(x.name)}</td><td class="n">${x.qty}</td><td class="ords">${x.orders.size} ${esc(T('đơn'))}: ${esc([...x.orders].join(', '))}</td><td class="c">☐</td></tr>`).join('')}</tbody></table>
+    <h2>${esc(T('Danh sách đơn'))}</h2><table><thead><tr><th>${esc(T('Mã đơn'))}</th><th>${esc(T('Vận chuyển'))}</th><th>${esc(T('Sản phẩm'))}</th><th>✓</th></tr></thead><tbody>${rows.map((o) => `<tr><td><b>${esc(o.id)}</b>${o.tracking ? `<div class="ords">${esc(o.tracking)}</div>` : ''}</td><td>${esc(o.carrier || '–')}</td><td>${esc(o.itemsText)}</td><td class="c">☐</td></tr>`).join('')}</tbody></table></div>`;
+  printHtml(T('Phiếu nhặt hàng'), css, html);
+}
+
+const ORD_DEF = () => ({ status: 'all', shop: 'all', q: '', page: 1, sort: 'new', field: 'create', preset: '30d', from: '', to: '', carrier: [], recon: '', payment: '', qtyMode: 'qty', qtyOp: 'gte', qty: '', hour: '', hourFrom: '', hourTo: '', ship: '', tag: [], skip: '', assignee: '' });
 const HOUR_PRESETS = [['', 'Cả ngày'], ['0-5', '0h – 6h (đêm)'], ['6-11', '6h – 12h (sáng)'], ['12-17', '12h – 18h (chiều)'], ['18-23', '18h – 24h (tối)'], ['custom', 'Tùy chọn']];
-function ordFilterCount(O) { return (O.carrier.length ? 1 : 0) + (O.recon ? 1 : 0) + (O.payment ? 1 : 0) + (O.qty !== '' ? 1 : 0) + (O.hour ? 1 : 0) + (O.field !== 'create' ? 1 : 0) + (O.preset !== '30d' ? 1 : 0) + (O.shop !== 'all' ? 1 : 0); }
+function ordFilterCount(O) { return (O.ship ? 1 : 0) + ((O.tag || []).length ? 1 : 0) + (O.skip ? 1 : 0) + (O.assignee ? 1 : 0) + (O.carrier.length ? 1 : 0) + (O.recon ? 1 : 0) + (O.payment ? 1 : 0) + (O.qty !== '' ? 1 : 0) + (O.hour ? 1 : 0) + (O.field !== 'create' ? 1 : 0) + (O.preset !== '30d' ? 1 : 0) + (O.shop !== 'all' ? 1 : 0); }
 async function pageOrders(el) {
   let saved = {}; try { saved = JSON.parse(localStorage.getItem('pwh_ord_f') || '{}'); } catch (e) { /* bỏ qua */ }
   const O = S.orders = { ...ORD_DEF(), ...saved, page: 1, q: '' };
@@ -503,9 +550,16 @@ async function pageOrders(el) {
       <button class="btn y sm" id="oPack">📦 Nhờ Sales Admin lập danh sách đóng gói</button>
     </div>
     <div class="fd-chips" id="oChips"></div>
+    <div class="ob" id="oBar" hidden>
+      <div class="ob-sel"><b id="oSelN">0</b> <span>đơn đã chọn</span> <button class="ob-x" id="oSelAll" type="button" hidden></button> <button class="ob-x" id="oSelClear" type="button">Bỏ chọn</button></div>
+      <div class="ob-grp"><span class="ob-l">Đơn Shopee:</span><button class="ob-b teal" data-act="ship" type="button">➤ Chuẩn bị hàng</button></div>
+      <div class="ob-grp"><span class="ob-l">In:</span><button class="ob-b" data-act="label" type="button">🖨 Phiếu giao hàng</button><button class="ob-b" data-act="slip" type="button">🖨 Thông tin đơn hàng</button><button class="ob-b" data-act="pick" type="button">🖨 Phiếu nhặt hàng</button></div>
+      <div class="ob-grp"><span class="ob-l">Hành động:</span><button class="ob-b" data-act="tag" type="button">🏷 Gắn thẻ</button><button class="ob-b" data-act="assign" type="button">👥 Phân công xử lý</button><button class="ob-b" data-act="skip" type="button">✓ Bỏ qua đơn</button></div>
+    </div>
     <div class="tbl-wrap" id="oTbl"><div class="loading">Đang tải…</div></div>
     <div class="pager" id="oPager"></div></section>`;
   let last = null;
+  const SEL = new Map(); // id → dòng đơn
   $('#oShop').value = O.shop; $('#oSort').value = O.sort;
   $('#oShop').onchange = (e) => { O.shop = e.target.value; O.page = 1; save(); load(); };
   $('#oSort').onchange = (e) => { O.sort = e.target.value; O.page = 1; save(); load(); };
@@ -532,6 +586,10 @@ async function pageOrders(el) {
             <div class="fd-grid fd-dates" ${O.preset === 'custom' ? '' : 'hidden'}><label>Từ<input type="date" id="fFrom" value="${f}" max="${S.me.today}"></label><label>Đến<input type="date" id="fTo" value="${to}" max="${S.me.today}"></label></div>`)
           + `<div class="fd-grid fd-pad"><label class="fd-lbl">Shop<select id="fShop"><option value="all">Tất cả shop</option>${S.me.shops.map((s) => `<option value="${s.id}" ${O.shop === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>
             <label class="fd-lbl">Thanh toán<select id="fPay"><option value="">Tất cả</option><option value="cod" ${O.payment === 'cod' ? 'selected' : ''}>Thanh toán khi nhận (COD)</option><option value="online" ${O.payment === 'online' ? 'selected' : ''}>Đã thanh toán online</option></select></label></div>`
+          + fdSec('Xử lý đơn', `<div class="fd-grid"><label class="fd-lbl">Chuẩn bị hàng<select id="fShip"><option value="">Tất cả</option><option value="ready" ${O.ship === 'ready' ? 'selected' : ''}>Chờ chuẩn bị hàng</option><option value="processed" ${O.ship === 'processed' ? 'selected' : ''}>Đã chuẩn bị, chờ lấy</option></select></label>
+            <label class="fd-lbl">Người xử lý<select id="fAsg"><option value="">Tất cả</option><option value="__none" ${O.assignee === '__none' ? 'selected' : ''}>Chưa phân công</option>${(last?.people || []).map(([p, n]) => `<option value="${esc(p)}" ${O.assignee === p ? 'selected' : ''}>${esc(p)} (${n})</option>`).join('')}</select></label>
+            <label class="fd-lbl">Đơn đã bỏ qua<select id="fSkip"><option value="">Hiện tất cả</option><option value="hide" ${O.skip === 'hide' ? 'selected' : ''}>Ẩn đơn đã bỏ qua</option><option value="only" ${O.skip === 'only' ? 'selected' : ''}>Chỉ đơn đã bỏ qua</option></select></label></div>`, !!(O.ship || O.assignee || O.skip), (O.ship ? 1 : 0) + (O.assignee ? 1 : 0) + (O.skip ? 1 : 0))
+          + fdSec('Lọc theo thẻ', (last?.tags || []).length ? `<div class="fd-checks">${last.tags.map(([t, n]) => `<label><input type="checkbox" name="fTag" value="${esc(t)}" ${(O.tag || []).includes(t) ? 'checked' : ''}> <span data-no-i18n>🏷 ${esc(t)}</span> <small>${nf(n)}</small></label>`).join('')}</div>` : '<p class="hint">Chưa có thẻ nào. Chọn đơn rồi bấm 🏷 Gắn thẻ để tạo.</p>', !!(O.tag || []).length, (O.tag || []).length ? 1 : 0)
           + fdSec('Vận chuyển', carriers.length ? `<div class="fd-checks">${carriers.map(([c, n]) => `<label><input type="checkbox" name="fCar" value="${esc(c)}" ${O.carrier.includes(c) ? 'checked' : ''}> <span>${esc(c)}</span> <small>${nf(n)}</small></label>`).join('')}</div>` : '<p class="hint">Chưa có dữ liệu đơn vị vận chuyển.</p>', true, O.carrier.length)
           + fdSec('Lọc theo số lượng sản phẩm', `<div class="fd-grid"><select id="fQMode" class="fd-full"><option value="qty" ${O.qtyMode === 'qty' ? 'selected' : ''}>Tổng số sản phẩm trong đơn</option><option value="lines" ${O.qtyMode === 'lines' ? 'selected' : ''}>Số loại sản phẩm (SKU) trong đơn</option></select>${opSel('fQOp', O.qtyOp)}<input type="number" min="0" id="fQty" placeholder="Tất cả" value="${esc(O.qty)}"></div>`, true, O.qty !== '' ? 1 : 0)
           + fdSec('Đơn hàng theo khung giờ', `<div class="fd-grid"><select id="fHour" class="fd-full">${HOUR_PRESETS.map(([k, l]) => `<option value="${k}" ${O.hour === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
@@ -547,6 +605,7 @@ async function pageOrders(el) {
           shop: r.querySelector('#fShop').value, payment: r.querySelector('#fPay').value, carrier: [...r.querySelectorAll('[name=fCar]:checked')].map((i) => i.value),
           qtyMode: r.querySelector('#fQMode').value, qtyOp: r.querySelector('#fQOp').value, qty: r.querySelector('#fQty').value,
           hour, hourFrom: r.querySelector('#fHF').value, hourTo: r.querySelector('#fHT').value, recon: r.querySelector('[name=fRecon]:checked')?.value || '',
+          ship: r.querySelector('#fShip').value, assignee: r.querySelector('#fAsg').value, skip: r.querySelector('#fSkip').value, tag: [...r.querySelectorAll('[name=fTag]:checked')].map((i) => i.value),
         };
       },
       count: (v) => ordFilterCount({ ...O, ...v }),
@@ -564,27 +623,130 @@ async function pageOrders(el) {
     if (O.qty !== '') out.push(['qty', `${O.qtyMode === 'lines' ? T('Số loại SP') : T('Số SP')} ${{ eq: '=', gt: '>', lt: '<', gte: '≥', lte: '≤' }[O.qtyOp]} ${O.qty}`]);
     if (O.hour) { const [a, b] = O.hour === 'custom' ? [O.hourFrom || 0, O.hourTo === '' ? 23 : O.hourTo] : O.hour.split('-'); out.push(['hour', `${T('Khung giờ')} ${a}h – ${+b + 1}h`]); }
     if (O.recon) out.push(['recon', O.recon === 'paid' ? T('Đã đối soát') : T('Chưa đối soát')]);
+    if (O.ship) out.push(['ship', O.ship === 'ready' ? T('Chờ chuẩn bị hàng') : T('Đã chuẩn bị, chờ lấy')]);
+    if ((O.tag || []).length) out.push(['tag', `🏷 ${O.tag.join(', ')}`]);
+    if (O.assignee) out.push(['assignee', `👤 ${O.assignee === '__none' ? T('Chưa phân công') : O.assignee}`]);
+    if (O.skip) out.push(['skip', O.skip === 'hide' ? T('Ẩn đơn đã bỏ qua') : T('Chỉ đơn đã bỏ qua')]);
     return out.map(([k, l]) => `<span class="fd-chip">${esc(l)}<button data-rm="${k}" title="Bỏ lọc" aria-label="Bỏ lọc">✕</button></span>`).join('');
   }
   async function load() {
     const [f, to] = range();
     const [hf, ht] = O.hour === 'custom' ? [O.hourFrom, O.hourTo] : O.hour ? O.hour.split('-') : ['', ''];
-    const d = last = await api('/api/orders?' + new URLSearchParams({ status: O.status, shop: O.shop, q: O.q, page: O.page, sort: O.sort, field: O.field, from: f, to, carrier: O.carrier.join('|'), recon: O.recon, payment: O.payment, qtyMode: O.qtyMode, qtyOp: O.qtyOp, qty: O.qty, hourFrom: hf ?? '', hourTo: ht ?? '' }));
+    const d = last = await api('/api/orders?' + new URLSearchParams({ status: O.status, shop: O.shop, q: O.q, page: O.page, sort: O.sort, field: O.field, from: f, to, carrier: O.carrier.join('|'), recon: O.recon, payment: O.payment, qtyMode: O.qtyMode, qtyOp: O.qtyOp, qty: O.qty, hourFrom: hf ?? '', hourTo: ht ?? '', ship: O.ship, tag: (O.tag || []).join('|'), skip: O.skip, assignee: O.assignee }));
     const n = ordFilterCount(O);
     $('#oFilter').innerHTML = `☰ ${T('Bộ lọc')}${n ? ` <b class="fd-n">${n}</b>` : ''}`;
     $('#oDate').innerHTML = `📅 ${fmtD(d.from)} – ${fmtD(d.to)}`;
     $('#oChips').innerHTML = chips(d);
     const all = Object.values(d.counts).reduce((a, b) => a + b, 0);
     $('#oTabs').innerHTML = `<button data-s="all" class="${O.status === 'all' ? 'on' : ''}">Tất cả<span class="c">${nf(all)}</span></button>` + Object.entries(d.statusLabels).map(([k, l]) => `<button data-s="${k}" class="${O.status === k ? 'on' : ''}">${l}<span class="c">${nf(d.counts[k])}</span></button>`).join('');
-    $('#oTbl').innerHTML = d.rows.length ? `<table class="t"><thead><tr><th>Mã đơn</th><th>Thời gian</th><th>Shop</th><th>Sản phẩm</th><th class="r">SL</th><th>Vận chuyển</th><th class="r">Tiền hàng</th><th>Đối soát</th><th>Trạng thái</th></tr></thead><tbody>
-      ${d.rows.map((o) => `<tr><td><b>${o.id}</b><div class="sku" data-no-i18n>${esc(o.buyer)}</div></td><td class="num">${o.time}</td><td>${esc(o.shopName)}</td><td class="pn" style="font-weight:400" data-no-i18n>${esc(o.itemsText)}</td><td class="r num">${o.qtyTotal}</td>
+    $('#oTbl').innerHTML = d.rows.length ? `<table class="t ot"><thead><tr><th class="ck"><input type="checkbox" id="oAll" aria-label="Chọn tất cả đơn trên trang"></th><th>Mã đơn</th><th>Thời gian</th><th>Shop</th><th>Sản phẩm</th><th class="r">SL</th><th>Vận chuyển</th><th class="r">Tiền hàng</th><th>Đối soát</th><th>Trạng thái</th></tr></thead><tbody>
+      ${d.rows.map((o) => `<tr class="${SEL.has(o.id) ? 'sel' : ''} ${o.skip ? 'skip' : ''}" data-id="${esc(o.id)}"><td class="ck"><input type="checkbox" data-ck="${esc(o.id)}" ${SEL.has(o.id) ? 'checked' : ''} aria-label="Chọn đơn"></td><td><b>${o.id}</b> <button class="cp" data-cp="${esc(o.id)}" title="Chép mã đơn" aria-label="Chép mã đơn">⧉</button><div class="sku" data-no-i18n>${esc(o.buyer)}</div>${o.tags.length ? `<div class="otags">${o.tags.map((t) => `<span data-no-i18n>🏷 ${esc(t)}</span>`).join('')}</div>` : ''}</td><td class="num">${o.time}</td><td>${esc(o.shopName)}</td><td class="pn" style="font-weight:400" data-no-i18n>${esc(o.itemsText)}</td><td class="r num">${o.qtyTotal}</td>
         <td>${o.carrier ? `<span class="carrier">${esc(o.carrier)}</span>` : '<span class="muted">–</span>'}<div class="sku">${o.cod ? 'COD' : T('Online')}</div></td>
         <td class="r num"><b>${vnd(o.revenue)}</b></td><td>${o.paid ? `<span class="tag g" title="${o.payout != null ? T('Sàn trả') + ' ' + vnd(o.payout) : ''}">${T('Đã nhận tiền')}</span>` : o.status === 'da_huy' ? '<span class="muted">–</span>' : `<span class="tag n">${T('Chưa')}</span>`}</td>
-        <td><span class="tag ${STATUS_TAG[o.status]}">${o.statusLabel}</span></td></tr>`).join('')}
+        <td><span class="tag ${STATUS_TAG[o.status]}">${o.statusLabel}</span>${o.ship === 'ready' ? `<div class="osub w">${T('Chờ chuẩn bị')}</div>` : o.ship === 'processed' ? `<div class="osub ok">${T('Đã chuẩn bị')}</div>` : ''}${o.tracking ? `<div class="sku">🚚 ${esc(o.tracking)}</div>` : ''}${o.printed ? `<div class="sku">🖨 ${T('Đã in phiếu')}</div>` : ''}${o.assignee ? `<div class="sku" data-no-i18n>👤 ${esc(o.assignee)}</div>` : ''}${o.skip ? `<div class="sku">⏭ ${T('Đã bỏ qua')}</div>` : ''}</td></tr>`).join('')}
       </tbody></table>` : `<div class="empty">${T('Không có đơn nào khớp bộ lọc')} 🐾</div>`;
+    d.rows.forEach((o) => { if (SEL.has(o.id)) SEL.set(o.id, o); });
+    syncSel();
     const pages = Math.ceil(d.total / d.size);
     $('#oPager').innerHTML = `${nf(d.total)} ${T('đơn')} · ${T('tổng tiền hàng')} <b>${vnd(d.totalValue)}</b> · ${T('trang')} ${d.page}/${Math.max(1, pages)} ${d.page > 1 ? `<button class="btn ghost sm" data-pg="${d.page - 1}">←</button>` : ''}${d.page < pages ? `<button class="btn ghost sm" data-pg="${d.page + 1}">→</button>` : ''}`;
   }
+  // ---------- chọn đơn ----------
+  function syncSel() {
+    const bar = $('#oBar'); bar.hidden = !SEL.size;
+    $('#oSelN').textContent = nf(SEL.size);
+    const boxes = [...document.querySelectorAll('#oTbl [data-ck]')];
+    const all = $('#oAll'); if (all) { const n = boxes.filter((b) => b.checked).length; all.checked = boxes.length && n === boxes.length; all.indeterminate = n > 0 && n < boxes.length; }
+    const sa = $('#oSelAll');
+    sa.hidden = !(last && all?.checked && last.total > SEL.size);
+    if (!sa.hidden) sa.textContent = (EN ? `Select all ${nf(Math.min(last.total, 500))} matching orders` : `Chọn tất cả ${nf(Math.min(last.total, 500))} đơn khớp bộ lọc`);
+    const allSkip = SEL.size && [...SEL.values()].every((o) => o.skip);
+    bar.querySelector('[data-act=skip]').textContent = allSkip ? T('↺ Bỏ đánh dấu bỏ qua') : T('✓ Bỏ qua đơn');
+  }
+  $('#oTbl').addEventListener('change', (e) => {
+    const t = e.target;
+    if (t.id === 'oAll') { document.querySelectorAll('#oTbl [data-ck]').forEach((b) => { b.checked = t.checked; const o = last.rows.find((r) => r.id === b.dataset.ck); if (t.checked) SEL.set(o.id, o); else SEL.delete(o.id); b.closest('tr').classList.toggle('sel', t.checked); }); syncSel(); return; }
+    if (t.dataset.ck) { const o = last.rows.find((r) => r.id === t.dataset.ck); if (t.checked) SEL.set(o.id, o); else SEL.delete(o.id); t.closest('tr').classList.toggle('sel', t.checked); syncSel(); }
+  });
+  $('#oTbl').addEventListener('click', (e) => {
+    const cp = e.target.closest('[data-cp]'); if (cp) { navigator.clipboard?.writeText(cp.dataset.cp).then(() => toast(`📋 ${T('Đã chép')} ${cp.dataset.cp}`)); return; }
+    const tr = e.target.closest('tr[data-id]'); if (!tr || e.target.closest('input,button,a')) return;
+    const b = tr.querySelector('[data-ck]'); b.checked = !b.checked; b.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  $('#oSelClear').onclick = () => { SEL.clear(); document.querySelectorAll('#oTbl [data-ck]').forEach((b) => { b.checked = false; b.closest('tr').classList.remove('sel'); }); syncSel(); };
+  $('#oSelAll').onclick = async () => {
+    const [f, to] = range(); const [hf, ht] = O.hour === 'custom' ? [O.hourFrom, O.hourTo] : O.hour ? O.hour.split('-') : ['', ''];
+    const d = await api('/api/orders?' + new URLSearchParams({ status: O.status, shop: O.shop, q: O.q, page: 1, size: 500, sort: O.sort, field: O.field, from: f, to, carrier: O.carrier.join('|'), recon: O.recon, payment: O.payment, qtyMode: O.qtyMode, qtyOp: O.qtyOp, qty: O.qty, hourFrom: hf ?? '', hourTo: ht ?? '', ship: O.ship, tag: (O.tag || []).join('|'), skip: O.skip, assignee: O.assignee }));
+    d.rows.forEach((o) => SEL.set(o.id, o)); syncSel();
+  };
+  const selRows = () => [...SEL.values()];
+  const refId = (o) => ({ shop: o.shop, id: o.id });
+  function resultList(results) {
+    const bad = results.filter((r) => !r.ok && r.error);
+    if (!bad.length) return '';
+    const by = new Map(); bad.forEach((r) => { if (!by.has(r.error)) by.set(r.error, []); by.get(r.error).push(r.id); });
+    return `<div class="md-err"><b>${nf(bad.length)} ${T('đơn chưa xử lý được')}:</b><ul>${[...by].slice(0, 12).map(([msg, ids]) => `<li><span>${esc(T(msg))}</span><div class="md-ids" data-no-i18n>${nf(ids.length)} · ${esc(ids.slice(0, 8).join(', '))}${ids.length > 8 ? ' …' : ''}</div></li>`).join('')}</ul></div>`;
+  }
+  const ACT = {
+    async ship() {
+      const all = selRows(); const ok = all.filter((o) => o.ship === 'ready');
+      if (!ok.length) { toast(T('Không có đơn nào đang "Chờ chuẩn bị hàng" trong các đơn đã chọn')); return; }
+      const m = openModal({ title: T('Chuẩn bị hàng trên Shopee'), body: `<div class="loading">${T('Đang hỏi Shopee cách giao cho đơn này…')}</div>` });
+      const p = await api('/api/orders/ship-params', { method: 'POST', body: JSON.stringify(refId(ok[0])) }).catch((e) => ({ error: e.message }));
+      if (p.error) { m.el.querySelector('.md-body').innerHTML = `<div class="md-err">⚠️ <span data-no-i18n>${esc(p.error)}</span></div>`; return; }
+      m.close();
+      const addr = p.pickup || [];
+      const body = `<p>${T('Sẽ chuẩn bị hàng cho')} <b>${nf(ok.length)}</b> ${T('đơn')}${all.length > ok.length ? ` (${T('bỏ qua')} ${nf(all.length - ok.length)} ${T('đơn không ở trạng thái chờ chuẩn bị')})` : ''}.</p>
+        <div class="md-opts">${addr.length ? `<label class="md-opt"><input type="radio" name="mShip" value="pickup" checked> <b>🚚 ${T('Đơn vị vận chuyển đến lấy hàng')}</b></label>
+          <div class="md-sub" id="mPick"><label class="fd-lbl">${T('Địa chỉ lấy hàng')}<select id="mAddr">${addr.map((a) => `<option value="${esc(a.id)}" ${(a.flags || []).includes('pickup_address') ? 'selected' : ''} data-no-i18n>${esc(a.text)}</option>`).join('')}</select></label><label class="fd-lbl">${T('Thời gian lấy hàng')}<select id="mSlot"></select></label></div>` : ''}
+          ${p.dropoff ? `<label class="md-opt"><input type="radio" name="mShip" value="dropoff" ${addr.length ? '' : 'checked'}> <b>🏤 ${T('Tự mang hàng ra bưu cục')}</b></label>` : ''}
+          ${!addr.length && !p.dropoff ? `<div class="md-err">${T('Shopee chưa cho chọn cách giao cho đơn này. Hãy xử lý trên Kênh Người Bán.')}</div>` : ''}</div>
+        <p class="hint">${T('Các đơn khác dùng cùng địa chỉ và khung giờ gợi ý gần nhất của từng đơn vị vận chuyển. Sau khi xác nhận, Shopee cấp mã vận đơn và bạn có thể in phiếu giao hàng. Thao tác này gửi thẳng lên Shopee.')}</p>`;
+      const mm = openModal({ title: T('Chuẩn bị hàng trên Shopee'), body, actions: [{ label: T('Hủy'), cls: 'ghost', onClick: (_, c) => c() }, { label: `➤ ${T('Xác nhận chuẩn bị hàng')}`, onClick: async (el, close, btn) => {
+        const method = el.querySelector('[name=mShip]:checked')?.value; if (!method) return;
+        btn.disabled = true; btn.textContent = T('Đang gửi lên Shopee…');
+        const r = await api('/api/orders/ship', { method: 'POST', body: JSON.stringify({ orders: ok.map(refId), method, address_id: el.querySelector('#mAddr')?.value, pickup_time_id: el.querySelector('#mSlot')?.value }) }).catch((e) => ({ error: e.message }));
+        close();
+        if (r.error) { openModal({ title: T('Chuẩn bị hàng'), body: `<div class="md-err">⚠️ <span data-no-i18n>${esc(r.error)}</span></div>` }); return; }
+        const good = r.results.filter((x) => x.ok);
+        openModal({ title: T('Chuẩn bị hàng'), body: `<p>✅ ${T('Đã chuẩn bị hàng')} <b>${nf(good.length)}</b> / ${nf(r.results.length)} ${T('đơn')}${r.demo ? ` <span class="tag y">${T('dữ liệu mẫu')}</span>` : ''}.</p>${resultList(r.results)}${good.length && !r.demo ? `<p class="hint">${T('Shopee cần vài giây đến vài phút để cấp mã vận đơn. Sau đó chọn các đơn và bấm 🖨 Phiếu giao hàng.')}</p>` : ''}`, actions: [{ label: T('Đóng'), cls: 'ghost', onClick: (_, c) => c() }] });
+        SEL.clear(); load();
+      } }] });
+      const fillSlots = () => { const a = addr.find((x) => String(x.id) === mm.el.querySelector('#mAddr').value) || addr[0]; mm.el.querySelector('#mSlot').innerHTML = (a?.slots || []).map((s) => `<option value="${esc(s.id)}" ${s.recommended ? 'selected' : ''} data-no-i18n>${esc(s.text)}${s.recommended ? ' ⭐' : ''}</option>`).join('') || `<option value="">${T('Shopee tự chọn')}</option>`; };
+      if (addr.length) { fillSlots(); mm.el.querySelector('#mAddr').onchange = fillSlots; mm.el.addEventListener('change', (e) => { if (e.target.name === 'mShip') mm.el.querySelector('#mPick').hidden = e.target.value !== 'pickup'; }); }
+    },
+    async label() {
+      const all = selRows(); const ok = all.filter((o) => o.ship === 'processed' || o.status === 'dang_giao');
+      if (!ok.length) { toast(T('Chỉ in được phiếu cho đơn đã chuẩn bị hàng (có mã vận đơn)')); return; }
+      if (ok.length > 100) { toast(T('Mỗi lần in tối đa 100 đơn')); return; }
+      const m = openModal({ title: T('In phiếu giao hàng Shopee'), body: `<div class="loading">${T('Shopee đang tạo phiếu cho')} ${nf(ok.length)} ${T('đơn… (có thể mất vài chục giây)')}</div>` });
+      const r = await api('/api/orders/labels', { method: 'POST', body: JSON.stringify({ orders: ok.map(refId) }) }).catch((e) => ({ error: e.message }));
+      if (r.error) { m.el.querySelector('.md-body').innerHTML = `<div class="md-err">⚠️ <span data-no-i18n>${esc(r.error)}</span></div>`; return; }
+      m.el.querySelector('.md-body').innerHTML = `${r.files.length ? `<p>✅ ${T('Phiếu đã sẵn sàng, bấm để mở và in')}:</p><div class="md-files">${r.files.map((f, i) => `<a class="btn" href="${f.url}" target="_blank" rel="noopener">🖨 ${T('Mở phiếu')} ${r.files.length > 1 ? `${i + 1} ` : ''}(${nf(f.count)} ${T('đơn')})</a>`).join('')}</div>${all.length > ok.length ? `<p class="hint">${T('Bỏ qua')} ${nf(all.length - ok.length)} ${T('đơn chưa chuẩn bị hàng.')}</p>` : ''}` : ''}${resultList((r.errors || []).map((x) => ({ ...x, ok: false })))}`;
+      if (r.files[0]) window.open(r.files[0].url, '_blank');
+      load();
+    },
+    slip() { const rows = selRows(); if (rows.length > 300) { toast(T('Mỗi lần in tối đa 300 đơn')); return; } printSlips(rows); },
+    pick() { printPicklist(selRows()); },
+    tag() {
+      const existing = (last?.tags || []).map((x) => x[0]);
+      const m = openModal({ title: `🏷 ${T('Gắn thẻ')} · ${nf(SEL.size)} ${T('đơn')}`, body: `<label class="fd-lbl">${T('Tên thẻ (cách nhau bằng dấu phẩy)')}<input id="mTag" data-no-i18n placeholder="${T('VD: Giao gấp, Khách sỉ, Hàng dễ vỡ')}"></label>${existing.length ? `<div class="md-chips">${existing.map((t) => `<button type="button" data-t="${esc(t)}" data-no-i18n>🏷 ${esc(t)}</button>`).join('')}</div>` : ''}`,
+        actions: [{ label: T('Gỡ thẻ này'), cls: 'ghost', onClick: (el, c) => save(el, c, 'removeTags') }, { label: T('Gắn thẻ'), onClick: (el, c) => save(el, c, 'addTags') }] });
+      m.el.querySelector('.md-chips')?.addEventListener('click', (e) => { const b = e.target.closest('[data-t]'); if (!b) return; const i = m.el.querySelector('#mTag'); const cur = i.value.split(',').map((x) => x.trim()).filter(Boolean); if (!cur.includes(b.dataset.t)) cur.push(b.dataset.t); i.value = cur.join(', '); });
+      setTimeout(() => m.el.querySelector('#mTag').focus(), 50);
+      async function save(el, close, key) { const tags = el.querySelector('#mTag').value.split(',').map((x) => x.trim()).filter(Boolean); if (!tags.length) return; await api('/api/orders/meta', { method: 'POST', body: JSON.stringify({ ids: [...SEL.keys()], [key]: tags }) }); close(); toast(key === 'addTags' ? T('Đã gắn thẻ') : T('Đã gỡ thẻ')); load(); }
+    },
+    assign() {
+      const people = (last?.people || []).map((x) => x[0]);
+      openModal({ title: `👥 ${T('Phân công xử lý')} · ${nf(SEL.size)} ${T('đơn')}`, body: `<label class="fd-lbl">${T('Người xử lý')}<input id="mAsg" list="mAsgL" data-no-i18n placeholder="${T('VD: Trí, Lan, Ca sáng')}"></label><datalist id="mAsgL">${people.map((p) => `<option value="${esc(p)}">`).join('')}</datalist>`,
+        actions: [{ label: T('Bỏ phân công'), cls: 'ghost', onClick: async (el, c) => { await api('/api/orders/meta', { method: 'POST', body: JSON.stringify({ ids: [...SEL.keys()], assignee: '' }) }); c(); load(); } }, { label: T('Lưu'), onClick: async (el, c) => { const v = el.querySelector('#mAsg').value.trim(); if (!v) return; await api('/api/orders/meta', { method: 'POST', body: JSON.stringify({ ids: [...SEL.keys()], assignee: v }) }); c(); toast(T('Đã phân công')); load(); } }] });
+    },
+    async skip() {
+      const allSkip = selRows().every((o) => o.skip);
+      await api('/api/orders/meta', { method: 'POST', body: JSON.stringify({ ids: [...SEL.keys()], skip: !allSkip }) });
+      toast(allSkip ? T('Đã bỏ đánh dấu bỏ qua') : T('Đã đánh dấu bỏ qua')); SEL.clear(); load();
+    },
+  };
+  $('#oBar').onclick = (e) => { const b = e.target.closest('[data-act]'); if (b && SEL.size) ACT[b.dataset.act](); };
   load();
 }
 

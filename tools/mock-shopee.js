@@ -5,6 +5,7 @@
 const http = require('http');
 const crypto = require('crypto');
 const PID = 1001, KEY = 'testkey', SHOP = 123456;
+const SHIPPED = new Set();
 const TOK = { access: 'AT-' + Date.now(), refresh: 'RT-' + Date.now() };
 const sign = (b) => crypto.createHmac('sha256', KEY).update(b).digest('hex');
 const ITEMS = [
@@ -56,7 +57,7 @@ http.createServer(async (req, res) => {
     const page = all.slice(start, start + size);
     return send(res, 200, { response: { order_list: page.map((o) => ({ order_sn: o.order_sn, order_status: o.order_status })), more: start + size < all.length, next_cursor: String(start + size) } });
   }
-  if (p === '/api/v2/order/get_order_detail') { const sns = q.order_sn_list.split(','); if (sns.length > 50) return err(res, 'error_param', '>50'); const m = Object.fromEntries(orders().map((o) => [o.order_sn, o])); return send(res, 200, { response: { order_list: sns.map((s) => m[s]).filter(Boolean) } }); }
+  if (p === '/api/v2/order/get_order_detail') { const sns = q.order_sn_list.split(','); if (sns.length > 50) return err(res, 'error_param', '>50'); const m = Object.fromEntries(orders().map((o) => [o.order_sn, SHIPPED.has(o.order_sn) && o.order_status === 'READY_TO_SHIP' ? { ...o, order_status: 'PROCESSED' } : o])); return send(res, 200, { response: { order_list: sns.map((s) => m[s]).filter(Boolean) } }); }
   if (p === '/api/v2/product/get_item_list') return send(res, 200, { response: { item: ITEMS.map((i) => ({ item_id: i.item_id, item_status: 'NORMAL' })), has_next_page: false, total_count: ITEMS.length } });
   if (p === '/api/v2/product/get_item_base_info') return send(res, 200, { response: { item_list: q.item_id_list.split(',').map(Number).map((id) => ITEMS.find((i) => i.item_id === id)).filter(Boolean).map((i) => ({ item_id: i.item_id, item_name: i.item_name, item_sku: i.item_sku || '', has_model: i.has_model, price_info: i.has_model ? undefined : [{ current_price: i.price }], stock_info_v2: i.has_model ? undefined : { summary_info: { total_available_stock: i.stock } } })) } });
   if (p === '/api/v2/product/get_model_list') { const it = ITEMS.find((i) => i.item_id === Number(q.item_id)); return send(res, 200, { response: { tier_variation: [{ name: 'Loại', option_list: it.models.map((m) => ({ option: m.name })) }], model: it.models.map((m, k) => ({ model_id: m.model_id, model_sku: m.model_sku, tier_index: [k], price_info: [{ current_price: m.price }], stock_info_v2: { summary_info: { total_available_stock: m.stock } } })) } }); }
@@ -77,6 +78,14 @@ http.createServer(async (req, res) => {
   }
   if (p === '/api/v2/sellerchat/get_message') return send(res, 200, { response: { messages: [{ message_id: 'm1', from_id: Number(q.conversation_id) - 7700 + 500, from_shop_id: SHOP, to_id: 88001, message_type: 'text', content: { text: 'Shop ơi đơn của mình bao giờ giao?' }, created_timestamp: Math.floor(Date.now() / 1000) - 3600 }, { message_id: 'm2', from_id: 88001, from_shop_id: SHOP, to_id: 777, message_type: 'text', content: { text: 'Dạ shop gửi rồi ạ' }, created_timestamp: Math.floor(Date.now() / 1000) - 3000 }], page_result: {} } });
   if (p === '/api/v2/sellerchat/send_message') { if (!body.content?.text) return err(res, 'error_param', 'trống'); return send(res, 200, { response: { message_id: 'new' + Date.now(), to_id: body.to_id } }); }
+  // ---- vận chuyển ----
+  if (p === '/api/v2/logistics/get_shipping_parameter') return send(res, 200, { response: { info_needed: { pickup: ['address_id', 'pickup_time_id'], dropoff: [] }, pickup: { address_list: [{ address_id: 501, address: '126c Phạm Hùng', district: 'Nhà Bè', city: 'TP. Hồ Chí Minh', address_flag: ['default_address', 'pickup_address'], time_slot_list: [{ date: Math.floor(Date.now() / 1000) + 86400, time_text: 'Sáng mai 8:00–12:00', pickup_time_id: 'slotA', flags: ['recommended'] }, { date: Math.floor(Date.now() / 1000) + 2 * 86400, time_text: 'Ngày kia 13:00–17:00', pickup_time_id: 'slotB' }] }] }, dropoff: { branch_list: [] } } });
+  if (p === '/api/v2/logistics/ship_order') { SHIPPED.add(body.order_sn); if (!body.pickup && !body.dropoff) return err(res, 'logistics.error_param', 'thiếu pickup/dropoff'); return send(res, 200, { response: {} }); }
+  if (p === '/api/v2/logistics/get_tracking_number') return send(res, 200, { response: { tracking_number: SHIPPED.has(q.order_sn) ? 'SPXVN' + q.order_sn.slice(-6) : '' } });
+  if (p === '/api/v2/logistics/get_shipping_document_parameter') return send(res, 200, { response: { result_list: body.order_list.map((o) => ({ order_sn: o.order_sn, suggest_shipping_document_type: 'THERMAL_AIR_WAYBILL', selectable_shipping_document_type: ['THERMAL_AIR_WAYBILL', 'NORMAL_AIR_WAYBILL'] })) } });
+  if (p === '/api/v2/logistics/create_shipping_document') return send(res, 200, { response: { result_list: body.order_list.map((o) => ({ order_sn: o.order_sn })) } });
+  if (p === '/api/v2/logistics/get_shipping_document_result') return send(res, 200, { response: { result_list: body.order_list.map((o) => ({ order_sn: o.order_sn, status: 'READY' })) } });
+  if (p === '/api/v2/logistics/download_shipping_document') { const pdf = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 283 425]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF'); res.writeHead(200, { 'content-type': 'application/pdf' }); return res.end(pdf); }
   if (p === '/api/v2/sellerchat/read_conversation') return send(res, 200, { response: {} });
   if (p === '/api/v2/ads/get_all_cpc_ads_daily_performance') {
     const [d1, m1, y1] = q.start_date.split('-').map(Number), [d2, m2, y2] = q.end_date.split('-').map(Number);
