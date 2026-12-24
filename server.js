@@ -8,6 +8,7 @@ const zlib = require('zlib');
 const D = require('./lib/data');
 const A = require('./lib/agents');
 const TR = require('./lib/translate');
+const CS = require('./lib/cskh');
 const { localize } = require('./lib/i18n');
 const store = require('./lib/store');
 const SP = require('./lib/shopee');
@@ -71,6 +72,7 @@ const API = {
   'GET /api/top': (q) => D.topProducts(q),
   'GET /api/orders': (q) => D.ordersList({ ...q, page: +q.page || 1 }),
   'GET /api/ads': (q) => D.adsView(q),
+  'GET /api/ads/hourly': (q) => D.adsHourly(q),
   'GET /api/inventory': () => D.inventory(),
   'GET /api/market': () => D.market(),
   'GET /api/finance': (q) => D.finance(q),
@@ -134,6 +136,21 @@ const server = http.createServer(async (req, res) => {
       if (p === '/api/shopee/disconnect' && body.shopId) { SP.removeShop(String(body.shopId)); return send(res, 200, { ok: true }); }
       if (p === '/api/shopee/settings') return send(res, 200, SP.saveSettings(body));
     }
+    if (p.startsWith('/api/cskh/')) {
+      try {
+        // tin nhắn thật của khách giữ nguyên chữ; tin mẫu thì dịch theo ngôn ngữ đang chọn
+        if (req.method === 'GET' && p === '/api/cskh/chats') { const out = await CS.chats({ shop: q.shop || 'all', next: q.next || '' }); return send(res, 200, out.live ? out : localize(out, lang)); }
+        if (req.method === 'GET' && p === '/api/cskh/messages') { const out = await CS.messages({ shop: q.shop, id: q.id }); return send(res, 200, out.live ? out : localize(out, lang)); }
+        if (req.method === 'POST') {
+          let body = {}; try { body = JSON.parse((await readBody(req)) || '{}'); } catch { /* bỏ qua */ }
+          if (p === '/api/cskh/send') return send(res, 200, await CS.send(body));
+          if (p === '/api/cskh/review-reply') return send(res, 200, await CS.replyReview(body));
+          if (p === '/api/cskh/review-refresh') return send(res, 200, await CS.refreshReviews());
+          if (p === '/api/cskh/draft') return send(res, 200, await CS.draft({ ...body, lang }));
+        }
+        return send(res, 404, { error: 'Không có' });
+      } catch (e) { return send(res, 200, { error: e.message, code: e.code || null }); }
+    }
     if (p === '/api/translate' && req.method === 'POST') {
       let body = {}; try { body = JSON.parse((await readBody(req, 8e6)) || '{}'); } catch (e) { return send(res, 413, { error: 'Ảnh hoặc văn bản quá lớn.' }); }
       return send(res, 200, await TR.translate(body));
@@ -147,7 +164,8 @@ const server = http.createServer(async (req, res) => {
     }
     if (p.startsWith('/api/')) {
       const key = `${req.method} ${p}`;
-      if (API[key]) return send(res, 200, localize(API[key](q, user, lang), lang));
+      // đánh giá thật của khách giữ nguyên chữ, không tự dịch
+      if (API[key]) { const out = API[key](q, user, lang); return send(res, 200, key === 'GET /api/cskh' && out.live ? out : localize(out, lang)); }
       const m = p.match(/^\/api\/agents\/([\w-]+)(?:\/(chat|run|clear))?$/);
       if (m) {
         const [, id, action] = m;

@@ -95,14 +95,14 @@ async function loadAgents() {
 }
 const PAGES = {
   office: ['Văn phòng', 'Tổng quan · 7 nhân viên AI làm việc cho Pet\'s Warehouse', pageOffice],
-  orders: ['Đơn hàng', '30 ngày gần nhất · tất cả shop Shopee', pageOrders],
-  ads: ['Quảng cáo theo giờ', 'Shopee Ads · chi phí, doanh thu và ROAS', pageAds],
+  orders: ['Đơn hàng', 'Đơn Shopee · lọc theo thời gian, vận chuyển, đối soát, số lượng, khung giờ', pageOrders],
+  ads: ['Quảng cáo theo giờ', 'Shopee Ads · chi phí mỗi đơn (CPS) theo từng giờ, giờ rẻ / giờ đắt', pageAds],
   market: ['Nghiên cứu thị trường', 'So giá với Paddy, Petmart, Pet Choice', pageMarket],
   stock: ['Kho', 'Tồn kho, số ngày bán còn lại, lệch tồn với Shopee', pageStock],
   profit: ['Lợi nhuận & đối soát', 'Doanh thu − giá vốn − phí sàn − quảng cáo', pageProfit],
   connect: ['Kết nối Shopee', 'Lấy dữ liệu thật từ Shopee Open Platform', pageConnect],
   recon: ['Đối soát Shopee', 'Đối chiếu doanh thu thực tế với tiền sàn trả · đơn lệch được bôi đỏ', pageRecon],
-  cskh: ['Chăm sóc khách hàng', 'Shopee chat & đánh giá · CSKH 🐶 soạn sẵn câu trả lời', pageCskh],
+  cskh: ['Chăm sóc khách hàng', 'Trả lời tin nhắn và đánh giá Shopee ngay trên web · CSKH 🐶 gợi ý câu trả lời', pageCskh],
   translate: ['Dịch thuật', 'Dịch nhanh cho Sen: gõ, nói hoặc dán ảnh nhãn sản phẩm · dùng API của app, không cần tài khoản Claude', pageTranslate],
 };
 function route() {
@@ -445,70 +445,207 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDrawe
 
 // ================= ĐƠN HÀNG =================
 const STATUS_TAG = { cho_xac_nhan: 'y', cho_lay_hang: 'o', dang_giao: 'p', da_giao: 'g', da_huy: 'r', tra_hang: 'k' };
+// ================= NGĂN BỘ LỌC (dùng chung Đơn hàng / Kho) =================
+const OPS = [['eq', 'Bằng'], ['gt', 'Lớn hơn'], ['lt', 'Nhỏ hơn'], ['gte', 'Từ … trở lên'], ['lte', 'Tối đa']];
+const opSel = (id, v) => `<select id="${id}">${OPS.map(([k, l]) => `<option value="${k}" ${v === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+const fdSec = (title, body, open = true, count = 0) => `<details class="fd-sec" ${open ? 'open' : ''}><summary><span>${title}</span>${count ? `<b class="fd-n">${count}</b>` : ''}</summary><div class="fd-body">${body}</div></details>`;
+// Mở ngăn bộ lọc trượt từ phải. render(): HTML các ô; read(root): đọc giá trị; count(v): số bộ lọc đang chọn
+function filterDrawer({ title = 'Bộ lọc', render, read, count, onApply, onReset }) {
+  document.querySelector('.fd-bg')?.remove();
+  const bg = document.createElement('div'); bg.className = 'fd-bg';
+  bg.innerHTML = `<aside class="fd" role="dialog" aria-label="${T(title)}"><header><span>☰ ${title}</span><button class="fd-x" aria-label="Đóng">✕</button></header><div class="fd-main">${render()}</div>
+    <footer><div class="fd-foot"><span id="fdCount"></span><button class="fd-clear" type="button">🗑 Xóa tất cả</button></div><div class="fd-btns"><button class="btn ghost" data-a="cancel">Bỏ qua</button><button class="btn" data-a="apply">Áp dụng</button></div></footer></aside>`;
+  document.body.appendChild(bg);
+  const root = bg.querySelector('.fd');
+  const upd = () => { const n = count(read(root)); bg.querySelector('#fdCount').textContent = (EN ? 'Selected: ' : 'Đang chọn: ') + n + (EN ? ' filters' : ' bộ lọc'); };
+  root.addEventListener('input', upd); root.addEventListener('change', upd); upd();
+  const close = () => { bg.classList.remove('on'); setTimeout(() => bg.remove(), 200); };
+  requestAnimationFrame(() => bg.classList.add('on'));
+  bg.addEventListener('click', (e) => { if (e.target === bg) close(); });
+  root.querySelector('.fd-x').onclick = close;
+  root.querySelector('[data-a=cancel]').onclick = close;
+  root.querySelector('[data-a=apply]').onclick = () => { onApply(read(root)); close(); };
+  root.querySelector('.fd-clear').onclick = () => { onReset(); close(); };
+  return root;
+}
+const fmtD = (x) => (x ? x.split('-').reverse().join('/') : '');
+function rangePreset(key, today) {
+  const t = new Date(today + 'T00:00:00Z'); const iso = (d) => d.toISOString().slice(0, 10); const add = (n) => iso(new Date(t.getTime() + n * 864e5));
+  if (key === 'today') return [today, today];
+  if (key === 'yesterday') return [add(-1), add(-1)];
+  if (key === '7d') return [add(-6), today];
+  if (key === '30d') return [add(-29), today];
+  if (key === '90d') return [add(-89), today];
+  if (key === 'month') return [today.slice(0, 8) + '01', today];
+  if (key === 'lastMonth') { const f = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() - 1, 1)); const l = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), 0)); return [iso(f), iso(l)]; }
+  if (key === 'year') return [today.slice(0, 4) + '-01-01', today];
+  return null;
+}
+const PRESETS = [['today', 'Hôm nay'], ['yesterday', 'Hôm qua'], ['7d', '7 ngày qua'], ['30d', '30 ngày qua'], ['month', 'Tháng này'], ['lastMonth', 'Tháng trước'], ['90d', '90 ngày qua'], ['year', 'Từ đầu năm'], ['custom', 'Tùy chọn']];
+
+// ================= ĐƠN HÀNG =================
+const ORD_DEF = () => ({ status: 'all', shop: 'all', q: '', page: 1, sort: 'new', field: 'create', preset: '30d', from: '', to: '', carrier: [], recon: '', payment: '', qtyMode: 'qty', qtyOp: 'gte', qty: '', hour: '', hourFrom: '', hourTo: '' });
+const HOUR_PRESETS = [['', 'Cả ngày'], ['0-5', '0h – 6h (đêm)'], ['6-11', '6h – 12h (sáng)'], ['12-17', '12h – 18h (chiều)'], ['18-23', '18h – 24h (tối)'], ['custom', 'Tùy chọn']];
+function ordFilterCount(O) { return (O.carrier.length ? 1 : 0) + (O.recon ? 1 : 0) + (O.payment ? 1 : 0) + (O.qty !== '' ? 1 : 0) + (O.hour ? 1 : 0) + (O.field !== 'create' ? 1 : 0) + (O.preset !== '30d' ? 1 : 0) + (O.shop !== 'all' ? 1 : 0); }
 async function pageOrders(el) {
+  let saved = {}; try { saved = JSON.parse(localStorage.getItem('pwh_ord_f') || '{}'); } catch (e) { /* bỏ qua */ }
+  const O = S.orders = { ...ORD_DEF(), ...saved, page: 1, q: '' };
+  const save = () => { try { const { page, q, ...rest } = O; localStorage.setItem('pwh_ord_f', JSON.stringify(rest)); } catch (e) { /* bỏ qua */ } };
   el.innerHTML = `<section class="card">
     <div class="row" style="margin-bottom:12px"><div class="tabs" id="oTabs"></div></div>
-    <div class="row" style="margin-bottom:12px">
+    <div class="row" style="margin-bottom:10px;gap:8px">
       <select id="oShop"><option value="all">Tất cả shop</option>${S.me.shops.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select>
-      <input type="search" id="oQ" placeholder="Tìm mã đơn, SKU, tên sản phẩm…" style="min-width:280px" />
+      <button class="btn ghost sm fd-open" id="oDate" type="button"></button>
+      <input type="search" id="oQ" placeholder="Tìm mã đơn, người mua, SKU, tên sản phẩm…" style="min-width:280px" />
+      <button class="btn ghost sm fd-open" id="oFilter" type="button"></button>
+      <select id="oSort" title="Sắp xếp"><option value="new">Mới nhất</option><option value="old">Cũ nhất</option><option value="value_desc">Tiền hàng cao → thấp</option><option value="value_asc">Tiền hàng thấp → cao</option></select>
       <span class="spacer" style="flex:1"></span>
       <button class="btn y sm" id="oPack">📦 Nhờ Sales Admin lập danh sách đóng gói</button>
     </div>
+    <div class="fd-chips" id="oChips"></div>
     <div class="tbl-wrap" id="oTbl"><div class="loading">Đang tải…</div></div>
     <div class="pager" id="oPager"></div></section>`;
-  const O = S.orders;
-  $('#oShop').value = O.shop; $('#oQ').value = O.q;
-  $('#oShop').onchange = (e) => { O.shop = e.target.value; O.page = 1; load(); };
+  let last = null;
+  $('#oShop').value = O.shop; $('#oSort').value = O.sort;
+  $('#oShop').onchange = (e) => { O.shop = e.target.value; O.page = 1; save(); load(); };
+  $('#oSort').onchange = (e) => { O.sort = e.target.value; O.page = 1; save(); load(); };
   let t; $('#oQ').oninput = (e) => { clearTimeout(t); t = setTimeout(() => { O.q = e.target.value; O.page = 1; load(); }, 300); };
   $('#oPack').onclick = () => openDrawer('admin-san', 'Lập danh sách đóng gói các đơn chờ lấy hàng theo SKU và chỉ ra đơn sắp quá hạn.');
   $('#oTabs').onclick = (e) => { const b = e.target.closest('[data-s]'); if (b) { O.status = b.dataset.s; O.page = 1; load(); } };
-  $('#oPager').onclick = (e) => { const b = e.target.closest('[data-pg]'); if (b) { O.page = +b.dataset.pg; load(); } };
+  $('#oPager').onclick = (e) => { const b = e.target.closest('[data-pg]'); if (b) { O.page = +b.dataset.pg; load(); window.scrollTo({ top: 0, behavior: 'smooth' }); } };
+  $('#oFilter').onclick = $('#oDate').onclick = () => openFilter();
+  $('#oChips').onclick = (e) => {
+    const b = e.target.closest('[data-rm]'); if (!b) return;
+    const k = b.dataset.rm; const D0 = ORD_DEF();
+    if (k === 'time') { O.preset = D0.preset; O.from = ''; O.to = ''; O.field = 'create'; } else if (k === 'qty') { O.qty = ''; } else if (k === 'hour') { O.hour = ''; O.hourFrom = ''; O.hourTo = ''; } else O[k] = D0[k];
+    if (k === 'shop') $('#oShop').value = 'all';
+    O.page = 1; save(); load();
+  };
+  const range = () => (O.preset === 'custom' ? [O.from || S.me.today, O.to || S.me.today] : rangePreset(O.preset, S.me.today));
+  function openFilter() {
+    const carriers = last?.carriers || [];
+    filterDrawer({
+      render: () => {
+        const [f, to] = range();
+        return fdSec('Thời gian', `<div class="fd-grid"><select id="fField"><option value="create" ${O.field === 'create' ? 'selected' : ''}>Ngày tạo đơn</option><option value="update" ${O.field === 'update' ? 'selected' : ''}>Ngày cập nhật đơn</option></select>
+            <select id="fPreset">${PRESETS.map(([k, l]) => `<option value="${k}" ${O.preset === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+            <div class="fd-grid fd-dates" ${O.preset === 'custom' ? '' : 'hidden'}><label>Từ<input type="date" id="fFrom" value="${f}" max="${S.me.today}"></label><label>Đến<input type="date" id="fTo" value="${to}" max="${S.me.today}"></label></div>`)
+          + `<div class="fd-grid fd-pad"><label class="fd-lbl">Shop<select id="fShop"><option value="all">Tất cả shop</option>${S.me.shops.map((s) => `<option value="${s.id}" ${O.shop === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>
+            <label class="fd-lbl">Thanh toán<select id="fPay"><option value="">Tất cả</option><option value="cod" ${O.payment === 'cod' ? 'selected' : ''}>Thanh toán khi nhận (COD)</option><option value="online" ${O.payment === 'online' ? 'selected' : ''}>Đã thanh toán online</option></select></label></div>`
+          + fdSec('Vận chuyển', carriers.length ? `<div class="fd-checks">${carriers.map(([c, n]) => `<label><input type="checkbox" name="fCar" value="${esc(c)}" ${O.carrier.includes(c) ? 'checked' : ''}> <span>${esc(c)}</span> <small>${nf(n)}</small></label>`).join('')}</div>` : '<p class="hint">Chưa có dữ liệu đơn vị vận chuyển.</p>', true, O.carrier.length)
+          + fdSec('Lọc theo số lượng sản phẩm', `<div class="fd-grid"><select id="fQMode" class="fd-full"><option value="qty" ${O.qtyMode === 'qty' ? 'selected' : ''}>Tổng số sản phẩm trong đơn</option><option value="lines" ${O.qtyMode === 'lines' ? 'selected' : ''}>Số loại sản phẩm (SKU) trong đơn</option></select>${opSel('fQOp', O.qtyOp)}<input type="number" min="0" id="fQty" placeholder="Tất cả" value="${esc(O.qty)}"></div>`, true, O.qty !== '' ? 1 : 0)
+          + fdSec('Đơn hàng theo khung giờ', `<div class="fd-grid"><select id="fHour" class="fd-full">${HOUR_PRESETS.map(([k, l]) => `<option value="${k}" ${O.hour === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+            <div class="fd-grid fd-hours" ${O.hour === 'custom' ? '' : 'hidden'}><label>Từ giờ<select id="fHF">${[...Array(24).keys()].map((h) => `<option ${String(O.hourFrom) === String(h) ? 'selected' : ''}>${h}</option>`).join('')}</select></label><label>Đến hết giờ<select id="fHT">${[...Array(24).keys()].map((h) => `<option ${String(O.hourTo === '' ? 23 : O.hourTo) === String(h) ? 'selected' : ''}>${h}</option>`).join('')}</select></label></div>`, !!O.hour, O.hour ? 1 : 0)
+          + fdSec('Trạng thái đối soát', `<div class="fd-checks">${[['', 'Tất cả'], ['paid', 'Đã đối soát (Shopee đã trả tiền)'], ['unpaid', 'Chưa đối soát']].map(([k, l]) => `<label><input type="radio" name="fRecon" value="${k}" ${O.recon === k ? 'checked' : ''}> <span>${l}</span></label>`).join('')}</div>`, !!O.recon, O.recon ? 1 : 0);
+      },
+      read: (r) => {
+        const hour = r.querySelector('#fHour').value;
+        r.querySelector('.fd-dates').hidden = r.querySelector('#fPreset').value !== 'custom';
+        r.querySelector('.fd-hours').hidden = hour !== 'custom';
+        return {
+          field: r.querySelector('#fField').value, preset: r.querySelector('#fPreset').value, from: r.querySelector('#fFrom').value, to: r.querySelector('#fTo').value,
+          shop: r.querySelector('#fShop').value, payment: r.querySelector('#fPay').value, carrier: [...r.querySelectorAll('[name=fCar]:checked')].map((i) => i.value),
+          qtyMode: r.querySelector('#fQMode').value, qtyOp: r.querySelector('#fQOp').value, qty: r.querySelector('#fQty').value,
+          hour, hourFrom: r.querySelector('#fHF').value, hourTo: r.querySelector('#fHT').value, recon: r.querySelector('[name=fRecon]:checked')?.value || '',
+        };
+      },
+      count: (v) => ordFilterCount({ ...O, ...v }),
+      onApply: (v) => { Object.assign(O, v, { page: 1 }); $('#oShop').value = O.shop; save(); load(); },
+      onReset: () => { Object.assign(O, ORD_DEF(), { q: O.q, sort: O.sort }); $('#oShop').value = 'all'; save(); load(); },
+    });
+  }
+  function chips(d) {
+    const out = [];
+    const pl = PRESETS.find((p) => p[0] === O.preset)?.[1] || '';
+    if (O.preset !== '30d' || O.field !== 'create') out.push(['time', `${O.field === 'update' ? T('Ngày cập nhật') : T('Ngày tạo')}: ${O.preset === 'custom' ? `${fmtD(d.from)} – ${fmtD(d.to)}` : T(pl)}`]);
+    if (O.shop !== 'all') out.push(['shop', S.me.shops.find((s) => s.id === O.shop)?.name || O.shop]);
+    if (O.carrier.length) out.push(['carrier', `${T('Vận chuyển')}: ${O.carrier.join(', ')}`]);
+    if (O.payment) out.push(['payment', O.payment === 'cod' ? 'COD' : T('Thanh toán online')]);
+    if (O.qty !== '') out.push(['qty', `${O.qtyMode === 'lines' ? T('Số loại SP') : T('Số SP')} ${{ eq: '=', gt: '>', lt: '<', gte: '≥', lte: '≤' }[O.qtyOp]} ${O.qty}`]);
+    if (O.hour) { const [a, b] = O.hour === 'custom' ? [O.hourFrom || 0, O.hourTo === '' ? 23 : O.hourTo] : O.hour.split('-'); out.push(['hour', `${T('Khung giờ')} ${a}h – ${+b + 1}h`]); }
+    if (O.recon) out.push(['recon', O.recon === 'paid' ? T('Đã đối soát') : T('Chưa đối soát')]);
+    return out.map(([k, l]) => `<span class="fd-chip">${esc(l)}<button data-rm="${k}" title="Bỏ lọc" aria-label="Bỏ lọc">✕</button></span>`).join('');
+  }
   async function load() {
-    const d = await api('/api/orders?' + new URLSearchParams({ status: O.status, shop: O.shop, q: O.q, page: O.page }));
+    const [f, to] = range();
+    const [hf, ht] = O.hour === 'custom' ? [O.hourFrom, O.hourTo] : O.hour ? O.hour.split('-') : ['', ''];
+    const d = last = await api('/api/orders?' + new URLSearchParams({ status: O.status, shop: O.shop, q: O.q, page: O.page, sort: O.sort, field: O.field, from: f, to, carrier: O.carrier.join('|'), recon: O.recon, payment: O.payment, qtyMode: O.qtyMode, qtyOp: O.qtyOp, qty: O.qty, hourFrom: hf ?? '', hourTo: ht ?? '' }));
+    const n = ordFilterCount(O);
+    $('#oFilter').innerHTML = `☰ ${T('Bộ lọc')}${n ? ` <b class="fd-n">${n}</b>` : ''}`;
+    $('#oDate').innerHTML = `📅 ${fmtD(d.from)} – ${fmtD(d.to)}`;
+    $('#oChips').innerHTML = chips(d);
     const all = Object.values(d.counts).reduce((a, b) => a + b, 0);
     $('#oTabs').innerHTML = `<button data-s="all" class="${O.status === 'all' ? 'on' : ''}">Tất cả<span class="c">${nf(all)}</span></button>` + Object.entries(d.statusLabels).map(([k, l]) => `<button data-s="${k}" class="${O.status === k ? 'on' : ''}">${l}<span class="c">${nf(d.counts[k])}</span></button>`).join('');
-    $('#oTbl').innerHTML = d.rows.length ? `<table class="t"><thead><tr><th>Mã đơn</th><th>Thời gian</th><th>Shop</th><th>Sản phẩm</th><th class="r">Tiền hàng</th><th>Trạng thái</th></tr></thead><tbody>
-      ${d.rows.map((o) => `<tr><td><b>${o.id}</b><div class="sku">${o.buyer}</div></td><td class="num">${o.time}</td><td>${esc(o.shopName)}</td><td class="pn" style="font-weight:400">${esc(o.itemsText)}</td><td class="r num"><b>${vnd(o.revenue)}</b></td><td><span class="tag ${STATUS_TAG[o.status]}">${o.statusLabel}</span></td></tr>`).join('')}
-      </tbody></table>` : '<div class="empty">Không có đơn nào 🐾</div>';
+    $('#oTbl').innerHTML = d.rows.length ? `<table class="t"><thead><tr><th>Mã đơn</th><th>Thời gian</th><th>Shop</th><th>Sản phẩm</th><th class="r">SL</th><th>Vận chuyển</th><th class="r">Tiền hàng</th><th>Đối soát</th><th>Trạng thái</th></tr></thead><tbody>
+      ${d.rows.map((o) => `<tr><td><b>${o.id}</b><div class="sku" data-no-i18n>${esc(o.buyer)}</div></td><td class="num">${o.time}</td><td>${esc(o.shopName)}</td><td class="pn" style="font-weight:400" data-no-i18n>${esc(o.itemsText)}</td><td class="r num">${o.qtyTotal}</td>
+        <td>${o.carrier ? `<span class="carrier">${esc(o.carrier)}</span>` : '<span class="muted">–</span>'}<div class="sku">${o.cod ? 'COD' : T('Online')}</div></td>
+        <td class="r num"><b>${vnd(o.revenue)}</b></td><td>${o.paid ? `<span class="tag g" title="${o.payout != null ? T('Sàn trả') + ' ' + vnd(o.payout) : ''}">${T('Đã nhận tiền')}</span>` : o.status === 'da_huy' ? '<span class="muted">–</span>' : `<span class="tag n">${T('Chưa')}</span>`}</td>
+        <td><span class="tag ${STATUS_TAG[o.status]}">${o.statusLabel}</span></td></tr>`).join('')}
+      </tbody></table>` : `<div class="empty">${T('Không có đơn nào khớp bộ lọc')} 🐾</div>`;
     const pages = Math.ceil(d.total / d.size);
-    $('#oPager').innerHTML = `${nf(d.total)} đơn · trang ${d.page}/${Math.max(1, pages)} ${d.page > 1 ? `<button class="btn ghost sm" data-pg="${d.page - 1}">←</button>` : ''}${d.page < pages ? `<button class="btn ghost sm" data-pg="${d.page + 1}">→</button>` : ''}`;
+    $('#oPager').innerHTML = `${nf(d.total)} ${T('đơn')} · ${T('tổng tiền hàng')} <b>${vnd(d.totalValue)}</b> · ${T('trang')} ${d.page}/${Math.max(1, pages)} ${d.page > 1 ? `<button class="btn ghost sm" data-pg="${d.page - 1}">←</button>` : ''}${d.page < pages ? `<button class="btn ghost sm" data-pg="${d.page + 1}">→</button>` : ''}`;
   }
   load();
 }
 
 // ================= QUẢNG CÁO =================
+// ================= ADS THEO GIỜ =================
 async function pageAds(el) {
-  el.innerHTML = `<div class="stats" id="aStats"></div>
-    <section class="card"><div class="card-head"><div class="grow"><h2>📣 Chi phí và doanh thu ads theo giờ</h2><p class="hint" style="margin:0">Cột là chi phí từng shop, đường là doanh thu từ quảng cáo</p></div>
-      <div class="row"><input type="date" id="aDate" /><button class="btn y sm" id="aAsk">🦜 Hỏi Tối ưu quảng cáo</button></div></div>
-      <div class="chart-box"><canvas id="cAds"></canvas></div></section>
-    <section class="card"><h2>Chiến dịch</h2><p class="hint">ROAS = doanh thu ads ÷ chi phí. Đỏ là dưới mục tiêu.</p><div class="tbl-wrap" id="aTbl"></div></section>`;
-  $('#aDate').value = S.me.today; $('#aDate').max = S.me.today;
-  $('#aDate').onchange = load;
-  $('#aAsk').onclick = () => openDrawer('ads', 'Phân tích quảng cáo hôm nay: chiến dịch nào lỗ, nên tăng/giảm ngân sách ra sao, khung giờ nào hiệu quả?');
+  let st = {}; try { st = JSON.parse(localStorage.getItem('pwh_ads_f') || '{}'); } catch (e) { /* bỏ qua */ }
+  const A = { shop: 'all', days: '14', today: '0', spike: 'auto', ...st };
+  if (A.shop !== 'all' && !S.me.shops.some((s) => s.id === A.shop)) A.shop = 'all';
+  const save = () => { try { localStorage.setItem('pwh_ads_f', JSON.stringify(A)); } catch (e) { /* bỏ qua */ } };
+  el.innerHTML = `<section class="card ah-top">
+      <div class="ah-head"><div class="grow"><h2>⏰ Quảng cáo theo giờ</h2><p class="hint" id="ahSub" style="margin:2px 0 0"></p></div>
+        <div class="row" style="gap:8px">
+          <select id="ahShop"><option value="all">Tất cả shop</option>${S.me.shops.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select>
+          <select id="ahDays">${[7, 14, 30, 60].map((n) => `<option value="${n}">${n} ${T('ngày')}</option>`).join('')}</select>
+          <label class="chk"><input type="checkbox" id="ahToday"> Gồm hôm nay</label>
+          <select id="ahSpike"></select>
+          <button class="btn y sm" id="ahAsk">🦜 Hỏi Tối ưu quảng cáo</button>
+        </div></div>
+      <div class="ah-sum" id="ahSum"></div></section>
+    <div class="ah-grid">
+      <section class="card"><h2>Bảng tổng hợp theo giờ <span class="muted" style="font-weight:500;font-size:13px">(cộng dồn)</span></h2><div class="tbl-wrap" id="ahHours"><div class="loading">Đang tải…</div></div><p class="hint" id="ahNote" style="margin:10px 0 0"></p></section>
+      <div>
+        <section class="card"><h2>Phân bố đơn theo ngày và giờ</h2><div class="tbl-wrap" id="ahHeat"></div><p class="hint" style="margin:8px 0 0">Số đơn đã xác nhận theo ngày × giờ đặt (giờ VN). ★ = ngày đột biến được tính riêng.</p></section>
+        <section class="card"><h2>Tổng theo ngày</h2><div class="tbl-wrap" id="ahDaily"></div></section>
+      </div>
+    </div>`;
+  $('#ahShop').value = A.shop; $('#ahDays').value = A.days; $('#ahToday').checked = A.today === '1';
+  $('#ahShop').onchange = (e) => { A.shop = e.target.value; save(); load(); };
+  $('#ahDays').onchange = (e) => { A.days = e.target.value; save(); load(); };
+  $('#ahToday').onchange = (e) => { A.today = e.target.checked ? '1' : '0'; save(); load(); };
+  $('#ahSpike').onchange = (e) => { A.spike = e.target.value; save(); load(); };
+  $('#ahAsk').onclick = () => openDrawer('ads', `Phân tích quảng cáo theo giờ ${A.days} ngày qua: khung giờ nào CPS rẻ nên dồn ngân sách, khung giờ nào đắt nên giảm, có cần nạp ví ads không?`);
+  const dm = (x) => x.slice(8, 10) + '/' + x.slice(5, 7);
+  const RATE = { re: ['Rẻ', 'g'], tb: ['TB', ''], dat: ['Đắt', 'r'], none: ['–', ''] };
   async function load() {
-    const d = await api('/api/ads?date=' + $('#aDate').value);
-    const spend = d.campaigns.reduce((a, c) => a + c.spend, 0), rev = d.campaigns.reduce((a, c) => a + c.revenue, 0), clicks = d.campaigns.reduce((a, c) => a + c.clicks, 0);
-    $('#aStats').innerHTML = [
-      ['💸', 'Chi phí quảng cáo', vnd(spend), 'var(--pink-l)'], ['💜', 'Doanh thu từ ads', vnd(rev), 'var(--purple-l)'],
-      ['🎯', 'ROAS', (spend ? rev / spend : 0).toFixed(2).replace('.', DEC), 'var(--yellow-l)'], ['🖱️', 'Lượt click · CPC TB', `${nf(clicks)} · ${vnd(clicks ? spend / clicks : 0)}`, 'var(--green-l)'],
-    ].map(([i, t, v, bg]) => `<div class="stat"><div class="ic" style="background:${bg}">${i}</div><div><div class="t">${t}</div><div class="v num">${v}</div></div></div>`).join('');
-    chart('cAds', {
-      data: { labels: d.hours, datasets: [
-        ...d.shops.map((s) => ({ type: 'bar', label: T('Chi phí · ') + s.name, data: s.spend, backgroundColor: s.color, stack: 's', borderRadius: 4, yAxisID: 'y' })),
-        { type: 'line', label: T('Doanh thu ads'), data: d.hours.map((_, i) => d.shops.reduce((a, s) => a + s.revenue[i], 0)), borderColor: '#1f1b3a', backgroundColor: '#1f1b3a', tension: .35, pointRadius: 2, yAxisID: 'y1' },
-      ] },
-      options: { maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, plugins: { legend: { position: 'bottom', labels: { boxWidth: 12 } }, tooltip: { callbacks: { label: (c) => ` ${c.dataset.label}: ${vnd(c.raw)}` } } },
-        scales: { x: { stacked: true, grid: { display: false } }, y: { ...gridOpts, stacked: true, title: { display: true, text: T('Chi phí') }, ticks: { callback: (v) => short(v) } }, y1: { position: 'right', grid: { display: false }, title: { display: true, text: T('Doanh thu') }, ticks: { callback: (v) => short(v) } } } },
-    });
-    $('#aTbl').innerHTML = `<table class="t"><thead><tr><th>Shop</th><th>Chiến dịch</th><th class="r">Chi phí</th><th class="r">Doanh thu</th><th class="r">ROAS / mục tiêu</th><th class="r">Click</th><th class="r">CPC</th><th>Nhận xét</th></tr></thead><tbody>
-      ${d.campaigns.sort((a, b) => a.roas - b.roas).map((c) => { const ok = c.roas >= c.roasTarget; return `<tr><td>${esc(c.shopName)}</td><td class="pn">${esc(c.name)}</td><td class="r num">${vnd(c.spend)}</td><td class="r num">${vnd(c.revenue)}</td><td class="r num"><b class="${ok ? 'up' : 'down'}">${c.roas.toFixed(2)}</b> / ${c.roasTarget}</td><td class="r num">${nf(c.clicks)}</td><td class="r num">${vnd(c.cpc)}</td><td>${c.spend === 0 ? '<span class="tag n">Chưa chạy</span>' : ok ? (c.roas > c.roasTarget * 1.3 ? '<span class="tag g">Nên tăng ngân sách</span>' : '<span class="tag p">Đạt</span>') : '<span class="tag r">Dưới mục tiêu</span>'}</td></tr>`; }).join('')}
+    const d = await api('/api/ads/hourly?' + new URLSearchParams(A));
+    const sp = d.spikes;
+    $('#ahSpike').innerHTML = `<option value="auto">${T('Tự nhận ngày đột biến')}</option><option value="none">${T('Không tách ngày đột biến')}</option>${d.daily.map((r) => `<option value="${r.date}">★ ${dm(r.date)}</option>`).join('')}`;
+    $('#ahSpike').value = d.daily.some((r) => r.date === A.spike) || A.spike === 'none' ? A.spike : 'auto';
+    $('#ahSub').textContent = `${fmtD(d.from)} → ${fmtD(d.to)} · ${d.shopName}`;
+    const s = d.summary;
+    const bal = s.balance == null ? `<span class="ah-bal n">💳 ${T('Số dư ví ads')}: ${T('chưa có quyền xem')}</span>` : `<span class="ah-bal ${s.lowBalance ? 'low' : ''}">${s.lowBalance ? '🔥' : '💳'} ${T('Số dư ví ads')}: <b>${vnd(s.balance)}</b>${s.lowBalance ? ` · ${T('sắp hết, nạp thêm')}` : ''}</span>`;
+    $('#ahSum').innerHTML = `${bal}<span>${T('Tổng')}: <b>${nf(s.orders)}</b> ${T('đơn')}</span><span>${T('Chi phí ads')}: <b>${vnd(s.spend)}</b></span><span>${T('CPS trung bình')}: <b>${vnd(s.cps)}</b></span><span>${T('Đơn từ ads')}: <b>${nf(s.adsOrders)}</b></span><span>${T('Doanh thu ads')}: <b>${vnd(s.adsGmv)}</b>${s.spend ? ` <small class="muted">(ROAS ${(s.adsGmv / s.spend).toFixed(1).replace('.', DEC)})</small>` : ''}</span>`;
+    const exLbl = sp.length ? `${T('CPS bỏ')} ${sp.map(dm).join(', ')}` : '';
+    $('#ahHours').innerHTML = `<table class="t ah-t"><thead><tr><th>${T('Giờ')}</th><th class="r">${T('Đơn')}</th><th class="r">${T('% đơn')}</th><th class="r">${T('Chi phí (đ)')}</th><th class="r">${T('% chi phí')}</th><th class="r">CPS (đ)</th>${sp.length ? `<th class="r">${exLbl}</th>` : ''}<th>${T('Đánh giá')}</th></tr></thead><tbody>
+      ${d.hours.map((r) => `<tr class="rt-${r.rating}"><td><b>${String(r.hour).padStart(2, '0')}h</b></td><td class="r num">${nf(r.orders)}</td><td class="r num">${pct(r.pctOrders)}</td><td class="r num">${nf(r.spend)}</td><td class="r num">${pct(r.pctSpend)}</td><td class="r num">${r.cps == null ? '–' : nf(r.cps)}</td>${sp.length ? `<td class="r num">${r.cpsEx == null ? '–' : nf(r.cpsEx)}</td>` : ''}<td><span class="rt ${RATE[r.rating][1]}">${T(RATE[r.rating][0])}${r.few && r.rating !== 'none' ? ` <small>(${T('ít đơn')})</small>` : ''}</span></td></tr>`).join('')}
       </tbody></table>`;
+    $('#ahNote').innerHTML = `${T('Rẻ')}: CPS ≤ 90% ${T('mức trung bình')} (${vnd(d.thresholds.re)}). ${T('Đắt')}: CPS ≥ 120% (${vnd(d.thresholds.dat)}). "${T('Ít đơn')}": ${T('dưới')} ${d.fewLimit} ${T('đơn trong khung giờ đó nên kết luận chưa chắc chắn')}. ${T('Đơn = đơn đã xác nhận của shop (mọi nguồn, không chỉ từ ads) theo giờ đặt; chi phí = ads Shopee CPC; CPS = chi phí / đơn. Đánh giá so với CPS trung bình cả kỳ')}${sp.length ? ` (${T('đã bỏ ngày đột biến')})` : ''}.${d.missingHourly.length ? ` <br>⚠️ ${d.missingHourly.length} ${T('ngày chỉ có chi phí theo ngày (Shopee không trả theo giờ) nên không tính vào bảng giờ')}: ${d.missingHourly.map(dm).join(', ')}.` : ''}`;
+    const max = Math.max(1, ...d.heat.flatMap((r) => r.counts));
+    $('#ahHeat').innerHTML = `<table class="ah-heat"><thead><tr><th></th>${[...Array(24).keys()].map((h) => `<th>${h}h</th>`).join('')}</tr></thead><tbody>
+      ${d.heat.map((r) => `<tr><th class="${r.spike ? 'sp' : ''}">${dm(r.date)}${r.spike ? ' ★' : ''}</th>${r.counts.map((v) => `<td style="${v ? `background:rgba(110,97,239,${(0.12 + 0.88 * Math.sqrt(v / max)).toFixed(2)});color:${v / max > 0.45 ? '#fff' : 'var(--ink)'}` : ''}">${v || ''}</td>`).join('')}</tr>`).join('')}
+      </tbody></table>`;
+    const tot = d.daily.reduce((a, r) => ({ o: a.o + r.orders, c: a.c + r.spend }), { o: 0, c: 0 });
+    $('#ahDaily').innerHTML = `<table class="t"><thead><tr><th>${T('Ngày')}</th><th class="r">${T('Đơn')}</th><th class="r">${T('Chi phí (đ)')}</th><th class="r">CPS (đ)</th><th>${T('Giờ nhiều đơn nhất')}</th></tr></thead><tbody>
+      ${[...d.daily].reverse().map((r) => `<tr${r.spike ? ' class="sp"' : ''}><td><b>${dm(r.date)}</b>${r.spike ? ' ★' : ''}</td><td class="r num">${nf(r.orders)}</td><td class="r num">${nf(r.spend)}</td><td class="r num">${r.cps == null ? '–' : nf(r.cps)}</td><td class="muted">${r.top.map(([h, n]) => `${h}h (${n})`).join(', ') || '–'}</td></tr>`).join('')}
+      </tbody><tfoot><tr><td>${T('Tổng')}</td><td class="r num">${nf(tot.o)}</td><td class="r num">${nf(tot.c)}</td><td class="r num">${tot.o ? nf(tot.c / tot.o) : '–'}</td><td></td></tr></tfoot></table>`;
   }
   load();
 }
 
-// ================= THỊ TRƯỜNG =================
 async function pageMarket(el) {
   el.innerHTML = sampleNote() + `<div class="stats" id="kStats"></div><section class="card"><div class="card-head"><div class="grow"><h2>🔎 So giá với đối thủ hôm nay</h2><p class="hint" style="margin:0">Chênh lệch tính với giá rẻ nhất trong 3 đối thủ</p></div><button class="btn y sm" id="kAsk">🦉 Nhờ Nghiên cứu thị trường đề xuất giá</button></div><div class="tbl-wrap" id="kTbl"><div class="loading">Đang tải…</div></div></section>`;
   $('#kAsk').onclick = () => openDrawer('thi-truong', 'Đề xuất điều chỉnh giá cho các mã đang đắt hơn đối thủ, nhưng vẫn giữ lãi tối thiểu 18%.');
@@ -523,17 +660,81 @@ async function pageMarket(el) {
 }
 
 // ================= KHO =================
+// ================= KHO =================
+const STK_DEF = () => ({ status: [], stockOp: 'lte', stock: '', coverOp: 'lte', cover: '', avgOp: 'gte', avg: '', sold: '', priceMin: '', priceMax: '', q: '', sort: 'cover', page: 1 });
+const STK_STATUS = [['het', 'Nhập gấp (< 3 ngày)'], ['sap_het', 'Sắp hết (3–7 ngày)'], ['ok', 'Ổn'], ['unknown', 'Chưa có tồn']];
+const stkCount = (F) => (F.status.length ? 1 : 0) + (F.stock !== '' ? 1 : 0) + (F.cover !== '' ? 1 : 0) + (F.avg !== '' ? 1 : 0) + (F.sold ? 1 : 0) + (F.priceMin !== '' || F.priceMax !== '' ? 1 : 0);
 async function pageStock(el) {
-  el.innerHTML = `<div class="stats" id="sStats"></div><section class="card"><div class="card-head"><div class="grow"><h2>🏷️ Tồn kho & số ngày bán còn lại</h2><p class="hint" style="margin:0">Tốc độ bán tính theo 14 ngày gần nhất. "Giữ cho đơn" là hàng của đơn chờ lấy/chờ xác nhận.</p></div><button class="btn y sm" id="sAsk">🐹 Nhờ Kho lập đơn nhập</button></div><div class="tbl-wrap" id="sTbl"><div class="loading">Đang tải…</div></div></section>`;
+  let saved = {}; try { saved = JSON.parse(localStorage.getItem('pwh_stk_f') || '{}'); } catch (e) { /* bỏ qua */ }
+  const F = { ...STK_DEF(), ...saved, page: 1, q: '' };
+  const save = () => { try { const { page, q, ...rest } = F; localStorage.setItem('pwh_stk_f', JSON.stringify(rest)); } catch (e) { /* bỏ qua */ } };
+  el.innerHTML = `<div class="stats" id="sStats"></div><section class="card"><div class="card-head"><div class="grow"><h2>🏷️ Tồn kho & số ngày bán còn lại</h2><p class="hint" style="margin:0">Tốc độ bán tính theo 14 ngày gần nhất. "Giữ cho đơn" là hàng của đơn chờ lấy/chờ xác nhận.</p></div><button class="btn y sm" id="sAsk">🐹 Nhờ Kho lập đơn nhập</button></div>
+    <div class="row" style="margin-bottom:10px;gap:8px"><input type="search" id="sQ" placeholder="Tìm SKU, tên sản phẩm…" style="min-width:280px" /><button class="btn ghost sm fd-open" id="sFilter" type="button"></button>
+      <select id="sSort" title="Sắp xếp"><option value="cover">Còn ít ngày bán nhất</option><option value="sold">Bán chạy nhất</option><option value="stock_desc">Tồn nhiều nhất</option><option value="stock_asc">Tồn ít nhất</option><option value="value">Giá trị tồn cao nhất</option><option value="name">Tên A → Z</option></select></div>
+    <div class="fd-chips" id="sChips"></div>
+    <div class="tbl-wrap" id="sTbl"><div class="loading">Đang tải…</div></div><div class="pager" id="sPager"></div></section>`;
   $('#sAsk').onclick = () => openDrawer('kho', 'Lập đề xuất nhập hàng cho các mã sắp hết, đủ bán 21 ngày, và liệt kê mã lệch tồn với Shopee.');
   const d = await api('/api/inventory');
   const het = d.filter((x) => x.status === 'het').length, sap = d.filter((x) => x.status === 'sap_het').length, lech = d.filter((x) => x.shopeeStock !== x.stock).length;
   const value = d.reduce((a, x) => a + (x.stock || 0) * x.cost, 0);
   $('#sStats').innerHTML = [['🔴', 'Gần hết (< 3 ngày)', het, 'var(--red-l)'], ['🟡', 'Sắp hết (3–7 ngày)', sap, 'var(--yellow-l)'], ['⚖️', 'Lệch tồn với Shopee', lech, 'var(--pink-l)'], ['💼', 'Giá trị tồn (giá vốn)', short(value), 'var(--purple-l)']]
     .map(([i, t, v, bg]) => `<div class="stat"><div class="ic" style="background:${bg}">${i}</div><div><div class="t">${t}</div><div class="v num">${v}</div></div></div>`).join('');
-  $('#sTbl').innerHTML = `<table class="t"><thead><tr><th>Sản phẩm</th><th class="r">Tồn kho</th><th class="r">Tồn Shopee</th><th class="r">Giữ cho đơn</th><th class="r">Đang về</th><th class="r">Bán/ngày</th><th>Còn bán được</th><th>Trạng thái</th></tr></thead><tbody>
-    ${d.map((x) => { const c = Math.min(x.daysCover ?? 0, 30); const col = x.status === 'het' ? 'var(--red)' : x.status === 'sap_het' ? 'var(--yellow-d)' : 'var(--green)'; return `<tr><td class="pn">${esc(x.name)}<div class="sku">${x.sku}</div></td><td class="r num"><b>${x.stock == null ? '–' : nf(x.stock)}</b></td><td class="r num">${x.shopeeStock == null ? '–' : x.shopeeStock !== x.stock ? `<span class="tag k">${nf(x.shopeeStock)}</span>` : nf(x.shopeeStock)}</td><td class="r num">${nf(x.pending)}</td><td class="r num">${x.incoming ? nf(x.incoming) : '–'}</td><td class="r num">${String(x.avgDaily).replace('.', DEC)}</td><td><div class="row" style="gap:8px;flex-wrap:nowrap"><div class="bar" style="flex:1"><i style="width:${(c / 30) * 100}%;background:${col}"></i></div><span class="num" style="min-width:58px">${x.daysCover == null ? '–' : x.daysCover >= 999 ? '∞' : String(x.daysCover).replace('.', DEC) + ' ngày'}</span></div></td><td>${x.status === 'het' ? '<span class="tag r">Nhập gấp</span>' : x.status === 'sap_het' ? '<span class="tag y">Sắp hết</span>' : x.status === 'unknown' ? '<span class="tag n">Chưa có tồn</span>' : '<span class="tag g">Ổn</span>'}</td></tr>`; }).join('')}
-    </tbody></table>`;
+  $('#sSort').value = F.sort;
+  $('#sSort').onchange = (e) => { F.sort = e.target.value; F.page = 1; save(); draw(); };
+  let t; $('#sQ').oninput = (e) => { clearTimeout(t); t = setTimeout(() => { F.q = e.target.value; F.page = 1; draw(); }, 200); };
+  $('#sPager').onclick = (e) => { const b = e.target.closest('[data-pg]'); if (b) { F.page = +b.dataset.pg; draw(); } };
+  $('#sChips').onclick = (e) => { const b = e.target.closest('[data-rm]'); if (!b) return; const k = b.dataset.rm, D0 = STK_DEF(); if (k === 'price') { F.priceMin = ''; F.priceMax = ''; } else F[k] = D0[k]; F.page = 1; save(); draw(); };
+  const CMP = { eq: (a, n) => a === n, gt: (a, n) => a > n, lt: (a, n) => a < n, gte: (a, n) => a >= n, lte: (a, n) => a <= n };
+  const num = (v) => (v === '' || v == null ? null : Number(v));
+  function filtered() {
+    let L = d;
+    if (F.status.length) L = L.filter((x) => F.status.includes(x.status));
+    if (num(F.stock) != null) L = L.filter((x) => x.stock != null && CMP[F.stockOp](x.stock, +F.stock));
+    if (num(F.cover) != null) L = L.filter((x) => x.daysCover != null && CMP[F.coverOp](x.daysCover, +F.cover));
+    if (num(F.avg) != null) L = L.filter((x) => CMP[F.avgOp](x.avgDaily, +F.avg));
+    if (F.sold === 'yes') L = L.filter((x) => x.sold14 > 0); else if (F.sold === 'no') L = L.filter((x) => !x.sold14);
+    if (num(F.priceMin) != null) L = L.filter((x) => x.price >= +F.priceMin);
+    if (num(F.priceMax) != null) L = L.filter((x) => x.price <= +F.priceMax);
+    if (F.q) { const s = F.q.toLowerCase(); L = L.filter((x) => x.sku.toLowerCase().includes(s) || String(x.name).toLowerCase().includes(s)); }
+    const SORT = { cover: (a, b) => (a.daysCover ?? 1e9) - (b.daysCover ?? 1e9), sold: (a, b) => b.sold14 - a.sold14, stock_desc: (a, b) => (b.stock ?? -1) - (a.stock ?? -1), stock_asc: (a, b) => (a.stock ?? 1e12) - (b.stock ?? 1e12), value: (a, b) => (b.stock || 0) * b.cost - (a.stock || 0) * a.cost, name: (a, b) => String(a.name).localeCompare(String(b.name), 'vi') };
+    return [...L].sort(SORT[F.sort] || SORT.cover);
+  }
+  const SYM = { eq: '=', gt: '>', lt: '<', gte: '≥', lte: '≤' };
+  function chips() {
+    const out = [];
+    if (F.status.length) out.push(['status', F.status.map((s) => T(STK_STATUS.find((x) => x[0] === s)[1])).join(', ')]);
+    if (F.stock !== '') out.push(['stock', `${T('Tồn kho')} ${SYM[F.stockOp]} ${F.stock}`]);
+    if (F.cover !== '') out.push(['cover', `${T('Còn bán')} ${SYM[F.coverOp]} ${F.cover} ${T('ngày')}`]);
+    if (F.avg !== '') out.push(['avg', `${T('Bán/ngày')} ${SYM[F.avgOp]} ${F.avg}`]);
+    if (F.sold) out.push(['sold', F.sold === 'yes' ? T('Có bán trong 14 ngày') : T('Không bán 14 ngày (tồn đọng)')]);
+    if (F.priceMin !== '' || F.priceMax !== '') out.push(['price', `${T('Giá')} ${F.priceMin !== '' ? vnd(F.priceMin) : '0'} – ${F.priceMax !== '' ? vnd(F.priceMax) : '∞'}`]);
+    return out.map(([k, l]) => `<span class="fd-chip">${esc(l)}<button data-rm="${k}" title="Bỏ lọc" aria-label="Bỏ lọc">✕</button></span>`).join('');
+  }
+  $('#sFilter').onclick = () => filterDrawer({
+    render: () => fdSec('Trạng thái tồn', `<div class="fd-checks">${STK_STATUS.map(([k, l]) => `<label><input type="checkbox" name="fSt" value="${k}" ${F.status.includes(k) ? 'checked' : ''}> <span>${l}</span> <small>${nf(d.filter((x) => x.status === k).length)}</small></label>`).join('')}</div>`, true, F.status.length ? 1 : 0)
+      + fdSec('Số lượng tồn kho', `<div class="fd-grid">${opSel('fSOp', F.stockOp)}<input type="number" min="0" id="fS" placeholder="Tất cả" value="${esc(F.stock)}"></div>`, true, F.stock !== '' ? 1 : 0)
+      + fdSec('Số ngày bán còn lại', `<div class="fd-grid">${opSel('fCOp', F.coverOp)}<input type="number" min="0" step="0.5" id="fC" placeholder="Tất cả" value="${esc(F.cover)}"></div>`, true, F.cover !== '' ? 1 : 0)
+      + fdSec('Tốc độ bán (sản phẩm / ngày)', `<div class="fd-grid">${opSel('fAOp', F.avgOp)}<input type="number" min="0" step="0.1" id="fA" placeholder="Tất cả" value="${esc(F.avg)}"></div>
+        <div class="fd-checks" style="margin-top:8px">${[['', 'Tất cả'], ['yes', 'Có bán trong 14 ngày'], ['no', 'Không bán 14 ngày (tồn đọng)']].map(([k, l]) => `<label><input type="radio" name="fSold" value="${k}" ${F.sold === k ? 'checked' : ''}> <span>${l}</span></label>`).join('')}</div>`, !!(F.avg !== '' || F.sold), (F.avg !== '' ? 1 : 0) + (F.sold ? 1 : 0))
+      + fdSec('Giá bán', `<div class="fd-grid"><input type="number" min="0" id="fPMin" placeholder="Từ (đ)" value="${esc(F.priceMin)}"><input type="number" min="0" id="fPMax" placeholder="Đến (đ)" value="${esc(F.priceMax)}"></div>`, F.priceMin !== '' || F.priceMax !== '', F.priceMin !== '' || F.priceMax !== '' ? 1 : 0),
+    read: (r) => ({ status: [...r.querySelectorAll('[name=fSt]:checked')].map((i) => i.value), stockOp: r.querySelector('#fSOp').value, stock: r.querySelector('#fS').value, coverOp: r.querySelector('#fCOp').value, cover: r.querySelector('#fC').value, avgOp: r.querySelector('#fAOp').value, avg: r.querySelector('#fA').value, sold: r.querySelector('[name=fSold]:checked')?.value || '', priceMin: r.querySelector('#fPMin').value, priceMax: r.querySelector('#fPMax').value }),
+    count: (v) => stkCount({ ...F, ...v }),
+    onApply: (v) => { Object.assign(F, v, { page: 1 }); save(); draw(); },
+    onReset: () => { Object.assign(F, STK_DEF(), { q: F.q, sort: F.sort }); save(); draw(); },
+  });
+  const SIZE = 100;
+  function draw() {
+    const L = filtered(); const n = stkCount(F);
+    $('#sFilter').innerHTML = `☰ ${T('Bộ lọc')}${n ? ` <b class="fd-n">${n}</b>` : ''}`;
+    $('#sChips').innerHTML = chips();
+    const pages = Math.max(1, Math.ceil(L.length / SIZE)); if (F.page > pages) F.page = pages;
+    const rows = L.slice((F.page - 1) * SIZE, F.page * SIZE);
+    $('#sTbl').innerHTML = rows.length ? `<table class="t"><thead><tr><th>Sản phẩm</th><th class="r">Tồn kho</th><th class="r">Tồn Shopee</th><th class="r">Giữ cho đơn</th><th class="r">Đang về</th><th class="r">Bán 14 ngày</th><th class="r">Bán/ngày</th><th>Còn bán được</th><th>Trạng thái</th></tr></thead><tbody>
+    ${rows.map((x) => { const c = Math.min(x.daysCover ?? 0, 30); const col = x.status === 'het' ? 'var(--red)' : x.status === 'sap_het' ? 'var(--yellow-d)' : 'var(--green)'; return `<tr><td class="pn"><span data-no-i18n>${esc(x.name)}</span><div class="sku">${esc(x.sku)} · ${vnd(x.price)}</div></td><td class="r num"><b>${x.stock == null ? '–' : nf(x.stock)}</b></td><td class="r num">${x.shopeeStock == null ? '–' : x.shopeeStock !== x.stock ? `<span class="tag k">${nf(x.shopeeStock)}</span>` : nf(x.shopeeStock)}</td><td class="r num">${nf(x.pending)}</td><td class="r num">${x.incoming ? nf(x.incoming) : '–'}</td><td class="r num">${nf(x.sold14)}</td><td class="r num">${String(x.avgDaily).replace('.', DEC)}</td><td><div class="row" style="gap:8px;flex-wrap:nowrap"><div class="bar" style="flex:1"><i style="width:${(c / 30) * 100}%;background:${col}"></i></div><span class="num" style="min-width:58px">${x.daysCover == null ? '–' : x.daysCover >= 999 ? '∞' : String(x.daysCover).replace('.', DEC) + ' ' + T('ngày')}</span></div></td><td>${x.status === 'het' ? '<span class="tag r">Nhập gấp</span>' : x.status === 'sap_het' ? '<span class="tag y">Sắp hết</span>' : x.status === 'unknown' ? '<span class="tag n">Chưa có tồn</span>' : '<span class="tag g">Ổn</span>'}</td></tr>`; }).join('')}
+    </tbody></table>` : `<div class="empty">${T('Không có mã nào khớp bộ lọc')} 🐾</div>`;
+    $('#sPager').innerHTML = `${nf(L.length)} / ${nf(d.length)} ${T('mã')} · ${T('trang')} ${F.page}/${pages} ${F.page > 1 ? `<button class="btn ghost sm" data-pg="${F.page - 1}">←</button>` : ''}${F.page < pages ? `<button class="btn ghost sm" data-pg="${F.page + 1}">→</button>` : ''}`;
+  }
+  draw();
 }
 
 // ================= LỢI NHUẬN =================
@@ -1154,34 +1355,147 @@ async function openSecurity() {
 }
 
 // ================= CSKH =================
+// ================= CSKH: trả lời khách ngay trên web =================
+const QUICK = ['Dạ Pet\'s Warehouse chào bạn ạ 🐾 Shop có thể hỗ trợ gì cho bạn ạ?', 'Dạ sản phẩm này shop còn hàng ạ, bạn đặt hàng là shop đóng gói gửi đi trong ngày nhé 🐶', 'Dạ đơn của bạn shop đã giao cho đơn vị vận chuyển rồi ạ, bạn theo dõi hành trình trong mục Đơn mua giúp shop nhé 🚚', 'Dạ shop rất tiếc về sự cố này 🙏 Bạn gửi giúp shop ảnh/video sản phẩm để shop xử lý đổi trả nhanh nhất nhé.', 'Dạ shop cảm ơn bạn nhiều ạ 🥰 Chúc Boss nhà mình luôn khỏe mạnh!'];
+const fmtTs = (ts) => { if (!ts) return ''; const d = new Date(ts); const iso = d.toISOString(); const today = S.me.today; return iso.slice(0, 10) === today ? iso.slice(11, 16) : `${iso.slice(8, 10)}/${iso.slice(5, 7)} ${iso.slice(11, 16)}`; };
 async function pageCskh(el) {
-  el.innerHTML = sampleNote() + `<div class="stats" id="cStats"></div>
-    <section class="card"><div class="card-head"><div class="grow"><h2>💬 Tin nhắn Shopee chat (2 ngày)</h2><p class="hint" style="margin:0">Bấm "Soạn trả lời" để CSKH 🐶 viết câu trả lời theo tồn kho và trạng thái đơn</p></div>
-      <div class="row"><div class="tabs" id="cTabs"><button data-f="pending" class="on">Chưa trả lời</button><button data-f="all">Tất cả</button></div><button class="btn y sm" id="cAsk">🐶 Nhờ CSKH xử lý hết</button></div></div>
-      <div class="tbl-wrap" id="cTbl"><div class="loading">Đang tải…</div></div></section>
-    <section class="card"><h2>⭐ Đánh giá 7 ngày</h2><p class="hint">Đánh giá 1–2 sao cần phản hồi trong ngày để giữ điểm shop</p><div class="tbl-wrap" id="rTbl"></div></section>`;
-  const d = await api('/api/cskh');
-  const s = d.stats;
-  $('#cStats').innerHTML = [['💬', 'Tin chưa trả lời', s.unreplied, s.unreplied ? 'var(--red-l)' : 'var(--green-l)'], ['⚡', 'Tỉ lệ trả lời · phản hồi TB', `${pct(s.replyRate, 0)} · ${s.avgReplyMin} phút`, 'var(--purple-l)'], ['⭐', 'Đánh giá TB (7 ngày)', s.avgStars.toFixed(2).replace('.', DEC), 'var(--yellow-l)'], ['📦', 'Yêu cầu đổi trả', s.returnRequests, 'var(--pink-l)']]
-    .map(([i, t, v, bg]) => `<div class="stat"><div class="ic" style="background:${bg}">${i}</div><div><div class="t">${t}</div><div class="v num">${v}</div></div></div>`).join('');
-  const TYPE = { ton_kho: ['Hỏi tồn kho', 'p'], giao_hang: ['Hỏi giao hàng', 'o'], hoa_toc: ['Hỏa tốc', 'o'], tu_van: ['Tư vấn', 'g'], freeship: ['Freeship', 'y'], doi_tra: ['Đổi trả', 'r'], si: ['Mua sỉ', 'k'] };
-  let filter = 'pending';
-  const draw = () => {
-    document.querySelectorAll('#cTabs button').forEach((b) => b.classList.toggle('on', b.dataset.f === filter));
-    const rows = filter === 'pending' ? d.chats.filter((c) => !c.replied).sort((a, b) => b.waitMin - a.waitMin) : d.chats;
-    $('#cTbl').innerHTML = rows.length ? `<table class="t"><thead><tr><th>Thời gian</th><th>Shop · Khách</th><th>Tin nhắn</th><th>Loại</th><th class="r">Chờ</th><th></th></tr></thead><tbody>
-      ${rows.map((c, i) => `<tr><td class="num">${c.time}</td><td>${esc(c.shopName)}<div class="sku">${c.buyer}</div></td><td class="pn" style="font-weight:400">${esc(c.text)}</td><td><span class="tag ${TYPE[c.type]?.[1] || 'n'}">${TYPE[c.type]?.[0] || c.type}</span></td>
-        <td class="r num">${c.replied ? `<span class="tag g">Đã trả lời · ${c.waitMin}′</span>` : `<b class="${c.waitMin > 60 ? 'down' : ''}">${c.waitMin} phút</b>`}</td>
-        <td>${c.replied ? '' : `<button class="btn ghost sm" data-i="${d.chats.indexOf(c)}">🐶 Soạn trả lời</button>`}</td></tr>`).join('')}
-      </tbody></table>` : '<div class="empty">Đã trả lời hết khách rồi 🎉</div>';
-  };
-  draw();
-  $('#cTabs').onclick = (e) => { const b = e.target.closest('[data-f]'); if (b) { filter = b.dataset.f; draw(); } };
-  $('#cTbl').onclick = (e) => { const b = e.target.closest('[data-i]'); if (!b) return; const c = d.chats[+b.dataset.i]; openDrawer('cskh', `Soạn câu trả lời cho khách ${c.buyer} (${c.shopName}, chờ ${c.waitMin} phút): "${c.text}" (SKU ${c.sku}, đơn ${c.orderId})`); };
+  const C = S.cskh = S.cskh || { tab: 'chat', shop: 'all', conv: null, rvFilter: 'todo' };
+  el.innerHTML = `<div class="stats" id="cStats"></div>
+    <section class="card cs-card"><div class="card-head"><div class="tabs" id="csTabs"><button data-t="chat">💬 Tin nhắn</button><button data-t="review">⭐ Đánh giá</button></div>
+      <div class="row" style="gap:8px"><select id="csShop"><option value="all">Tất cả shop</option>${S.me.shops.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select><button class="btn y sm" id="cAsk">🐶 Nhờ CSKH xử lý hết</button></div></div>
+      <div id="csBody"></div></section>`;
+  $('#csShop').value = C.shop;
+  $('#csShop').onchange = (e) => { C.shop = e.target.value; C.conv = null; render(); };
   $('#cAsk').onclick = () => openDrawer('cskh', 'Soạn câu trả lời cho tất cả tin nhắn chưa trả lời và đánh giá 1–2 sao.');
-  $('#rTbl').innerHTML = `<table class="t"><thead><tr><th>Ngày</th><th>Shop</th><th>Sản phẩm</th><th>Sao</th><th>Nội dung</th><th>Phản hồi</th></tr></thead><tbody>
-    ${[...d.reviews].sort((a, b) => a.stars - b.stars || b.date.localeCompare(a.date)).map((r) => `<tr><td class="num">${r.date.slice(5).split('-').reverse().join('/')}</td><td>${esc(r.shopName)}</td><td class="pn" style="font-weight:400">${esc(r.product)}<div class="sku">${r.sku}</div></td><td style="white-space:nowrap">${'⭐'.repeat(r.stars)}</td><td>${esc(r.text)}</td><td>${r.answered ? '<span class="tag g">Đã phản hồi</span>' : r.stars <= 2 ? '<span class="tag r">Cần xử lý gấp</span>' : '<span class="tag n">Chưa</span>'}</td></tr>`).join('')}
-    </tbody></table>`;
+  $('#csTabs').onclick = (e) => { const b = e.target.closest('[data-t]'); if (b) { C.tab = b.dataset.t; render(); } };
+  const cc = await api('/api/cskh');
+  const st = cc.stats;
+  $('#cStats').innerHTML = [['⭐', 'Đánh giá TB (7 ngày)', (st.avgStars || 0).toFixed(2).replace('.', DEC), 'var(--yellow-l)'], ['🆘', 'Đánh giá 1–2 sao chưa trả lời', st.badReviews, st.badReviews ? 'var(--red-l)' : 'var(--green-l)'], ['💬', 'Đánh giá chưa trả lời', st.unansweredReviews, 'var(--purple-l)'], ['📝', 'Đánh giá 7 ngày', st.reviews7, 'var(--pink-l)']]
+    .map(([i, t, v, bg]) => `<div class="stat"><div class="ic" style="background:${bg}">${i}</div><div><div class="t">${t}</div><div class="v num">${v}</div></div></div>`).join('');
+  let timer = null;
+  const stop = () => { clearInterval(timer); timer = null; };
+  function render() {
+    stop();
+    document.querySelectorAll('#csTabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === C.tab));
+    if (C.tab === 'chat') renderChat(); else renderReviews();
+  }
+  // ---------- tin nhắn ----------
+  function renderChat() {
+    const body = $('#csBody');
+    body.innerHTML = `${S.me.sample ? `<div class="banner">🧪 ${T('Đang dùng tin nhắn mẫu: tin bạn gửi chỉ hiện ở đây, không gửi cho khách thật.')}</div>` : ''}
+      <div class="ch"><div class="ch-list"><div class="ch-tools"><input type="search" id="chQ" placeholder="Tìm khách…"><div class="tabs sm" id="chF"><button data-f="all" class="on">Tất cả</button><button data-f="todo">Chưa trả lời</button></div></div><div id="chConvs" class="ch-convs"><div class="loading">Đang tải…</div></div></div>
+      <div class="ch-main" id="chMain"><div class="empty">👈 ${T('Chọn một cuộc trò chuyện để xem và trả lời')}</div></div></div>`;
+    let convs = [], f = 'all', q = '';
+    $('#chF').onclick = (e) => { const b = e.target.closest('[data-f]'); if (!b) return; f = b.dataset.f; $('#chF').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); drawList(); };
+    $('#chQ').oninput = (e) => { q = e.target.value.toLowerCase(); drawList(); };
+    $('#chConvs').onclick = (e) => { const b = e.target.closest('[data-c]'); if (b) openConv(convs.find((c) => c.id === b.dataset.c)); };
+    function drawList() {
+      const L = convs.filter((c) => (f === 'all' || !c.lastFromShop) && (!q || String(c.name).toLowerCase().includes(q)));
+      $('#chConvs').innerHTML = L.length ? L.map((c) => `<button class="ch-conv ${C.conv?.id === c.id ? 'on' : ''}" data-c="${esc(c.id)}"><span class="ch-ava">${c.avatar ? `<img src="${esc(c.avatar)}" alt="">` : esc(String(c.name || '?').slice(0, 1).toUpperCase())}</span><span class="ch-mid"><b data-no-i18n>${esc(c.name)}</b><span class="ch-last" data-no-i18n>${c.lastFromShop ? `<i>${T('Bạn')}:</i> ` : ''}${esc(c.last || '')}</span></span><span class="ch-r"><small>${fmtTs(c.ts)}</small>${c.unread ? `<em>${c.unread}</em>` : !c.lastFromShop ? '<em class="w">!</em>' : ''}</span></button>`).join('') : `<div class="empty">${f === 'todo' ? T('Đã trả lời hết khách rồi 🎉') : T('Chưa có cuộc trò chuyện nào')}</div>`;
+    }
+    async function loadList(silent) {
+      const r = await api('/api/cskh/chats?' + new URLSearchParams({ shop: C.shop })).catch((e) => ({ error: e.message, conversations: [] }));
+      if (r.error && !r.conversations.length) {
+        $('#chConvs').innerHTML = '';
+        const perm = /permission|not_allow|forbidden|access|api_not|invalid_api|not_found/i.test(r.error);
+        body.querySelector('.ch').classList.add('noperm');
+        if (!perm) { $('#chMain').innerHTML = `<div class="ch-perm"><h3>⚠️ ${T('Chưa tải được tin nhắn')}</h3><p>${T('Shopee báo')}: <code>${esc(r.error)}</code></p><p class="hint">${T('Thử tải lại trang sau ít phút. Nếu vẫn lỗi, vào trang Kết nối xem shop có cần đăng nhập lại không.')}</p></div>`; stop(); return; }
+        $('#chMain').innerHTML = `<div class="ch-perm"><h3>🔒 ${T('App chưa đọc được tin nhắn Shopee')}</h3><p>${T('Shopee báo')}: <code>${esc(r.error)}</code></p>
+          <p>${T('Tin nhắn dùng nhóm API "Seller Chat" mà Shopee chỉ mở cho một số app. Cách xin quyền:')}</p>
+          <ol><li>${T('Vào open.shopee.com → App List → PWH Phong TMDT.')}</li><li>${T('Bấm "Need an API this App can\'t call?" cạnh mục Available APIs.')}</li><li>${T('Chọn nhóm Seller Chat (sellerchat), lý do: "Trả lời tin nhắn khách hàng của shop Pet\'s Warehouse từ hệ thống nội bộ".')}</li><li>${T('Khi Shopee duyệt, quay lại trang này là dùng được, không cần sửa gì thêm.')}</li></ol>
+          <p class="hint">${T('Trong lúc chờ, tab ⭐ Đánh giá vẫn trả lời khách được.')}</p></div>`;
+        stop(); return;
+      }
+      convs = r.conversations; drawList();
+      if (!silent && C.conv) { const c = convs.find((x) => x.id === C.conv.id); if (c) openConv(c); }
+    }
+    async function openConv(c) {
+      if (!c) return; C.conv = c; drawList();
+      const main = $('#chMain');
+      main.innerHTML = `<div class="ch-head"><b data-no-i18n>${esc(c.name)}</b><small>${esc(S.me.shops.find((s) => s.id === c.shop)?.name || '')}</small></div><div class="ch-msgs" id="chMsgs"><div class="loading">Đang tải…</div></div>
+        <div class="ch-quick" id="chQuick">${QUICK.map((t, i) => `<button data-q="${i}" title="${esc(t)}" data-no-i18n>${esc(t.slice(0, 34))}…</button>`).join('')}</div>
+        <div class="ch-compose"><textarea id="chTxt" rows="2" data-no-i18n placeholder="${T('Nhập tin nhắn… (Enter để gửi, Shift + Enter xuống dòng)')}"></textarea><div class="ch-btns"><button class="btn ghost sm" id="chAi" type="button">🐶 ${T('Gợi ý trả lời')}</button><button class="btn" id="chSend" type="button">${T('Gửi')} ➤</button></div></div>`;
+      let msgs = [];
+      const drawMsgs = () => {
+        const box = $('#chMsgs'); if (!box) return;
+        box.innerHTML = msgs.length ? msgs.map((m) => `<div class="ch-msg ${m.fromShop ? 'me' : ''}"><div class="ch-bub" data-no-i18n>${m.image ? `<img src="${esc(m.image)}" alt="" loading="lazy">` : ''}${esc(m.text || (m.sticker ? '[sticker]' : m.item ? `🛍️ ${m.item.name || '#' + m.item.id}` : m.order ? `📦 ${m.order}` : m.type && m.type !== 'text' ? `[${m.type}]` : ''))}</div><small>${fmtTs(m.ts)}</small></div>`).join('') : `<div class="empty">${T('Chưa có tin nhắn')}</div>`;
+        box.scrollTop = box.scrollHeight;
+      };
+      const r = await api('/api/cskh/messages?' + new URLSearchParams({ shop: c.shop, id: c.id })).catch((e) => ({ error: e.message }));
+      if (r.error) { $('#chMsgs').innerHTML = `<div class="empty">⚠️ ${esc(r.error)}</div>`; return; }
+      msgs = r.messages || []; c.unread = 0; drawList(); drawMsgs();
+      const txt = $('#chTxt');
+      $('#chQuick').onclick = (e) => { const b = e.target.closest('[data-q]'); if (b) { txt.value = QUICK[+b.dataset.q]; txt.focus(); } };
+      $('#chAi').onclick = async () => {
+        const btn = $('#chAi'); btn.disabled = true; btn.textContent = T('Đang soạn…');
+        const lastBuyer = [...msgs].reverse().find((m) => !m.fromShop);
+        const d = await api('/api/cskh/draft', { method: 'POST', body: JSON.stringify({ kind: 'chat', text: lastBuyer?.text || c.last || '', history: msgs.map((m) => ({ fromShop: m.fromShop, text: m.text })) }) }).catch((e) => ({ error: e.message }));
+        btn.disabled = false; btn.textContent = '🐶 ' + T('Gợi ý trả lời');
+        if (d.text) { txt.value = d.text; txt.focus(); } else toast(d.error || T('Chưa soạn được'));
+      };
+      const sendNow = async () => {
+        const t = txt.value.trim(); if (!t) return;
+        const btn = $('#chSend'); btn.disabled = true;
+        const res = await api('/api/cskh/send', { method: 'POST', body: JSON.stringify({ shop: c.shop, id: c.id, to_id: c.to_id, text: t }) }).catch((e) => ({ error: e.message }));
+        btn.disabled = false;
+        if (res.error) { toast('⚠️ ' + res.error); return; }
+        msgs.push({ id: 'tmp' + Date.now(), fromShop: true, type: 'text', text: t, ts: Date.now() + 7 * 3600e3 });
+        c.last = t; c.lastFromShop = true; c.ts = Date.now() + 7 * 3600e3; txt.value = ''; drawMsgs(); drawList();
+        toast(res.demo ? T('Đã gửi (tin mẫu, không gửi cho khách thật)') : T('Đã gửi cho khách ✓'));
+      };
+      $('#chSend').onclick = sendNow;
+      txt.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendNow(); } };
+    }
+    loadList();
+    timer = setInterval(() => { if (!document.getElementById('chConvs')) { stop(); return; } loadList(true); }, 25000);
+  }
+  // ---------- đánh giá ----------
+  function renderReviews() {
+    const body = $('#csBody');
+    const L0 = () => cc.reviews.filter((r) => C.shop === 'all' || r.shop === C.shop);
+    const FL = { todo: ['Chưa trả lời', (r) => !r.answered], bad: ['1–2 sao', (r) => r.stars <= 2], mid: ['3 sao', (r) => r.stars === 3], good: ['4–5 sao', (r) => r.stars >= 4], all: ['Tất cả', () => true] };
+    body.innerHTML = `${S.me.sample ? `<div class="banner">🧪 ${T('Đang dùng đánh giá mẫu: câu trả lời không gửi lên Shopee.')}</div>` : ''}
+      <div class="row" style="margin-bottom:12px;gap:8px"><div class="tabs" id="rvF">${Object.entries(FL).map(([k, [l, fn]]) => `<button data-f="${k}" class="${C.rvFilter === k ? 'on' : ''}">${l}<span class="c">${nf(L0().filter(fn).length)}</span></button>`).join('')}</div><span style="flex:1"></span>${S.me.sample ? '' : `<button class="btn ghost sm" id="rvRefresh">↻ ${T('Tải đánh giá mới')}</button>`}</div>
+      <div id="rvList" class="rv-list"></div><div class="pager" id="rvPager"></div>`;
+    let page = 1; const SIZE = 30;
+    $('#rvF').onclick = (e) => { const b = e.target.closest('[data-f]'); if (!b) return; C.rvFilter = b.dataset.f; page = 1; $('#rvF').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); draw(); };
+    if ($('#rvRefresh')) $('#rvRefresh').onclick = async () => { const b = $('#rvRefresh'); b.disabled = true; const r = await api('/api/cskh/review-refresh', { method: 'POST', body: '{}' }).catch((e) => ({ error: e.message })); b.disabled = false; if (r.error) toast('⚠️ ' + r.error); else { toast(T('Đã tải đánh giá mới')); const n = await api('/api/cskh'); cc.reviews = n.reviews; renderReviews(); } };
+    $('#rvPager').onclick = (e) => { const b = e.target.closest('[data-pg]'); if (b) { page = +b.dataset.pg; draw(); } };
+    function draw() {
+      const L = L0().filter(FL[C.rvFilter][1]).sort((a, b) => (a.answered - b.answered) || (C.rvFilter === 'todo' ? a.stars - b.stars : 0) || String(b.time || b.date).localeCompare(String(a.time || a.date)));
+      const pages = Math.max(1, Math.ceil(L.length / SIZE)); if (page > pages) page = pages;
+      $('#rvList').innerHTML = L.length ? L.slice((page - 1) * SIZE, page * SIZE).map((r) => `<div class="rv ${r.stars <= 2 ? 'bad' : ''}" data-id="${esc(r.id)}">
+          <div class="rv-top"><span class="rv-stars">${'★'.repeat(r.stars)}<i>${'★'.repeat(5 - r.stars)}</i></span><b data-no-i18n>${esc(r.product)}</b><span class="muted">· <span data-no-i18n>${esc(r.buyer || '')}</span> · ${esc(r.time || r.date)}${r.orderId ? ` · ${esc(r.orderId)}` : ''}</span><span style="flex:1"></span>${r.answered ? `<span class="tag g">${T('Đã trả lời')}</span>` : r.stars <= 2 ? `<span class="tag r">${T('Cần xử lý gấp')}</span>` : `<span class="tag n">${T('Chưa trả lời')}</span>`}</div>
+          <div class="rv-text" data-no-i18n>${esc(r.text) || `<span class="muted">${T('(Khách không viết nội dung)')}</span>`}</div>
+          ${r.media?.length ? `<div class="rv-media">${r.media.map((u) => `<img src="${esc(u)}" alt="" loading="lazy">`).join('')}</div>` : ''}
+          ${r.answered ? `<div class="rv-reply"><b>${T('Shop trả lời')}:</b> <span data-no-i18n>${esc(r.reply || '')}</span></div>` : `<div class="rv-box"><textarea rows="2" data-no-i18n placeholder="${T('Viết câu trả lời cho khách…')}"></textarea><div class="ch-btns"><button class="btn ghost sm" data-ai>🐶 ${T('Gợi ý trả lời')}</button><button class="btn sm" data-send>${T('Gửi trả lời')}</button></div></div>`}
+        </div>`).join('') : `<div class="empty">${T('Không có đánh giá nào')} 🎉</div>`;
+      $('#rvPager').innerHTML = `${nf(L.length)} ${T('đánh giá')} · ${T('trang')} ${page}/${pages} ${page > 1 ? `<button class="btn ghost sm" data-pg="${page - 1}">←</button>` : ''}${page < pages ? `<button class="btn ghost sm" data-pg="${page + 1}">→</button>` : ''}`;
+    }
+    $('#rvList').onclick = async (e) => {
+      const card = e.target.closest('.rv'); if (!card) return;
+      const r = cc.reviews.find((x) => String(x.id) === card.dataset.id); if (!r) return;
+      const ta = card.querySelector('textarea');
+      if (e.target.closest('[data-ai]')) {
+        const b = e.target.closest('[data-ai]'); b.disabled = true; b.textContent = T('Đang soạn…');
+        const d = await api('/api/cskh/draft', { method: 'POST', body: JSON.stringify({ kind: 'review', text: r.text, stars: r.stars, product: r.product }) }).catch((er) => ({ error: er.message }));
+        b.disabled = false; b.textContent = '🐶 ' + T('Gợi ý trả lời');
+        if (d.text) { ta.value = d.text; ta.focus(); } else toast(d.error || T('Chưa soạn được'));
+      }
+      if (e.target.closest('[data-send]')) {
+        const t = ta.value.trim(); if (!t) { ta.focus(); return; }
+        const b = e.target.closest('[data-send]'); b.disabled = true;
+        const res = await api('/api/cskh/review-reply', { method: 'POST', body: JSON.stringify({ shop: r.shop, id: r.id, text: t }) }).catch((er) => ({ error: er.message }));
+        b.disabled = false;
+        if (res.error) { toast('⚠️ ' + res.error); return; }
+        r.answered = true; r.reply = t; draw();
+        toast(res.demo ? T('Đã lưu (đánh giá mẫu, không gửi lên Shopee)') : T('Đã trả lời đánh giá trên Shopee ✓'));
+      }
+    };
+    draw();
+  }
+  render();
 }
+
 
 boot();

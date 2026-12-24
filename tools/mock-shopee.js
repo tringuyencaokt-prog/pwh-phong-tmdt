@@ -27,7 +27,7 @@ function orders() {
       if (st === 'READY_TO_SHIP' && age > 3) st = 'COMPLETED';
       const it = ITEMS[(day + k) % 3];
       const md = it.has_model ? it.models[(day + k) % 2] : null;
-      out.push({ order_sn: `MOCK${String(day).padStart(3, '0')}${k}`, order_status: st, create_time: ct, update_time: ct + 3600, buyer_username: `buyer${(day * 7 + k) % 90}`, total_amount: (md || it).price,
+      out.push({ order_sn: `MOCK${String(day).padStart(3, '0')}${k}`, order_status: st, create_time: ct, update_time: ct + 3600, buyer_username: `buyer${(day * 7 + k) % 90}`, total_amount: (md || it).price, shipping_carrier: ['SPX Express', 'Giao Hàng Nhanh', 'J&T Express'][(day + k) % 3], payment_method: (day + k) % 3 === 0 ? 'Cash on Delivery' : 'ShopeePay', cod: (day + k) % 3 === 0,
         item_list: [{ item_id: it.item_id, item_name: it.item_name, item_sku: it.item_sku || '', model_id: md ? md.model_id : 0, model_name: md ? md.name : '', model_sku: md ? md.model_sku : '', model_quantity_purchased: 1 + ((day + k) % 2), model_original_price: (md || it).price, model_discounted_price: Math.round((md || it).price * 0.95) }] });
     }
   }
@@ -60,10 +60,29 @@ http.createServer(async (req, res) => {
   if (p === '/api/v2/product/get_item_list') return send(res, 200, { response: { item: ITEMS.map((i) => ({ item_id: i.item_id, item_status: 'NORMAL' })), has_next_page: false, total_count: ITEMS.length } });
   if (p === '/api/v2/product/get_item_base_info') return send(res, 200, { response: { item_list: q.item_id_list.split(',').map(Number).map((id) => ITEMS.find((i) => i.item_id === id)).filter(Boolean).map((i) => ({ item_id: i.item_id, item_name: i.item_name, item_sku: i.item_sku || '', has_model: i.has_model, price_info: i.has_model ? undefined : [{ current_price: i.price }], stock_info_v2: i.has_model ? undefined : { summary_info: { total_available_stock: i.stock } } })) } });
   if (p === '/api/v2/product/get_model_list') { const it = ITEMS.find((i) => i.item_id === Number(q.item_id)); return send(res, 200, { response: { tier_variation: [{ name: 'Loại', option_list: it.models.map((m) => ({ option: m.name })) }], model: it.models.map((m, k) => ({ model_id: m.model_id, model_sku: m.model_sku, tier_index: [k], price_info: [{ current_price: m.price }], stock_info_v2: { summary_info: { total_available_stock: m.stock } } })) } }); }
-  if (p === '/api/v2/ads/get_all_cpc_ads_hourly_performance') return send(res, 200, { response: Array.from({ length: 24 }, (_, h) => ({ hour: h, date: q.performance_date, expense: h >= 8 && h <= 22 ? 3000 + h * 200 : 0, broad_gmv: h >= 8 && h <= 22 ? 20000 + h * 1500 : 0 })) });
+  if (p === '/api/v2/ads/get_all_cpc_ads_hourly_performance') {
+    const [dd, mm, yy] = q.performance_date.split('-').map(Number); if (Date.now() - Date.UTC(yy, mm - 1, dd) > 31 * 864e5) return err(res, 'ads.performance.error_date_too_old', 'hourly chỉ 30 ngày');
+    return send(res, 200, { response: Array.from({ length: 24 }, (_, h) => ({ hour: h, date: q.performance_date, expense: h >= 8 && h <= 22 ? 3000 + h * 200 + (dd % 5) * 300 : 0, broad_gmv: h >= 8 && h <= 22 ? 20000 + h * 1500 : 0, broad_order: h >= 8 && h <= 22 ? (h % 3 === 0 ? 1 : 0) : 0, clicks: 12, impression: 300 })) });
+  }
+  if (p === '/api/v2/ads/get_total_balance') return send(res, 200, { response: { data_timestamp: Math.floor(Date.now() / 1000), total_balance: 85000 } });
+  if (p === '/api/v2/product/get_comment') {
+    const all = Array.from({ length: 140 }, (_, i) => ({ comment_id: 9000 + i, comment: i % 9 === 0 ? 'Giao chậm, hộp bị móp' : i % 4 === 0 ? '' : 'Hàng tốt, Boss thích lắm', buyer_username: 'buyer' + (i % 90), order_sn: `MOCK${String(300 - i).padStart(3, '0')}0`, item_id: 1001 + (i % 3), model_id: 0, rating_star: i % 9 === 0 ? 1 : i % 7 === 0 ? 3 : 5, create_time: Math.floor(Date.now() / 1000) - i * 7200, comment_reply: i % 3 === 0 && i % 9 ? { reply: 'Cảm ơn bạn ạ', create_time: Math.floor(Date.now() / 1000) - i * 7000 } : undefined, editable: 'EDITABLE' }));
+    const start = Number(q.cursor || 0), size = Number(q.page_size || 50);
+    return send(res, 200, { response: { item_comment_list: all.slice(start, start + size), more: start + size < all.length, next_cursor: String(start + size) } });
+  }
+  if (p === '/api/v2/product/reply_comment') return send(res, 200, { response: { result_list: body.comment_list.map((c) => ({ comment_id: c.comment_id })) } });
+  if (p === '/api/v2/sellerchat/get_conversation_list') {
+    if (process.env.MOCK_NO_CHAT) return err(res, 'error_permission', 'No permission to call this api.');
+    return send(res, 200, { response: { conversations: Array.from({ length: 8 }, (_, i) => ({ conversation_id: 7700 + i, to_id: 500 + i, to_name: 'khach_' + i, to_avatar: '', unread_count: i % 3 === 0 ? 2 : 0, last_message_timestamp: (Date.now() - i * 3600e3) * 1e6, latest_message_type: 'text', latest_message_content: { text: i % 2 ? 'Shop ơi còn hàng không ạ?' : 'Cảm ơn shop' }, latest_message_from_id: i % 2 ? 500 + i : SHOP })), page_result: { more: false } } });
+  }
+  if (p === '/api/v2/sellerchat/get_message') return send(res, 200, { response: { messages: [{ message_id: 'm1', from_id: 777, to_id: SHOP, message_type: 'text', content: { text: 'Shop ơi đơn của mình bao giờ giao?' }, created_timestamp: Math.floor(Date.now() / 1000) - 3600 }, { message_id: 'm2', from_id: SHOP, from_shop_id: SHOP, to_id: 777, message_type: 'text', content: { text: 'Dạ shop gửi rồi ạ' }, created_timestamp: Math.floor(Date.now() / 1000) - 3000 }], page_result: {} } });
+  if (p === '/api/v2/sellerchat/send_message') { if (!body.content?.text) return err(res, 'error_param', 'trống'); return send(res, 200, { response: { message_id: 'new' + Date.now(), to_id: body.to_id } }); }
+  if (p === '/api/v2/sellerchat/read_conversation') return send(res, 200, { response: {} });
   if (p === '/api/v2/ads/get_all_cpc_ads_daily_performance') {
     const [d1, m1, y1] = q.start_date.split('-').map(Number), [d2, m2, y2] = q.end_date.split('-').map(Number);
-    const list = []; for (let t = Date.UTC(y1, m1 - 1, d1); t <= Date.UTC(y2, m2 - 1, d2); t += 864e5) { const d = new Date(t).toISOString().slice(0, 10).split('-').reverse().join('-'); list.push({ date: d, expense: 52000, broad_gmv: 380000 }); }
+    if (Date.now() - Date.UTC(y1, m1 - 1, d1) > 182 * 864e5) return err(res, 'ads.performance.error_date_too_old', "The date can't be earlier than 6 months ago.");
+    if (Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1) > 30 * 864e5) return err(res, 'ads.performance.error_date_range_too_long', 'too long');
+    const list = []; for (let t = Date.UTC(y1, m1 - 1, d1); t <= Date.UTC(y2, m2 - 1, d2); t += 864e5) { const d = new Date(t).toISOString().slice(0, 10).split('-').reverse().join('-'); list.push({ date: d, expense: 52000, broad_gmv: 380000, broad_order: 3, clicks: 200, impression: 5000 }); }
     return send(res, 200, { response: list });
   }
   if (p === '/api/v2/payment/get_escrow_list') {
