@@ -10,6 +10,7 @@ const A = require('./lib/agents');
 const TR = require('./lib/translate');
 const CS = require('./lib/cskh');
 const OP = require('./lib/orderops');
+const NT = require('./lib/notify');
 const { localize } = require('./lib/i18n');
 const store = require('./lib/store');
 const SP = require('./lib/shopee');
@@ -73,6 +74,7 @@ const API = {
   'GET /api/top': (q) => D.topProducts(q),
   'GET /api/orders': (q) => D.ordersList({ ...q, page: +q.page || 1 }),
   'GET /api/ads': (q) => D.adsView(q),
+  'GET /api/notify': (q) => NT.pulse(q),
   'GET /api/ads/hourly': (q) => D.adsHourly(q),
   'GET /api/inventory': () => D.inventory(),
   'GET /api/market': () => D.market(),
@@ -183,7 +185,7 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/api/')) {
       const key = `${req.method} ${p}`;
       // đánh giá thật của khách giữ nguyên chữ, không tự dịch
-      if (API[key]) { const out = API[key](q, user, lang); return send(res, 200, key === 'GET /api/cskh' && out.live ? out : localize(out, lang)); }
+      if (API[key]) { const out = await API[key](q, user, lang); return send(res, 200, (key === 'GET /api/cskh' && out.live) || key === 'GET /api/notify' ? out : localize(out, lang)); }
       const m = p.match(/^\/api\/agents\/([\w-]+)(?:\/(chat|run|clear))?$/);
       if (m) {
         const [, id, action] = m;

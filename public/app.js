@@ -83,6 +83,7 @@ async function boot() {
   await loadAgents();
   window.addEventListener('hashchange', route);
   route();
+  startDuck();
   setInterval(loadAgents, 20e3);
 }
 async function loadAgents() {
@@ -560,6 +561,8 @@ async function pageOrders(el) {
     <div class="pager" id="oPager"></div></section>`;
   let last = null;
   const SEL = new Map(); // id → dòng đơn
+  const onNew = () => { if (!document.getElementById('oTbl')) { window.removeEventListener('pwh:neworders', onNew); return; } if (!SEL.size) load(); };
+  window.addEventListener('pwh:neworders', onNew);
   $('#oShop').value = O.shop; $('#oSort').value = O.sort;
   $('#oShop').onchange = (e) => { O.shop = e.target.value; O.page = 1; save(); load(); };
   $('#oSort').onchange = (e) => { O.sort = e.target.value; O.page = 1; save(); load(); };
@@ -1488,6 +1491,100 @@ function toast(msg) {
   if (!t) { t = document.createElement('div'); t.id = 'toast'; document.body.appendChild(t); }
   t.textContent = msg; t.classList.add('on');
   clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 3800);
+}
+
+// ================= 🦆 THÔNG BÁO ĐƠN MỚI / TIN NHẮN MỚI =================
+const DUCK = { ctx: null, timer: null, badge: 0, baseTitle: document.title };
+const duckOn = () => { try { return localStorage.getItem('pwh_duck') !== 'off'; } catch (e) { return true; } };
+const lsGet = (k) => { try { return Number(localStorage.getItem(k)) || 0; } catch (e) { return 0; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, String(v)); } catch (e) { /* bỏ qua */ } };
+function duckCtx() {
+  if (!DUCK.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; DUCK.ctx = new AC(); }
+  if (DUCK.ctx.state === 'suspended') DUCK.ctx.resume().catch(() => {});
+  return DUCK.ctx;
+}
+// Tiếng vịt "quạc" tổng hợp bằng Web Audio: sóng răng cưa giọng mũi + 2 dải cộng hưởng + rung khàn
+function quackAt(ctx, t, pitch = 1) {
+  const dur = 0.2, f0 = 300 * pitch;
+  const out = ctx.createGain(); out.gain.value = 0.55; out.connect(ctx.destination);
+  const env = ctx.createGain(); env.connect(out);
+  env.gain.setValueAtTime(0.0001, t);
+  env.gain.exponentialRampToValueAtTime(1, t + 0.018);
+  env.gain.setValueAtTime(1, t + dur * 0.5);
+  env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  const osc = ctx.createOscillator(); osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(f0 * 0.92, t);
+  osc.frequency.linearRampToValueAtTime(f0 * 1.06, t + 0.035);
+  osc.frequency.exponentialRampToValueAtTime(f0 * 0.68, t + dur);
+  const rasp = ctx.createGain(); rasp.gain.value = 0.65;
+  const lfo = ctx.createOscillator(); lfo.type = 'square'; lfo.frequency.value = 62;
+  const lfoAmt = ctx.createGain(); lfoAmt.gain.value = 0.35; lfo.connect(lfoAmt); lfoAmt.connect(rasp.gain);
+  osc.connect(rasp);
+  const f1 = ctx.createBiquadFilter(); f1.type = 'bandpass'; f1.Q.value = 3.5;
+  f1.frequency.setValueAtTime(950 * pitch, t); f1.frequency.linearRampToValueAtTime(1350 * pitch, t + 0.05); f1.frequency.linearRampToValueAtTime(820 * pitch, t + dur);
+  const f2 = ctx.createBiquadFilter(); f2.type = 'bandpass'; f2.Q.value = 5; f2.frequency.value = 2500 * pitch;
+  const g2 = ctx.createGain(); g2.gain.value = 0.45;
+  const body = ctx.createBiquadFilter(); body.type = 'lowpass'; body.frequency.value = 600; const gb = ctx.createGain(); gb.gain.value = 0.25;
+  rasp.connect(f1); f1.connect(env); rasp.connect(f2); f2.connect(g2); g2.connect(env); rasp.connect(body); body.connect(gb); gb.connect(env);
+  [osc, lfo].forEach((o) => { o.start(t); o.stop(t + dur + 0.02); });
+}
+// đơn mới: "quạc quạc" · tin nhắn mới: "quạc" cao giọng
+function quack(kind = 'order') {
+  const ctx = duckCtx(); if (!ctx) return;
+  const t = ctx.currentTime + 0.03;
+  if (kind === 'order') { quackAt(ctx, t, 1); quackAt(ctx, t + 0.27, 0.94); }
+  else quackAt(ctx, t, 1.18);
+}
+// trình duyệt chỉ cho phát âm thanh sau khi người dùng bấm vào trang ít nhất 1 lần
+['pointerdown', 'keydown'].forEach((ev) => window.addEventListener(ev, () => { if (duckOn()) duckCtx(); }, { once: true, capture: true }));
+function setBadge(n) {
+  DUCK.badge = n;
+  document.title = (n ? `(${n}) 🦆 ` : '') + DUCK.baseTitle;
+  const b = $('#duckBtn'); if (b) b.dataset.n = n || '';
+}
+window.addEventListener('focus', () => setBadge(0));
+function duckCard(html, href) {
+  let box = $('#ntf'); if (!box) { box = document.createElement('div'); box.id = 'ntf'; document.body.appendChild(box); }
+  const c = document.createElement('a'); c.className = 'ntf-card'; c.href = href; c.innerHTML = html;
+  c.onclick = () => { c.remove(); setBadge(0); };
+  box.prepend(c);
+  while (box.children.length > 4) box.lastChild.remove();
+  setTimeout(() => { c.classList.add('out'); setTimeout(() => c.remove(), 400); }, 12e3);
+}
+function renderDuckBtn() {
+  let b = $('#duckBtn');
+  if (!b) { b = document.createElement('button'); b.id = 'duckBtn'; b.type = 'button'; b.className = 'pill duck'; $('#aiPill').after(b); }
+  const on = duckOn();
+  b.classList.toggle('off', !on);
+  b.innerHTML = `🦆 <span>${on ? T('Âm báo: bật') : T('Âm báo: tắt')}</span>`;
+  b.title = on ? T('Vịt kêu khi có đơn mới hoặc tin nhắn mới của khách. Bấm để tắt.') : T('Bấm để bật tiếng vịt kêu khi có đơn mới hoặc tin nhắn mới.');
+  b.onclick = () => { lsSet('pwh_duck', on ? 'off' : 'on'); renderDuckBtn(); if (!on) { quack('order'); toast(T('🦆 Đã bật âm báo đơn mới và tin nhắn mới')); } else toast(T('Đã tắt âm báo')); };
+}
+async function duckPoll() {
+  let d; try { d = await api('/api/notify?' + new URLSearchParams({ o: lsGet('pwh_nt_o'), c: lsGet('pwh_nt_c') })); } catch (e) { return; }
+  if (!d.live) return;
+  const first = !lsGet('pwh_nt_o');
+  // các tab cùng dùng chung mốc, tab nào thấy trước thì báo, tab khác không kêu lặp lại
+  const newO = !first && d.orders.cursor > lsGet('pwh_nt_o') ? d.orders.total : 0;
+  const newC = lsGet('pwh_nt_c') && d.chats.cursor > lsGet('pwh_nt_c') ? d.chats.items.length : 0;
+  if (d.orders.cursor > lsGet('pwh_nt_o')) lsSet('pwh_nt_o', d.orders.cursor);
+  if (d.chats.cursor > lsGet('pwh_nt_c') || !lsGet('pwh_nt_c')) lsSet('pwh_nt_c', d.chats.cursor || 1);
+  if (!newO && !newC) return;
+  if (newO) {
+    const it = d.orders.items;
+    duckCard(`<b>🦆 ${nf(newO)} ${T('đơn mới')}</b><span data-no-i18n>${it.slice(0, 3).map((x) => `${esc(x.id)} · ${nf(x.revenue)}đ · ${nf(x.qty)} SP`).join('<br>')}${newO > 3 ? '<br>…' : ''}</span>`, '#/orders');
+  }
+  if (newC) {
+    d.chats.items.slice(0, 3).forEach((x) => duckCard(`<b>🦆 ${T('Tin nhắn mới')} · <span data-no-i18n>${esc(x.name)}</span></b><span data-no-i18n>${esc(x.last || '…')}</span>`, '#/cskh'));
+  }
+  if (!document.hasFocus()) setBadge(DUCK.badge + newO + newC);
+  if (duckOn()) { quack(newO ? 'order' : 'chat'); if (newO && newC) setTimeout(() => quack('chat'), 750); }
+  if (newO && location.hash.startsWith('#/orders')) window.dispatchEvent(new Event('pwh:neworders'));
+}
+function startDuck() {
+  renderDuckBtn();
+  duckPoll();
+  clearInterval(DUCK.timer); DUCK.timer = setInterval(duckPoll, 30e3);
 }
 
 // ================= BẢO VỆ (nhật ký ra vào) =================

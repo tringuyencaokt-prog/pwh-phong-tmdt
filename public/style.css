@@ -542,3 +542,15 @@ table.ot tr.skip td { opacity: .55; }
 .md-body .fd-lbl { display: flex; flex-direction: column; font-size: 12.5px; font-weight: 600; color: var(--muted); }
 .md-ids { color: #6b4b4e; font-size: 11.5px; margin-top: 2px; }
 .md-err li { margin-bottom: 6px; }
+/* ---------- 🦆 âm báo ---------- */
+.pill.duck { cursor: pointer; border: 1px solid #f3d27a; background: #fff8e1; color: #8a5b00; font: inherit; font-size: 12.5px; position: relative; }
+.pill.duck.off { background: #f4f3f8; border-color: var(--line); color: var(--muted); }
+.pill.duck.off::after { content: ''; position: absolute; left: 10px; top: 50%; width: 18px; height: 2px; background: #c0392b; transform: rotate(-35deg); }
+.pill.duck[data-n]:not([data-n=""])::before { content: attr(data-n); position: absolute; top: -6px; right: -6px; background: #e5484d; color: #fff; border-radius: 999px; font-size: 10.5px; font-weight: 700; padding: 0 5px; line-height: 16px; }
+#ntf { position: fixed; right: 16px; bottom: 16px; z-index: 80; display: flex; flex-direction: column; gap: 8px; width: min(340px, calc(100vw - 32px)); }
+.ntf-card { display: flex; flex-direction: column; gap: 3px; background: #fff; border: 1.5px solid #f3d27a; border-left: 5px solid #f5b82e; border-radius: 14px; padding: 10px 14px; box-shadow: 0 10px 30px rgba(31, 27, 58, .18); color: var(--ink); text-decoration: none; font-size: 12.5px; line-height: 1.45; animation: ntfIn .35s ease; transition: opacity .4s, transform .4s; }
+.ntf-card b { font-size: 13.5px; color: #8a5b00; }
+.ntf-card > span { color: var(--muted); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+.ntf-card:hover { border-color: var(--purple); }
+.ntf-card.out { opacity: 0; transform: translateX(20px); }
+@keyframes ntfIn { from { opacity: 0; transform: translateY(14px) scale(.96); } to { opacity: 1; transform: none; } }

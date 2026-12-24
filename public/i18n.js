@@ -11,6 +11,14 @@
 
   // khớp nguyên cả đoạn chữ
   const EXACT = {
+    "Âm báo: bật": "Alerts: on",
+    "Âm báo: tắt": "Alerts: off",
+    "Vịt kêu khi có đơn mới hoặc tin nhắn mới của khách. Bấm để tắt.": "The duck quacks on new orders or new customer messages. Click to mute.",
+    "Bấm để bật tiếng vịt kêu khi có đơn mới hoặc tin nhắn mới.": "Click to turn on the duck quack for new orders or new messages.",
+    "🦆 Đã bật âm báo đơn mới và tin nhắn mới": "🦆 Alerts on for new orders and new messages",
+    "Đã tắt âm báo": "Alerts muted",
+    "đơn mới": "new orders",
+    "Tin nhắn mới": "New message",
     "Chỉ in được phiếu cho đơn \"Đã chuẩn bị\" (chưa giao cho đơn vị vận chuyển)": "Labels can only be printed for \"Arranged\" orders (not yet handed to the carrier)",
     "đơn không ở trạng thái \"Đã chuẩn bị\" (chưa chuẩn bị, đã giao cho đơn vị vận chuyển hoặc đã hủy).": "orders not in \"Arranged\" status (not arranged, already handed to the carrier, or cancelled).",
     "Đơn đã giao cho đơn vị vận chuyển, Shopee không cho in lại phiếu": "Already handed to the carrier, Shopee does not allow reprinting the label",

@@ -6,6 +6,7 @@ const http = require('http');
 const crypto = require('crypto');
 const PID = 1001, KEY = 'testkey', SHOP = 123456;
 const SHIPPED = new Set();
+const EXTRA = []; const EXTRA_CHAT = []; const MOCK_START = Date.now();
 const TOK = { access: 'AT-' + Date.now(), refresh: 'RT-' + Date.now() };
 const sign = (b) => crypto.createHmac('sha256', KEY).update(b).digest('hex');
 const ITEMS = [
@@ -32,13 +33,19 @@ function orders() {
         item_list: [{ item_id: it.item_id, item_name: it.item_name, item_sku: it.item_sku || '', model_id: md ? md.model_id : 0, model_name: md ? md.name : '', model_sku: md ? md.model_sku : '', model_quantity_purchased: 1 + ((day + k) % 2), model_original_price: (md || it).price, model_discounted_price: Math.round((md || it).price * 0.95) }] });
     }
   }
-  return out;
+  return out.concat(EXTRA);
 }
 const send = (res, code, obj, headers = {}) => { res.writeHead(code, { 'content-type': 'application/json', ...headers }); res.end(JSON.stringify(obj)); };
 const err = (res, e, m) => send(res, 200, { error: e, message: m, request_id: 'mock' });
 http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x'); const q = Object.fromEntries(u.searchParams); const p = u.pathname;
   let body = ''; for await (const c of req) body += c; body = body ? JSON.parse(body) : {};
+  if (p === '/mock/push') {
+    const nowS = Math.floor(Date.now() / 1000);
+    if (q.kind === 'chat') EXTRA_CHAT.unshift({ conversation_id: 9900 + EXTRA_CHAT.length, to_id: 990 + EXTRA_CHAT.length, to_name: 'khach_moi_' + EXTRA_CHAT.length, to_avatar: '', unread_count: 1, last_message_timestamp: Date.now() * 1e6, latest_message_type: 'text', latest_message_content: { text: 'Shop ơi pate này mix vị được không ạ?' }, latest_message_from_id: 990 + EXTRA_CHAT.length });
+    else EXTRA.push({ order_sn: 'NEW' + nowS, order_status: 'READY_TO_SHIP', create_time: nowS - 5, update_time: nowS, buyer_username: 'khach_moi', total_amount: 146020, shipping_carrier: 'SPX Express', payment_method: 'ShopeePay', cod: false, item_list: [{ item_id: 1, item_name: 'Pate Snappy Tom', item_sku: 'PATE-01', model_id: 0, model_name: '', model_sku: '', model_quantity_purchased: 2, model_original_price: 73010, model_discounted_price: 73010 }] });
+    return send(res, 200, { ok: true, orders: EXTRA.length, chats: EXTRA_CHAT.length });
+  }
   if (Number(q.partner_id) !== PID) return err(res, 'error_param', 'partner_id sai');
   if (Math.abs(Date.now() / 1000 - Number(q.timestamp)) > 300) return err(res, 'error_param', 'timestamp hết hạn');
   const isPublic = p.startsWith('/api/v2/shop/auth_partner') || p.startsWith('/api/v2/auth/');
@@ -74,7 +81,7 @@ http.createServer(async (req, res) => {
   if (p === '/api/v2/product/reply_comment') return send(res, 200, { response: { result_list: body.comment_list.map((c) => ({ comment_id: c.comment_id })) } });
   if (p === '/api/v2/sellerchat/get_conversation_list') {
     if (process.env.MOCK_NO_CHAT) return err(res, 'error_permission', 'No permission to call this api.');
-    return send(res, 200, { response: { conversations: Array.from({ length: 8 }, (_, i) => ({ conversation_id: 7700 + i, to_id: 500 + i, to_name: 'khach_' + i, to_avatar: '', unread_count: i % 3 === 0 ? 2 : 0, last_message_timestamp: (Date.now() - i * 3600e3) * 1e6, latest_message_type: 'text', latest_message_content: { text: i % 2 ? 'Shop ơi còn hàng không ạ?' : 'Cảm ơn shop' }, latest_message_from_id: i % 2 ? 500 + i : 88001 })), page_result: { more: false } } });
+    { const base = EXTRA_CHAT.concat(Array.from({ length: 8 }, (_, i) => ({ conversation_id: 7700 + i, to_id: 500 + i, to_name: 'khach_' + i, to_avatar: '', unread_count: i % 3 === 0 ? 2 : 0, last_message_timestamp: (MOCK_START - i * 3600e3) * 1e6, latest_message_type: 'text', latest_message_content: { text: i % 2 ? 'Shop ơi còn hàng không ạ?' : 'Cảm ơn shop' }, latest_message_from_id: i % 2 ? 500 + i : 88001 }))); return send(res, 200, { response: { conversations: q.type === 'unread' ? base.filter((c) => c.unread_count > 0) : base, page_result: { more: false } } }); }
   }
   if (p === '/api/v2/sellerchat/get_message') return send(res, 200, { response: { messages: [{ message_id: 'm1', from_id: Number(q.conversation_id) - 7700 + 500, from_shop_id: SHOP, to_id: 88001, message_type: 'text', content: { text: 'Shop ơi đơn của mình bao giờ giao?' }, created_timestamp: Math.floor(Date.now() / 1000) - 3600 }, { message_id: 'm2', from_id: 88001, from_shop_id: SHOP, to_id: 777, message_type: 'text', content: { text: 'Dạ shop gửi rồi ạ' }, created_timestamp: Math.floor(Date.now() / 1000) - 3000 }], page_result: {} } });
   if (p === '/api/v2/sellerchat/send_message') { if (!body.content?.text) return err(res, 'error_param', 'trống'); return send(res, 200, { response: { message_id: 'new' + Date.now(), to_id: body.to_id } }); }
