@@ -1421,7 +1421,7 @@ async function pageCskh(el) {
         box.innerHTML = msgs.length ? msgs.map((m) => `<div class="ch-msg ${m.fromShop ? 'me' : ''}"><div class="ch-bub" data-no-i18n>${m.image ? `<img src="${esc(m.image)}" alt="" loading="lazy">` : ''}${esc(m.text || (m.sticker ? '[sticker]' : m.item ? `🛍️ ${m.item.name || '#' + m.item.id}` : m.order ? `📦 ${m.order}` : m.type && m.type !== 'text' ? `[${m.type}]` : ''))}</div><small>${fmtTs(m.ts)}</small></div>`).join('') : `<div class="empty">${T('Chưa có tin nhắn')}</div>`;
         box.scrollTop = box.scrollHeight;
       };
-      const r = await api('/api/cskh/messages?' + new URLSearchParams({ shop: c.shop, id: c.id })).catch((e) => ({ error: e.message }));
+      const r = await api('/api/cskh/messages?' + new URLSearchParams({ shop: c.shop, id: c.id, to_id: c.to_id })).catch((e) => ({ error: e.message }));
       if (r.error) { $('#chMsgs').innerHTML = `<div class="empty">⚠️ ${esc(r.error)}</div>`; return; }
       msgs = r.messages || []; c.unread = 0; drawList(); drawMsgs();
       const txt = $('#chTxt');
