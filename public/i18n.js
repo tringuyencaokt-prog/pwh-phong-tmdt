@@ -11,6 +11,13 @@
 
   // khớp nguyên cả đoạn chữ
   const EXACT = {
+    "Chỉ in được phiếu cho đơn \"Đã chuẩn bị\" (chưa giao cho đơn vị vận chuyển)": "Labels can only be printed for \"Arranged\" orders (not yet handed to the carrier)",
+    "đơn không ở trạng thái \"Đã chuẩn bị\" (chưa chuẩn bị, đã giao cho đơn vị vận chuyển hoặc đã hủy).": "orders not in \"Arranged\" status (not arranged, already handed to the carrier, or cancelled).",
+    "Đơn đã giao cho đơn vị vận chuyển, Shopee không cho in lại phiếu": "Already handed to the carrier, Shopee does not allow reprinting the label",
+    "Đơn đã hủy": "Order cancelled",
+    "Đơn chưa thanh toán": "Order unpaid",
+    "Đơn chưa chuẩn bị hàng: hãy bấm Chuẩn bị hàng trước": "Shipment not arranged: click Arrange shipment first",
+    "Shopee không cho tải chung các đơn này": "Shopee does not allow downloading these orders together",
     "Shop chưa kết nối": "Shop not connected",
     "Đơn này không có lựa chọn lấy hàng tận nơi": "This order has no carrier-pickup option",
     "Shopee không có địa chỉ lấy hàng cho đơn này": "Shopee has no pickup address for this order",

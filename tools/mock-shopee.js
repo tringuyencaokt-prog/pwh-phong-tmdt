@@ -85,7 +85,12 @@ http.createServer(async (req, res) => {
   if (p === '/api/v2/logistics/get_shipping_document_parameter') return send(res, 200, { response: { result_list: body.order_list.map((o) => ({ order_sn: o.order_sn, suggest_shipping_document_type: 'THERMAL_AIR_WAYBILL', selectable_shipping_document_type: ['THERMAL_AIR_WAYBILL', 'NORMAL_AIR_WAYBILL'] })) } });
   if (p === '/api/v2/logistics/create_shipping_document') return send(res, 200, { response: { result_list: body.order_list.map((o) => ({ order_sn: o.order_sn })) } });
   if (p === '/api/v2/logistics/get_shipping_document_result') return send(res, 200, { response: { result_list: body.order_list.map((o) => ({ order_sn: o.order_sn, status: 'READY' })) } });
-  if (p === '/api/v2/logistics/download_shipping_document') { const pdf = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 283 425]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF'); res.writeHead(200, { 'content-type': 'application/pdf' }); return res.end(pdf); }
+  if (p === '/api/v2/logistics/download_shipping_document') {
+    const m = Object.fromEntries(orders().map((o) => [o.order_sn, o])); const sns = body.order_list.map((o) => o.order_sn);
+    if ((process.env.MOCK_NO_TOGETHER && sns.length > 1) || new Set(sns.map((sn) => m[sn]?.shipping_carrier)).size > 1) return err(res, 'logistics.packages_can_not_download_together', `Packages can not download together. Detail: The first one can not download with ${sns[1]}`);
+    const { PDFDocument, StandardFonts } = require('pdf-lib');
+    return (async () => { const d = await PDFDocument.create(); const f = await d.embedFont(StandardFonts.Helvetica); sns.forEach((sn) => { const pg = d.addPage([298, 420]); pg.drawText('SHOPEE LABEL ' + sn, { x: 20, y: 380, size: 14, font: f }); }); res.writeHead(200, { 'content-type': 'application/pdf' }); res.end(Buffer.from(await d.save())); })();
+  }
   if (p === '/api/v2/sellerchat/read_conversation') return send(res, 200, { response: {} });
   if (p === '/api/v2/ads/get_all_cpc_ads_daily_performance') {
     const [d1, m1, y1] = q.start_date.split('-').map(Number), [d2, m2, y2] = q.end_date.split('-').map(Number);

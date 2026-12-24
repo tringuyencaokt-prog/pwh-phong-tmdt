@@ -715,13 +715,13 @@ async function pageOrders(el) {
       if (addr.length) { fillSlots(); mm.el.querySelector('#mAddr').onchange = fillSlots; mm.el.addEventListener('change', (e) => { if (e.target.name === 'mShip') mm.el.querySelector('#mPick').hidden = e.target.value !== 'pickup'; }); }
     },
     async label() {
-      const all = selRows(); const ok = all.filter((o) => o.ship === 'processed' || o.status === 'dang_giao');
-      if (!ok.length) { toast(T('Chỉ in được phiếu cho đơn đã chuẩn bị hàng (có mã vận đơn)')); return; }
+      const all = selRows(); const ok = all.filter((o) => o.ship === 'processed');
+      if (!ok.length) { toast(T('Chỉ in được phiếu cho đơn "Đã chuẩn bị" (chưa giao cho đơn vị vận chuyển)')); return; }
       if (ok.length > 100) { toast(T('Mỗi lần in tối đa 100 đơn')); return; }
       const m = openModal({ title: T('In phiếu giao hàng Shopee'), body: `<div class="loading">${T('Shopee đang tạo phiếu cho')} ${nf(ok.length)} ${T('đơn… (có thể mất vài chục giây)')}</div>` });
       const r = await api('/api/orders/labels', { method: 'POST', body: JSON.stringify({ orders: ok.map(refId) }) }).catch((e) => ({ error: e.message }));
       if (r.error) { m.el.querySelector('.md-body').innerHTML = `<div class="md-err">⚠️ <span data-no-i18n>${esc(r.error)}</span></div>`; return; }
-      m.el.querySelector('.md-body').innerHTML = `${r.files.length ? `<p>✅ ${T('Phiếu đã sẵn sàng, bấm để mở và in')}:</p><div class="md-files">${r.files.map((f, i) => `<a class="btn" href="${f.url}" target="_blank" rel="noopener">🖨 ${T('Mở phiếu')} ${r.files.length > 1 ? `${i + 1} ` : ''}(${nf(f.count)} ${T('đơn')})</a>`).join('')}</div>${all.length > ok.length ? `<p class="hint">${T('Bỏ qua')} ${nf(all.length - ok.length)} ${T('đơn chưa chuẩn bị hàng.')}</p>` : ''}` : ''}${resultList((r.errors || []).map((x) => ({ ...x, ok: false })))}`;
+      m.el.querySelector('.md-body').innerHTML = `${r.files.length ? `<p>✅ ${T('Phiếu đã sẵn sàng, bấm để mở và in')}:</p><div class="md-files">${r.files.map((f, i) => `<a class="btn" href="${f.url}" target="_blank" rel="noopener">🖨 ${T('Mở phiếu')} ${r.files.length > 1 ? `${i + 1} ` : ''}(${nf(f.count)} ${T('đơn')})</a>`).join('')}</div>${all.length > ok.length ? `<p class="hint">${T('Bỏ qua')} ${nf(all.length - ok.length)} ${T('đơn không ở trạng thái "Đã chuẩn bị" (chưa chuẩn bị, đã giao cho đơn vị vận chuyển hoặc đã hủy).')}</p>` : ''}` : ''}${resultList((r.errors || []).map((x) => ({ ...x, ok: false })))}`;
       if (r.files[0]) window.open(r.files[0].url, '_blank');
       load();
     },
