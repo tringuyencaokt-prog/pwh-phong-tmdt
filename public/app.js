@@ -484,6 +484,63 @@ function rangePreset(key, today) {
 }
 const PRESETS = [['today', 'Hôm nay'], ['yesterday', 'Hôm qua'], ['7d', '7 ngày qua'], ['30d', '30 ngày qua'], ['month', 'Tháng này'], ['lastMonth', 'Tháng trước'], ['90d', '90 ngày qua'], ['year', 'Từ đầu năm'], ['custom', 'Tùy chọn']];
 
+// ---------- Lịch tick chọn ngày ----------
+const isoD = (d) => d.toISOString().slice(0, 10);
+const addD = (x, n) => isoD(new Date(Date.parse(x + 'T00:00:00Z') + n * 864e5));
+function dayPicker({ title, today, min, softMin, selected, max = 120, incToday = false, onApply }) {
+  const sel = new Set(selected);
+  let anchor = null, preset = null;
+  let view = today.slice(0, 7); // tháng bên phải
+  const WD = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+  const monthAdd = (ym, n) => { const [y, m] = ym.split('-').map(Number); const d = new Date(Date.UTC(y, m - 1 + n, 1)); return isoD(d).slice(0, 7); };
+  const daysOf = (ym) => { const [y, m] = ym.split('-').map(Number); const n = new Date(Date.UTC(y, m, 0)).getUTCDate(); return [...Array(n).keys()].map((i) => `${ym}-${String(i + 1).padStart(2, '0')}`); };
+  const ok = (x) => x >= min && x <= today;
+  function month(ym) {
+    const ds = daysOf(ym); const lead = (new Date(ds[0] + 'T00:00:00Z').getUTCDay() + 6) % 7;
+    const valid = ds.filter(ok); const allOn = valid.length && valid.every((x) => sel.has(x));
+    return `<div class="dp-m"><button type="button" class="dp-mt ${allOn ? 'on' : ''}" data-month="${ym}" ${valid.length ? '' : 'disabled'} title="${T('Tick / bỏ tick cả tháng')}">${T('Tháng')} ${+ym.slice(5)}/${ym.slice(0, 4)}</button>
+      <div class="dp-g">${WD.map((w, i) => `<button type="button" class="dp-wd" data-wd="${i}" data-ym="${ym}" title="${T('Tick / bỏ tick thứ này trong tháng')}">${w}</button>`).join('')}${'<span></span>'.repeat(lead)}${ds.map((x) => `<button type="button" class="dp-d ${sel.has(x) ? 'on' : ''} ${x === today ? 'td' : ''} ${softMin && x < softMin ? 'soft' : ''}" data-d="${x}" ${ok(x) ? '' : 'disabled'}>${+x.slice(8)}</button>`).join('')}</div></div>`;
+  }
+  const PR = [['7', '7 ngày qua'], ['14', '14 ngày qua'], ['30', '30 ngày qua'], ['60', '60 ngày qua'], ['month', 'Tháng này'], ['lastMonth', 'Tháng trước'], ['weekend', 'T7 & CN (30 ngày)'], ['weekday', 'T2–T6 (30 ngày)']];
+  const m = openModal({ title: title || T('Chọn ngày'), wide: true, body: `<div class="dp"><div class="dp-pr">${PR.map(([k, l]) => `<button type="button" class="btn ghost sm" data-pr="${k}">${T(l)}</button>`).join('')}<label class="chk" style="margin-top:6px"><input type="checkbox" id="dpToday"> ${T('Gồm hôm nay')}</label></div>
+    <div class="dp-main"><div class="dp-nav"><button type="button" class="btn ghost sm" data-nav="-1" aria-label="${T('Tháng trước')}">‹</button><button type="button" class="btn ghost sm" data-nav="1" aria-label="${T('Tháng sau')}">›</button></div><div class="dp-ms"></div>
+    <p class="hint dp-hint">${T('Bấm từng ngày để tick / bỏ tick. Giữ Shift rồi bấm để tick cả khoảng. Bấm tên tháng hoặc thứ để tick nhanh.')}${softMin ? ` ${T('Ngày mờ: Shopee chỉ trả chi phí theo ngày, không có theo giờ.')}` : ''}</p></div></div>`,
+  actions: [{ label: T('Bỏ chọn hết'), cls: 'ghost', onClick: () => { sel.clear(); preset = null; draw(); } }, { label: T('Áp dụng'), onClick: (el, close) => { if (!sel.size) { toast(T('Chưa tick ngày nào')); return; } if (sel.size > max) { toast(`${T('Tối đa')} ${max} ${T('ngày')}`); return; } onApply([...sel].sort(), preset, el.querySelector('#dpToday').checked); close(); } }] });
+  const el = m.el;
+  const foot = el.querySelector('footer'); const cnt = document.createElement('span'); cnt.className = 'dp-cnt'; foot.prepend(cnt);
+  function draw() {
+    el.querySelector('.dp-ms').innerHTML = month(monthAdd(view, -1)) + month(view);
+    el.querySelector('[data-nav="1"]').disabled = view >= today.slice(0, 7);
+    el.querySelector('[data-nav="-1"]').disabled = monthAdd(view, -1) <= min.slice(0, 7);
+    cnt.innerHTML = `${T('Đã chọn')} <b>${sel.size}</b> ${T('ngày')}${sel.size > max ? ` · <span class="neg">${T('tối đa')} ${max}</span>` : ''}`;
+  }
+  const inc = () => el.querySelector('#dpToday').checked;
+  const range = (a, b) => { const out = []; for (let x = a; x <= b; x = addD(x, 1)) if (ok(x)) out.push(x); return out; };
+  el.addEventListener('click', (e) => {
+    const t = e.target.closest('button'); if (!t || t.disabled) return;
+    if (t.dataset.d || t.dataset.month || t.dataset.wd) preset = null;
+    if (t.dataset.d) {
+      const x = t.dataset.d;
+      if (e.shiftKey && anchor) { const [a, b] = [anchor, x].sort(); const on = !sel.has(x) || sel.has(anchor); range(a, b).forEach((y) => (on ? sel.add(y) : sel.delete(y))); }
+      else if (sel.has(x)) sel.delete(x); else sel.add(x);
+      anchor = x; draw(); return;
+    }
+    if (t.dataset.month) { const v = daysOf(t.dataset.month).filter(ok); const all = v.every((x) => sel.has(x)); v.forEach((x) => (all ? sel.delete(x) : sel.add(x))); draw(); return; }
+    if (t.dataset.wd) { const v = daysOf(t.dataset.ym).filter((x) => ok(x) && (new Date(x + 'T00:00:00Z').getUTCDay() + 6) % 7 === +t.dataset.wd); const all = v.every((x) => sel.has(x)); v.forEach((x) => (all ? sel.delete(x) : sel.add(x))); draw(); return; }
+    if (t.dataset.nav) { view = monthAdd(view, +t.dataset.nav); draw(); return; }
+    if (t.dataset.pr) {
+      const k = t.dataset.pr, end = inc() ? today : addD(today, -1); sel.clear();
+      let L = [];
+      if (/^\d+$/.test(k)) L = range(addD(end, -(+k - 1)), end);
+      else if (k === 'month') L = range(today.slice(0, 8) + '01', end);
+      else if (k === 'lastMonth') { const ym = monthAdd(today.slice(0, 7), -1); L = daysOf(ym).filter(ok); }
+      else { L = range(addD(end, -29), end).filter((x) => { const w = new Date(x + 'T00:00:00Z').getUTCDay(); return k === 'weekend' ? w === 0 || w === 6 : w > 0 && w < 6; }); }
+      preset = k; L.forEach((x) => sel.add(x)); view = (L[L.length - 1] || today).slice(0, 7); draw();
+    }
+  });
+  el.querySelector('#dpToday').checked = incToday;
+  draw();
+}
 // ================= ĐƠN HÀNG =================
 // ================= HỘP THOẠI + IN ẤN =================
 function openModal({ title, body, actions = [], wide = false }) {
@@ -764,8 +821,7 @@ async function pageAds(el) {
       <div class="ah-head"><div class="grow"><h2>⏰ Quảng cáo theo giờ</h2><p class="hint" id="ahSub" style="margin:2px 0 0"></p></div>
         <div class="row" style="gap:8px">
           <select id="ahShop"><option value="all">Tất cả shop</option>${S.me.shops.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select>
-          <select id="ahDays">${[7, 14, 30, 60].map((n) => `<option value="${n}">${n} ${T('ngày')}</option>`).join('')}</select>
-          <label class="chk"><input type="checkbox" id="ahToday"> Gồm hôm nay</label>
+          <button class="btn ghost sm fd-open" id="ahDate" type="button">📅</button>
           <select id="ahSpike"></select>
           <button class="btn y sm" id="ahAsk">🦜 Hỏi Tối ưu quảng cáo</button>
         </div></div>
@@ -777,20 +833,23 @@ async function pageAds(el) {
         <section class="card"><h2>Tổng theo ngày</h2><div class="tbl-wrap" id="ahDaily"></div></section>
       </div>
     </div>`;
-  $('#ahShop').value = A.shop; $('#ahDays').value = A.days; $('#ahToday').checked = A.today === '1';
+  $('#ahShop').value = A.shop;
+  let last = null;
+  $('#ahDate').onclick = () => { if (!last) return; dayPicker({ title: T('Chọn ngày xem quảng cáo'), today: last.today, min: last.minDate, softMin: last.hourlyFrom, selected: last.dates, incToday: A.today === '1', onApply: (ds, pr, inc) => { if (pr && /^\d+$/.test(pr)) { A.dates = ''; A.days = pr; A.today = inc ? '1' : '0'; } else A.dates = ds.join(','); save(); load(); } }); };
   $('#ahShop').onchange = (e) => { A.shop = e.target.value; save(); load(); };
-  $('#ahDays').onchange = (e) => { A.days = e.target.value; save(); load(); };
-  $('#ahToday').onchange = (e) => { A.today = e.target.checked ? '1' : '0'; save(); load(); };
   $('#ahSpike').onchange = (e) => { A.spike = e.target.value; save(); load(); };
-  $('#ahAsk').onclick = () => openDrawer('ads', `Phân tích quảng cáo theo giờ ${A.days} ngày qua: khung giờ nào CPS rẻ nên dồn ngân sách, khung giờ nào đắt nên giảm, có cần nạp ví ads không?`);
+  $('#ahAsk').onclick = () => openDrawer('ads', `Phân tích quảng cáo theo giờ ${last ? `${last.days} ngày (${fmtD(last.from)} – ${fmtD(last.to)})` : 'gần đây'}: khung giờ nào CPS rẻ nên dồn ngân sách, khung giờ nào đắt nên giảm, có cần nạp ví ads không?`);
   const dm = (x) => x.slice(8, 10) + '/' + x.slice(5, 7);
   const RATE = { re: ['Rẻ', 'g'], tb: ['TB', ''], dat: ['Đắt', 'r'], none: ['–', ''] };
   async function load() {
-    const d = await api('/api/ads/hourly?' + new URLSearchParams(A));
+    const d = await api('/api/ads/hourly?' + new URLSearchParams(A)); last = d;
+    // gọn: liên tục thì ghi khoảng, rời rạc thì ghi số ngày
+    const contiguous = d.dates.every((x, i) => !i || addD(d.dates[i - 1], 1) === x);
+    $('#ahDate').innerHTML = `📅 ${contiguous ? `${dm(d.from)} – ${dm(d.to)} <small class="muted">(${d.days} ${T('ngày')})</small>` : `${d.days} ${T('ngày đã tick')} <small class="muted">${dm(d.from)} – ${dm(d.to)}</small>`}`;
     const sp = d.spikes;
     $('#ahSpike').innerHTML = `<option value="auto">${T('Tự nhận ngày đột biến')}</option><option value="none">${T('Không tách ngày đột biến')}</option>${d.daily.map((r) => `<option value="${r.date}">★ ${dm(r.date)}</option>`).join('')}`;
     $('#ahSpike').value = d.daily.some((r) => r.date === A.spike) || A.spike === 'none' ? A.spike : 'auto';
-    $('#ahSub').textContent = `${fmtD(d.from)} → ${fmtD(d.to)} · ${d.shopName}`;
+    $('#ahSub').textContent = `${fmtD(d.from)} → ${fmtD(d.to)}${d.dates.length !== (Date.parse(d.to) - Date.parse(d.from)) / 864e5 + 1 ? ` · ${d.days} ${T('ngày đã tick')}` : ''} · ${d.shopName}`;
     const s = d.summary;
     const bal = s.balance == null ? `<span class="ah-bal n">💳 ${T('Số dư ví ads')}: ${T('chưa có quyền xem')}</span>` : `<span class="ah-bal ${s.lowBalance ? 'low' : ''}">${s.lowBalance ? '🔥' : '💳'} ${T('Số dư ví ads')}: <b>${vnd(s.balance)}</b>${s.lowBalance ? ` · ${T('sắp hết, nạp thêm')}` : ''}</span>`;
     $('#ahSum').innerHTML = `${bal}<span>${T('Tổng')}: <b>${nf(s.orders)}</b> ${T('đơn')}</span><span>${T('Chi phí ads')}: <b>${vnd(s.spend)}</b></span><span>${T('CPS trung bình')}: <b>${vnd(s.cps)}</b></span><span>${T('Đơn từ ads')}: <b>${nf(s.adsOrders)}</b></span><span>${T('Doanh thu ads')}: <b>${vnd(s.adsGmv)}</b>${s.spend ? ` <small class="muted">(ROAS ${(s.adsGmv / s.spend).toFixed(1).replace('.', DEC)})</small>` : ''}</span>`;
