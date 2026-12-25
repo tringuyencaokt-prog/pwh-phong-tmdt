@@ -1004,7 +1004,7 @@ const PNL_ROWS = [
     ['Doanh thu trước hủy', 'gross', 'm'],
     ['− Đơn hủy', 'cancelRev', 'neg', 1],
     ['− Hàng hoàn về kho', 'returnRev', 'neg', 1],
-    ['+ Bán lẻ', 'retail', 'm', 1],
+    ['− Voucher của shop', 'sellerVoucher', 'neg', 1],
     ['Doanh thu thuần', 'net', 'm', 0, null, 'strong'],
   ]],
   ['GIÁ VỐN', [
@@ -1013,18 +1013,20 @@ const PNL_ROWS = [
     ['Biên lãi gộp', 'grossMargin', 'pct', 1],
   ]],
   ['PHÍ SÀN', [
-    ['Phí cố định (4%)', 'feeFixed', 'neg', 1],
-    ['Phí dịch vụ (3%)', 'feeService', 'neg', 1],
-    ['Phí thanh toán (4,9%)', 'feePayment', 'neg', 1],
+    ['Phí cố định (hoa hồng)', 'feeFixed', 'neg', 1],
+    ['Phí dịch vụ', 'feeService', 'neg', 1],
+    ['Phí thanh toán', 'feePayment', 'neg', 1],
+    ['Phí khác (vận chuyển, AMS, điều chỉnh)', 'feeOther', 'neg', 1],
     ['Tổng phí sàn', 'fees', 'negpct', 0, 'feePct', 'strong'],
+    ['Đơn tính theo phí thật', 'feeRealPct', 'pct', 1],
   ]],
   ['QUẢNG CÁO', [
-    ['Shopee Ads', 'ads', 'negpct', 0, 'adsPct'],
-    ['ROAS ước tính', 'roas', 'x', 1],
+    ['Quảng cáo (phiếu chi nhóm Quảng cáo)', 'ads', 'negpct', 0, 'adsPct'],
+    ['Shopee Ads ghi nhận (tham khảo, không trừ)', 'adsRef', 'ref', 1],
+    ['Doanh thu / quảng cáo', 'roas', 'x', 1],
   ]],
   ['CHI PHÍ VẬN HÀNH', [
-    ['Đóng gói (3.500đ/đơn)', 'packaging', 'neg', 1],
-    ['Phiếu chi khác', 'otherOpex', 'neg', 1],
+    ['Phiếu chi (trừ quảng cáo)', 'otherOpex', 'neg', 1],
     ['Tổng chi phí vận hành', 'opex', 'neg', 0, null, 'strong'],
   ]],
   ['LÃI RÒNG', [
@@ -1032,8 +1034,10 @@ const PNL_ROWS = [
     ['Biên lãi ròng', 'netMargin', 'pct', 1],
   ]],
   ['DÒNG TIỀN', [
-    ['Tiền sàn đã chuyển', 'received', 'm'],
-    ['Tiền còn chờ về', 'pending', 'm', 1],
+    ['Tiền sàn đã chuyển', 'received', 'm', 1],
+    ['+ Phiếu thu', 'ledgerIn', 'm', 1],
+    ['Tiền thực nhận', 'realIn', 'm', 0, null, 'strong'],
+    ['Tiền sàn còn chờ về', 'pending', 'm', 1],
   ]],
 ];
 function pnlCell(v, kind, extra) {
@@ -1043,6 +1047,7 @@ function pnlCell(v, kind, extra) {
   if (kind === 'neg') return v ? `<span class="neg">-${vnd(v)}</span>` : '–';
   if (kind === 'negpct') return v ? `<span class="neg">-${vnd(v)}</span> <span class="muted">(${pct(extra)})</span>` : '–';
   if (kind === 'pct') return pct(v);
+  if (kind === 'ref') return v ? `<span class="muted">${vnd(v)}</span>` : '–';
   if (kind === 'x') return v ? v.toFixed(2).replace('.', DEC) + '×' : '–';
   if (kind === 'profit') return `<b class="${v >= 0 ? 'up' : 'down'}">${vnd(v)}</b>`;
   return v;
@@ -1061,9 +1066,11 @@ async function pageProfit(el) {
       <div class="ptiles" id="pTiles"><div class="loading">Đang tải…</div></div>
       <div class="chart-box sm" style="height:220px;margin:6px 0 14px"><canvas id="cPnl"></canvas></div>
       <div class="pnl-wrap" id="pTbl"></div>
-      <p class="hint" style="margin:10px 0 0">* Tháng hiện tại chưa trọn tháng. Phí sàn giả định: cố định 4%, dịch vụ 3%, thanh toán 4,9%. Đóng gói 3.500đ/đơn thành công.</p>
+      <p class="hint" style="margin:10px 0 0" id="pNote"></p>
     </section>
-    <section class="card"><h2>🧾 Đối soát tiền về (30 ngày)</h2><p class="hint">Đơn đã giao thành công so với tiền Shopee chuyển về (sau 7 ngày). Phí sàn giả định: cố định 4%, dịch vụ 3%, thanh toán 4,9%.</p><div class="tbl-wrap" id="fFin"></div></section>`;
+    <section class="card"><h2>🧾 Đối soát tiền về (30 ngày)</h2><p class="hint">Đơn đã giao thành công so với tiền Shopee chuyển về. Đơn đã có số liệu sàn thì dùng số thật, chưa có thì ước tính theo tỷ lệ phí thật trung bình.</p><div class="tbl-wrap" id="fFin"></div></section>
+    <section class="card" id="feeCard"></section>
+    <section class="card" id="ledCard"></section>`;
   $('#pAsk').onclick = () => openDrawer('ke-toan', 'Báo cáo lợi nhuận tháng này và các đơn bị trừ tiền bất thường.');
   let finData = null;
   const drawFin = () => {
@@ -1084,12 +1091,14 @@ async function pageProfit(el) {
     const tiles = [
       [`Doanh thu thuần ${d.year}`, vnd(TT.net), `${nf(TT.success)} đơn · AOV ${vnd(TT.aov)}`, ''],
       ['Lãi gộp', vnd(TT.grossProfit), `Biên lãi gộp ${pct(TT.grossMargin)}`, ''],
-      ['Phí sàn', vnd(TT.fees), `${pct(TT.feePct)} doanh thu thuần`, ''],
-      ['Quảng cáo', vnd(TT.ads), `${pct(TT.adsPct)} doanh thu · ROAS ${TT.roas.toFixed(1).replace('.', DEC)}`, ''],
-      ['Chi phí vận hành', vnd(TT.opex), `Đóng gói ${vnd(TT.packaging)} + phiếu chi ${vnd(TT.otherOpex)}`, ''],
+      ['Phí sàn', vnd(TT.fees), `${pct(TT.feePct)} doanh thu · ${pct(TT.feeRealPct)} ${T('đơn theo phí thật')}`, ''],
+      ['Quảng cáo', vnd(TT.ads), TT.ads ? `${pct(TT.adsPct)} doanh thu · ${T('nhập tay')}` : `${T('Chưa nhập')} · Shopee Ads ${vnd(TT.adsRef)}`, TT.ads ? '' : 'warn'],
+      ['Chi phí vận hành', vnd(TT.opex), TT.opex ? T('Từ phiếu chi') : T('Chưa nhập phiếu chi'), TT.opex ? '' : 'warn'],
       ['Lãi ròng ước tính', vnd(TT.netProfit), `Biên lãi ròng ${pct(TT.netMargin)}`, TT.netProfit >= 0 ? 'good' : 'bad'],
-      ['Tiền sàn đã chuyển', vnd(TT.received), `Còn chờ về ${vnd(TT.pending)}`, ''],
+      ['Tiền thực nhận', vnd(TT.realIn), `${T('Sàn chuyển')} ${vnd(TT.received)} + ${T('phiếu thu')} ${vnd(TT.ledgerIn)}`, ''],
     ];
+    const fr = d.feeRates;
+    $('#pNote').innerHTML = `* ${T('Tháng hiện tại chưa trọn tháng.')} ${T('Phí sàn lấy thật trên từng đơn từ Shopee (hoa hồng, phí dịch vụ, phí thanh toán, voucher shop, tiền về); đơn chưa được Shopee quyết toán thì ước tính theo tỷ lệ thật trung bình')}: ${T('cố định')} ${pct(fr.com)}, ${T('dịch vụ')} ${pct(fr.svc)}, ${T('thanh toán')} ${pct(fr.txn)}, ${T('khác')} ${pct(fr.other)}${fr.real ? ` (${nf(fr.n)} ${T('đơn thật')})` : ` (${T('chưa đủ đơn thật, đang dùng mức mặc định')})`}. ${T('Quảng cáo và chi phí vận hành lấy từ phiếu chi ở cuối trang.')}`;
     $('#pTiles').innerHTML = tiles.map(([t, v, sub, cls]) => `<div class="ptile ${cls}"><div class="t">${t}</div><div class="v num">${v}</div><div class="d">${sub}</div></div>`).join('');
     const cols = [...d.months, { ...TT, label: TT.label, isTotal: true }];
     $('#pTbl').innerHTML = `<table class="pnl"><thead><tr><th class="sticky">Chỉ số</th>${cols.map((c) => `<th class="r ${c.isTotal ? 'tot' : ''}">${c.label}${c.partial ? '*' : ''}</th>`).join('')}</tr></thead><tbody>
@@ -1106,8 +1115,140 @@ async function pageProfit(el) {
     });
   }
   load();
+  feeSection($('#feeCard'), () => st.shops);
+  ledgerSection($('#ledCard'), () => load());
   finData = await api('/api/finance?range=30d');
   if ($('#fFin')) drawFin();
+}
+
+// ---------- 🔍 Phí sàn từng đơn ----------
+function feeSection(host, getShops) {
+  const F = { month: new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 7), only: '', sort: 'pct', q: '', page: 1 };
+  host.innerHTML = `<div class="card-head"><div class="grow"><h2>🔍 Phí sàn từng đơn</h2><p class="hint" style="margin:0">${T('Shopee trừ phí gì trên mỗi đơn. Số thật lấy từ báo cáo quyết toán của Shopee; đơn chưa quyết toán là ước tính.')}</p></div>
+    <div class="row" style="gap:8px"><input type="month" id="feM"><div class="seg" id="feOnly"><button type="button" data-o="">Tất cả</button><button type="button" data-o="real">Phí thật</button><button type="button" data-o="est">Ước tính</button><button type="button" data-o="high">Phí cao bất thường</button></div><input type="search" id="feQ" placeholder="Tìm mã đơn" style="width:160px"><select id="feS"><option value="pct">% phí cao nhất</option><option value="fee">Phí nhiều nhất</option><option value="date">Mới nhất</option><option value="revenue">Tiền hàng cao nhất</option></select></div></div>
+    <div class="fee-sum" id="feSum"></div><div class="tbl-wrap" id="feTbl"><div class="loading">Đang tải…</div></div><div class="pager" id="fePg"></div>`;
+  host.querySelector('#feM').value = F.month;
+  host.querySelector('#feM').onchange = (e) => { F.month = e.target.value; F.page = 1; load(); };
+  host.querySelector('#feS').onchange = (e) => { F.sort = e.target.value; F.page = 1; load(); };
+  host.querySelector('#feOnly').onclick = (e) => { const b = e.target.closest('[data-o]'); if (!b) return; F.only = b.dataset.o; F.page = 1; load(); };
+  let t; host.querySelector('#feQ').oninput = (e) => { clearTimeout(t); t = setTimeout(() => { F.q = e.target.value.trim(); F.page = 1; load(); }, 250); };
+  host.querySelector('#fePg').onclick = (e) => { const b = e.target.closest('[data-pg]'); if (b) { F.page = +b.dataset.pg; load(); } };
+  async function load() {
+    const shops = getShops();
+    const d = await api('/api/fees?' + new URLSearchParams({ month: F.month, shop: shops.length === 1 ? shops[0] : 'all', only: F.only, sort: F.sort, q: F.q, page: F.page }));
+    host.querySelectorAll('#feOnly [data-o]').forEach((b) => b.classList.toggle('on', b.dataset.o === F.only));
+    const s = d.summary;
+    host.querySelector('#feSum').innerHTML = `<span>${nf(s.orders)} ${T('đơn')} · <b>${nf(s.real)}</b> ${T('phí thật')} (${s.orders ? pct(s.real / s.orders) : '0%'})</span><span>${T('Tiền hàng')} <b>${vnd(s.revenue)}</b></span><span>${T('Voucher shop')} <b>${vnd(s.vs)}</b></span><span>${T('Cố định')} <b>${vnd(s.com)}</b></span><span>${T('Dịch vụ')} <b>${vnd(s.svc)}</b></span><span>${T('Thanh toán')} <b>${vnd(s.txn)}</b></span><span>${T('Khác')} <b>${vnd(s.other)}</b></span><span>${T('Tổng phí')} <b class="down">${vnd(s.fee)}</b> (${pct(s.pct)})</span><span>${T('Tiền về')} <b>${vnd(s.payout)}</b></span>`;
+    host.querySelector('#feTbl').innerHTML = d.rows.length ? `<table class="t"><thead><tr><th>Mã đơn</th><th>Ngày</th><th class="r">Tiền hàng</th><th class="r">Voucher shop</th><th class="r">Cố định</th><th class="r">Dịch vụ</th><th class="r">Thanh toán</th><th class="r">Khác</th><th class="r">Tổng phí</th><th class="r">% phí</th><th class="r">Tiền về</th><th>Nguồn</th></tr></thead><tbody>
+      ${d.rows.map((r) => `<tr class="${r.high ? 'fee-hi' : ''}"><td><b>${esc(r.id)}</b><div class="sku">${esc(r.shop)}</div></td><td>${fmtD(r.date)}</td><td class="r num">${nf(r.revenue)}</td><td class="r num">${r.vs ? nf(r.vs) : '–'}</td><td class="r num">${nf(r.com)}</td><td class="r num">${nf(r.svc)}</td><td class="r num">${nf(r.txn)}</td><td class="r num">${r.other ? nf(r.other) : '–'}</td><td class="r num"><b>${nf(r.fee)}</b></td><td class="r num"><span class="tag ${r.high ? 'r' : 'n'}">${pct(r.pct)}</span></td><td class="r num">${nf(r.payout)}</td><td>${r.real ? `<span class="tag g">${T('Shopee')}</span>` : `<span class="tag y">${T('Ước tính')}</span>`}</td></tr>`).join('')}
+      </tbody></table>` : `<div class="empty">${T('Không có đơn nào')} 🐾</div>`;
+    const pages = Math.max(1, Math.ceil(d.total / d.size));
+    host.querySelector('#fePg').innerHTML = `${nf(d.total)} ${T('đơn')} · ${T('trang')} ${d.page}/${pages} ${d.page > 1 ? `<button class="btn ghost sm" data-pg="${d.page - 1}">←</button>` : ''}${d.page < pages ? `<button class="btn ghost sm" data-pg="${d.page + 1}">→</button>` : ''} <span class="muted">· ${T('"Khác" = tiền hàng − voucher shop − tiền về − các phí trên: phí vận chuyển shop chịu, hoa hồng tiếp thị liên kết (AMS), hoàn một phần, điều chỉnh. Phí cao bất thường = cao hơn mức trung bình')} ${pct(d.avgPct)} ${T('quá 5 điểm %')}.</span>`;
+  }
+  load();
+}
+
+// ---------- 🧾 Phiếu thu / phiếu chi ----------
+function ledgerSection(host, onChange) {
+  const shops = S.me.shops || [];
+  const shopName = (id) => (id ? (shops.find((s) => s.id === id)?.name || id) : T('Khoản chung'));
+  const F = { type: '', month: new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 7), q: '' };
+  let last = null, editing = null;
+  host.innerHTML = `<div class="card-head led-head"><div class="grow"><h2>🧾 Phiếu thu / phiếu chi</h2></div><span class="led-tot" id="lgTot"></span>
+      <button class="btn sm" id="lgThu">+ Phiếu thu</button><button class="btn sm" id="lgChi">+ Phiếu chi</button><button class="btn ghost sm" id="lgXThu">⬇ Excel thu</button><button class="btn ghost sm" id="lgXChi">⬇ Excel chi</button><button class="btn ghost sm" id="lgImp">⬆ Nhập Excel</button><input type="file" id="lgFile" accept=".xlsx,.xls,.csv" hidden></div>
+    <p class="hint">Phiếu chi tính vào <b>Chi phí vận hành</b>, phiếu chi nhóm <b>"Quảng cáo"</b> tính vào <b>Quảng cáo</b>, phiếu thu tính vào <b>Tiền thực nhận</b> của bảng lãi lỗ (theo tháng của ngày ghi). Chọn shop để tính riêng cho shop đó; để "Khoản chung" thì tính vào mọi lần xem.</p>
+    <form class="led-form" id="lgForm" hidden autocomplete="off">
+      <label>Loại<select name="type"><option value="thu">Phiếu thu</option><option value="chi">Phiếu chi</option></select></label>
+      <label>Shop<select name="shop"><option value="">Khoản chung</option>${shops.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select></label>
+      <label>Ngày<input type="date" name="date" required></label>
+      <label>Nhóm<input name="group" list="lgGroups" placeholder="VD: Quảng cáo, Lương…"></label><datalist id="lgGroups"></datalist>
+      <label class="w2">Nội dung<input name="content" placeholder="VD: Nạp ví Shopee Ads tháng 12"></label>
+      <label>Số tiền<input name="amount" inputmode="numeric" placeholder="0" required></label>
+      <label>Người trả / nguồn<input name="payer"></label>
+      <label>Người chi / người nhận<input name="payee"></label>
+      <label>Mã chứng từ<input name="voucher"></label>
+      <label class="w2">Ghi chú<input name="note"></label>
+      <div class="led-actions"><button class="btn" type="submit">Lưu</button><button class="btn ghost" type="button" id="lgCancel">Hủy</button></div>
+    </form>
+    <div class="row" style="gap:8px;margin:10px 0"><div class="seg" id="lgType"><button type="button" data-t="">Tất cả</button><button type="button" data-t="thu">Phiếu thu</button><button type="button" data-t="chi">Phiếu chi</button></div>
+      <label class="muted" style="font-size:13px">Tháng <input type="month" id="lgMonth"></label><input type="search" id="lgQ" placeholder="Tìm nội dung, nhóm, người nhận…" style="min-width:220px"></div>
+    <div class="tbl-wrap" id="lgTbl"><div class="loading">Đang tải…</div></div>`;
+  const form = host.querySelector('#lgForm');
+  const fmtMoney = (v) => { const n = String(v).replace(/[^\d]/g, ''); return n ? Number(n).toLocaleString('vi-VN') : ''; };
+  form.amount.oninput = (e) => { const pos = e.target.value.length; e.target.value = fmtMoney(e.target.value); };
+  function openForm(type, row) {
+    editing = row ? row.id : null; form.hidden = false;
+    form.type.value = row ? row.type : type; form.shop.value = row ? row.shop : '';
+    form.date.value = row ? row.date : new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
+    ['group', 'content', 'payer', 'payee', 'voucher', 'note'].forEach((k) => { form[k].value = row ? row[k] || '' : ''; });
+    form.amount.value = row ? fmtMoney(row.amount) : '';
+    fillGroups(); form.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => (row ? form.amount : form.group).focus(), 200);
+  }
+  const fillGroups = () => { const g = last?.groups?.[form.type.value] || []; host.querySelector('#lgGroups').innerHTML = g.map((x) => `<option value="${esc(x)}">`).join(''); };
+  form.type.onchange = fillGroups;
+  host.querySelector('#lgThu').onclick = () => openForm('thu');
+  host.querySelector('#lgChi').onclick = () => openForm('chi');
+  host.querySelector('#lgCancel').onclick = () => { form.hidden = true; editing = null; };
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const body = Object.fromEntries(new FormData(form)); body.amount = String(body.amount).replace(/[^\d]/g, ''); if (editing) body.id = editing;
+    const r = await api('/api/ledger/save', { method: 'POST', body: JSON.stringify(body) });
+    if (r.error) { toast('⚠️ ' + T(r.error)); return; }
+    toast(editing ? T('Đã lưu phiếu') : T('Đã thêm phiếu')); form.hidden = true; editing = null;
+    if (body.date && !body.date.startsWith(F.month)) { F.month = body.date.slice(0, 7); host.querySelector('#lgMonth').value = F.month; }
+    load(); onChange();
+  };
+  host.querySelector('#lgMonth').value = F.month;
+  host.querySelector('#lgMonth').onchange = (e) => { F.month = e.target.value; load(); };
+  host.querySelector('#lgType').onclick = (e) => { const b = e.target.closest('[data-t]'); if (!b) return; F.type = b.dataset.t; load(); };
+  let t; host.querySelector('#lgQ').oninput = (e) => { clearTimeout(t); t = setTimeout(() => { F.q = e.target.value.trim(); load(); }, 250); };
+  host.querySelector('#lgTbl').onclick = async (e) => {
+    const ed = e.target.closest('[data-ed]'), del = e.target.closest('[data-del]');
+    if (ed) openForm(null, last.rows.find((x) => x.id === ed.dataset.ed));
+    if (del) { const row = last.rows.find((x) => x.id === del.dataset.del); if (!confirmDel(row)) return; await api('/api/ledger/delete', { method: 'POST', body: JSON.stringify({ id: row.id }) }); toast(T('Đã xóa phiếu')); load(); onChange(); }
+  };
+  const confirmDel = (row) => window.confirm(`${T('Xóa phiếu')} ${row.type === 'thu' ? T('thu') : T('chi')} ${vnd(row.amount)} (${fmtD(row.date)})?`);
+  const COLS = [['Loại', (r) => (r.type === 'thu' ? 'Phiếu thu' : 'Phiếu chi')], ['Shop', (r) => shopName(r.shop)], ['Ngày', (r) => fmtD(r.date)], ['Nhóm', (r) => r.group], ['Nội dung', (r) => r.content], ['Số tiền', (r) => r.amount], ['Người trả / nguồn', (r) => r.payer], ['Người chi / người nhận', (r) => r.payee], ['Mã chứng từ', (r) => r.voucher], ['Ghi chú', (r) => r.note]];
+  async function exportX(type) {
+    const XLSX = await loadSheetJS();
+    const d = await api('/api/ledger?' + new URLSearchParams({ type, month: F.month }));
+    const aoa = [COLS.map((c) => c[0]), ...d.rows.map((r) => COLS.map((c) => c[1](r)))];
+    if (!d.rows.length) aoa.push(['', '', '', '', T('(chưa có phiếu — dùng file này làm mẫu để nhập)')]);
+    const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = [10, 22, 12, 18, 40, 14, 20, 22, 14, 30].map((w) => ({ wch: w }));
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, type === 'thu' ? 'Phieu thu' : 'Phieu chi');
+    XLSX.writeFile(wb, `${type === 'thu' ? 'phieu-thu' : 'phieu-chi'}-${F.month}.xlsx`);
+  }
+  host.querySelector('#lgXThu').onclick = () => exportX('thu').catch((e) => toast('⚠️ ' + e.message));
+  host.querySelector('#lgXChi').onclick = () => exportX('chi').catch((e) => toast('⚠️ ' + e.message));
+  host.querySelector('#lgImp').onclick = () => host.querySelector('#lgFile').click();
+  host.querySelector('#lgFile').onchange = async (e) => {
+    const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+    try {
+      const XLSX = await loadSheetJS();
+      const wb = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
+      const A = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: '' });
+      const head = (A[0] || []).map((h) => String(h).toLowerCase().trim());
+      const col = (...names) => head.findIndex((h) => names.some((n) => h.startsWith(n)));
+      const ix = { type: col('loại', 'loai', 'type'), shop: col('shop'), date: col('ngày', 'ngay', 'date'), group: col('nhóm', 'nhom', 'group'), content: col('nội dung', 'noi dung', 'content'), amount: col('số tiền', 'so tien', 'amount'), payer: col('người trả', 'nguoi tra', 'nguồn'), payee: col('người chi', 'người nhận', 'nguoi chi', 'nguoi nhan'), voucher: col('mã chứng từ', 'ma chung tu', 'chứng từ'), note: col('ghi chú', 'ghi chu', 'note') };
+      if (ix.date < 0 || ix.amount < 0) throw new Error(T('File cần có cột "Ngày" và "Số tiền" (tải "Excel thu" để lấy file mẫu)'));
+      const toISO = (v) => { if (v instanceof Date) return new Date(v.getTime() - v.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); if (typeof v === 'number') return new Date(Math.round((v - 25569) * 864e5)).toISOString().slice(0, 10); const m = String(v).trim().match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/); if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`; return String(v).trim().slice(0, 10); };
+      const shopId = (v) => { const x = String(v || '').trim().toLowerCase(); if (!x || x.startsWith('khoản chung') || x.startsWith('khoan chung')) return ''; return (shops.find((s) => s.name.toLowerCase() === x || s.name.toLowerCase().includes(x) || s.id === x) || {}).id || ''; };
+      const rows = A.slice(1).filter((r) => r.some((c) => String(c).trim())).map((r) => ({ type: /thu/i.test(String(r[ix.type] ?? '')) ? 'thu' : /chi/i.test(String(r[ix.type] ?? '')) ? 'chi' : (Number(String(r[ix.amount]).replace(/[^\d-]/g, '')) < 0 ? 'chi' : 'thu'), shop: ix.shop >= 0 ? shopId(r[ix.shop]) : '', date: toISO(r[ix.date]), group: ix.group >= 0 ? r[ix.group] : '', content: ix.content >= 0 ? r[ix.content] : '', amount: String(r[ix.amount]).replace(/[^\d]/g, ''), payer: ix.payer >= 0 ? r[ix.payer] : '', payee: ix.payee >= 0 ? r[ix.payee] : '', voucher: ix.voucher >= 0 ? r[ix.voucher] : '', note: ix.note >= 0 ? r[ix.note] : '' }));
+      if (!rows.length) throw new Error(T('File không có dòng nào'));
+      const r = await api('/api/ledger/import', { method: 'POST', body: JSON.stringify({ rows }) });
+      openModal({ title: T('Nhập Excel phiếu thu / chi'), body: `<p>✅ ${T('Đã nhập')} <b>${nf(r.ok)}</b> / ${nf(rows.length)} ${T('phiếu')}.</p>${r.dup ? `<p class="hint">${T('Bỏ qua')} ${nf(r.dup)} ${T('dòng trùng với phiếu đã có.')}</p>` : ''}${r.errors?.length ? `<div class="md-err"><ul>${r.errors.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}`, actions: [{ label: T('Đóng'), cls: 'ghost', onClick: (_, c) => c() }] });
+      load(); onChange();
+    } catch (err) { toast('⚠️ ' + err.message); }
+  };
+  async function load() {
+    const d = await api('/api/ledger?' + new URLSearchParams(F)); last = d; fillGroups();
+    host.querySelectorAll('#lgType [data-t]').forEach((b) => b.classList.toggle('on', b.dataset.t === F.type));
+    host.querySelector('#lgTot').innerHTML = `${T('Thu')} <b>${vnd(d.thu)}</b> · ${T('Chi')} <b>${vnd(d.chi)}</b> · ${T('Chênh lệch')} <b class="${d.diff >= 0 ? 'up' : 'down'}">${vnd(d.diff)}</b>`;
+    host.querySelector('#lgTbl').innerHTML = d.rows.length ? `<table class="t"><thead><tr><th>Ngày</th><th>Loại</th><th>Shop</th><th>Nhóm</th><th>Nội dung</th><th class="r">Số tiền</th><th>Người trả / nhận</th><th>Mã CT</th><th>Ghi chú</th><th></th></tr></thead><tbody>
+      ${d.rows.map((r) => `<tr><td>${fmtD(r.date)}</td><td><span class="tag ${r.type === 'thu' ? 'g' : 'r'}">${r.type === 'thu' ? T('Thu') : T('Chi')}</span></td><td data-no-i18n>${esc(shopName(r.shop))}</td><td data-no-i18n>${esc(r.group)}${r.type === 'chi' && /qu[aả]ng\s*c[aá]o|\bads?\b|marketing|facebook|tiktok/i.test(r.group) ? ` <span class="kbadge">${T('QC')}</span>` : ''}</td><td data-no-i18n>${esc(r.content)}</td><td class="r num"><b class="${r.type === 'thu' ? 'up' : 'down'}">${r.type === 'thu' ? '+' : '−'}${vnd(r.amount)}</b></td><td data-no-i18n>${esc(r.type === 'thu' ? r.payer : r.payee || r.payer)}</td><td data-no-i18n>${esc(r.voucher)}</td><td data-no-i18n class="muted">${esc(r.note)}</td><td class="nowrap"><button class="btn ghost sm" data-ed="${r.id}" title="${T('Sửa')}">✏️</button> <button class="btn ghost sm" data-del="${r.id}" title="${T('Xóa')}">🗑</button></td></tr>`).join('')}
+      </tbody></table>` : `<div class="empty">${T('Chưa có phiếu nào trong tháng này. Bấm "+ Phiếu thu" hoặc "+ Phiếu chi" để thêm.')}</div>`;
+  }
+  load();
 }
 
 // ================= ĐỐI SOÁT SHOPEE (đọc file Excel) =================

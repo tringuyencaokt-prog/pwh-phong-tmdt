@@ -587,3 +587,20 @@ table.ot tr.skip td { opacity: .55; }
 @media (max-width: 720px) { .dp { flex-direction: column; } .dp-pr { flex-direction: row; flex-wrap: wrap; } .dp-ms { grid-template-columns: 1fr; } }
 #ahDate { white-space: nowrap; }
 .dp-nav .btn { font-size: 16px; line-height: 1; }
+/* ---------- Phiếu thu / chi + phí sàn từng đơn ---------- */
+.led-head { flex-wrap: wrap; gap: 8px; }
+.led-tot { font-size: 13px; color: var(--muted); margin-right: 6px; }
+.led-tot b { color: var(--ink); }
+.led-form { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 14px; border: 1.5px dashed var(--line); border-radius: 14px; padding: 14px 16px; margin: 4px 0 6px; background: #fcfbff; }
+.led-form[hidden] { display: none; }
+.led-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--muted); font-weight: 600; }
+.led-form label.w2 { grid-column: span 2; }
+.led-form input, .led-form select { padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px; font: inherit; font-size: 13.5px; color: var(--ink); background: #fff; font-weight: 400; }
+.led-form input[name=amount] { font-weight: 700; text-align: right; }
+.led-actions { grid-column: 1 / -1; display: flex; gap: 8px; }
+@media (max-width: 900px) { .led-form { grid-template-columns: 1fr 1fr; } }
+.fee-sum { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--muted); background: #f8f7fd; border-radius: 12px; padding: 10px 14px; margin: 6px 0 10px; }
+.fee-sum b { color: var(--ink); }
+tr.fee-hi td { background: #fff4f4; }
+.ptile.warn { border-color: #f3d27a; background: #fffaf0; }
+.nowrap { white-space: nowrap; }

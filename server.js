@@ -11,6 +11,7 @@ const TR = require('./lib/translate');
 const CS = require('./lib/cskh');
 const OP = require('./lib/orderops');
 const NT = require('./lib/notify');
+const LG = require('./lib/ledger');
 const { localize } = require('./lib/i18n');
 const store = require('./lib/store');
 const SP = require('./lib/shopee');
@@ -75,6 +76,8 @@ const API = {
   'GET /api/orders': (q) => D.ordersList({ ...q, page: +q.page || 1 }),
   'GET /api/ads': (q) => D.adsView(q),
   'GET /api/notify': (q) => NT.pulse(q),
+  'GET /api/fees': (q) => D.feesList(q),
+  'GET /api/ledger': (q) => LG.list(q),
   'GET /api/ads/hourly': (q) => D.adsHourly(q),
   'GET /api/inventory': () => D.inventory(),
   'GET /api/market': () => D.market(),
@@ -171,6 +174,15 @@ const server = http.createServer(async (req, res) => {
         return send(res, 404, { error: 'Không có' });
       } catch (e) { return send(res, 200, { error: e.message, code: e.code || null }); }
     }
+    if (p.startsWith('/api/ledger/') && req.method === 'POST') {
+      let body = {}; try { body = JSON.parse((await readBody(req, 5e6)) || '{}'); } catch { /* bỏ qua */ }
+      try {
+        if (p === '/api/ledger/save') return send(res, 200, LG.save(body, user));
+        if (p === '/api/ledger/delete') return send(res, 200, LG.remove(String(body.id || '')));
+        if (p === '/api/ledger/import') return send(res, 200, LG.importRows(body.rows, user));
+      } catch (e) { return send(res, 200, { error: e.message }); }
+      return send(res, 404, { error: 'Không có' });
+    }
     if (p === '/api/translate' && req.method === 'POST') {
       let body = {}; try { body = JSON.parse((await readBody(req, 8e6)) || '{}'); } catch (e) { return send(res, 413, { error: 'Ảnh hoặc văn bản quá lớn.' }); }
       return send(res, 200, await TR.translate(body));
@@ -185,7 +197,7 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/api/')) {
       const key = `${req.method} ${p}`;
       // đánh giá thật của khách giữ nguyên chữ, không tự dịch
-      if (API[key]) { const out = await API[key](q, user, lang); return send(res, 200, (key === 'GET /api/cskh' && out.live) || key === 'GET /api/notify' ? out : localize(out, lang)); }
+      if (API[key]) { const out = await API[key](q, user, lang); return send(res, 200, (key === 'GET /api/cskh' && out.live) || key === 'GET /api/notify' || key === 'GET /api/ledger' ? out : localize(out, lang)); }
       const m = p.match(/^\/api\/agents\/([\w-]+)(?:\/(chat|run|clear))?$/);
       if (m) {
         const [, id, action] = m;

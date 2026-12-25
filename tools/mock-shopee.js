@@ -106,9 +106,12 @@ http.createServer(async (req, res) => {
     const list = []; for (let t = Date.UTC(y1, m1 - 1, d1); t <= Date.UTC(y2, m2 - 1, d2); t += 864e5) { const d = new Date(t).toISOString().slice(0, 10).split('-').reverse().join('-'); list.push({ date: d, expense: 52000, broad_gmv: 380000, broad_order: 3, clicks: 200, impression: 5000 }); }
     return send(res, 200, { response: list });
   }
+  const incomeOf = (o) => { const g = o.item_list.reduce((a, i) => a + i.model_discounted_price * i.model_quantity_purchased, 0); const vs = (o.order_sn.charCodeAt(o.order_sn.length - 1) % 3) * 5000; const com = Math.round((g - vs) * 0.06), svc = Math.round((g - vs) * 0.05), txn = Math.round((g - vs) * 0.049); return { escrow_amount: g - vs - com - svc - txn - 1500, commission_fee: com, service_fee: svc, seller_transaction_fee: txn, voucher_from_seller: vs, order_ams_commission_fee: 0, final_shipping_fee: -1500 }; };
+  if (p === '/api/v2/payment/get_escrow_detail_batch') { if (process.env.MOCK_NO_BATCH) return err(res, 'error_not_found', 'api not found'); const m = Object.fromEntries(orders().map((o) => [o.order_sn, o])); return send(res, 200, { response: (body.order_sn_list || []).filter((sn) => m[sn]).map((sn) => ({ escrow_detail: { order_sn: sn, order_income: incomeOf(m[sn]) } })) }); }
+  if (p === '/api/v2/payment/get_escrow_detail') { const o = orders().find((x) => x.order_sn === q.order_sn); return o ? send(res, 200, { response: { order_sn: o.order_sn, order_income: incomeOf(o) } }) : err(res, 'error_not_found', 'order not found'); }
   if (p === '/api/v2/payment/get_escrow_list') {
     const a = Number(q.release_time_from), b = Number(q.release_time_to);
-    const list = orders().filter((o) => o.order_status === 'COMPLETED').map((o) => ({ order_sn: o.order_sn, payout_amount: Math.round(o.item_list[0].model_discounted_price * o.item_list[0].model_quantity_purchased * 0.88), escrow_release_time: o.create_time + 5 * 86400 })).filter((x) => x.escrow_release_time >= a && x.escrow_release_time <= b);
+    const list = orders().filter((o) => o.order_status === 'COMPLETED').map((o) => ({ order_sn: o.order_sn, payout_amount: incomeOf(o).escrow_amount, escrow_release_time: o.create_time + 5 * 86400 })).filter((x) => x.escrow_release_time >= a && x.escrow_release_time <= b);
     const page = Number(q.page_no || 1), size = Number(q.page_size || 40);
     return send(res, 200, { response: { escrow_list: list.slice((page - 1) * size, page * size), more: page * size < list.length } });
   }
