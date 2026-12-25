@@ -11,6 +11,7 @@
 
   // khớp nguyên cả đoạn chữ
   const EXACT = {
+    "sàn chưa trả": "not paid yet",
     "Mèo kêu meow meow khi có đơn mới hoặc tin nhắn mới của khách. Bấm để tắt.": "The cat meows on new orders or new customer messages. Click to mute.",
     "Bấm để bật tiếng mèo kêu khi có đơn mới hoặc tin nhắn mới.": "Click to turn on the cat meow for new orders or new messages.",
     "🐱 Đã bật âm báo đơn mới và tin nhắn mới": "🐱 Alerts on for new orders and new messages",

@@ -1468,7 +1468,7 @@ async function pageRecon(el) {
       return `<td>${v == null ? '–' : esc(String(v))}</td>`;
     };
     $('#rTbl').innerHTML = R.length ? `<table class="pnl rec"><thead><tr>${head1.join('')}</tr><tr>${head2.join('')}</tr></thead><tbody>
-      ${R.map(({ row, bad }) => `<tr class="${bad ? 'bad' : ''}">${vis.map((c) => cell(c, row[c.i], bad) + (c.i === K.paid ? `<td class="r num sr3 ${bad ? 'hot' : 'ok0'}">${bad ? vnd(num(row[K.paid]) - num(row[K.actual])) : '✓'}</td>` : '')).join('')}</tr>`).join('')}
+      ${R.map(({ row, bad }) => `<tr class="${bad ? 'bad' : ''}">${vis.map((c) => cell(c, row[c.i], bad) + (c.i === K.paid ? (() => { const zero = !num(row[K.paid]) && num(row[K.actual]) !== 0; return `<td class="r num sr3 ${bad ? 'hot' : zero ? 'x0' : 'ok0'}">${bad ? `<span class="xr">✗</span> ${vnd(num(row[K.paid]) - num(row[K.actual]))}` : zero ? `<span class="xr">✗</span> <small>${T('sàn chưa trả')}</small>` : '✓'}</td>`; })() : '')).join('')}</tr>`).join('')}
       </tbody></table>` : '<div class="empty">Không có đơn nào khớp bộ lọc 🐾</div>';
     const tr1 = $('#rTbl thead tr'); if (tr1) document.querySelectorAll('#rTbl thead tr:nth-child(2) th').forEach((th) => { th.style.top = tr1.offsetHeight + 'px'; });
   }
