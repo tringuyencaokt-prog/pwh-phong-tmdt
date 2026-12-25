@@ -11,6 +11,18 @@
 
   // khớp nguyên cả đoạn chữ
   const EXACT = {
+    "doanh thu các đơn này": "income of these orders",
+    "Lấy tự động từ Shopee: phí sàn trên từng đơn và số tiền đã chuyển vào ví. Dòng đỏ = tiền về ví khác doanh thu đơn hàng theo báo cáo phí.": "Pulled automatically from Shopee: platform fees per order and the money transferred to the wallet. Red rows = wallet amount differs from the order income in the fee report.",
+    "Phí sàn & tiền về từng đơn (Shopee)": "Platform fees & payouts per order (Shopee)",
+    "Lệch tiền về": "Payout mismatch",
+    "Chưa về ví": "Not in wallet yet",
+    "Lệch tiền về nhiều nhất": "Largest payout mismatch",
+    "Doanh thu đơn hàng": "Order income",
+    "Đã về ví": "In wallet",
+    "Lệch": "Difference",
+    "ước tính": "estimate",
+    "chưa về": "not yet",
+    "Doanh thu đơn hàng = tiền hàng − voucher shop − các phí (giống \"Doanh Thu Đơn Hàng\" trên Kênh Người Bán). \"Khác\" gồm phí dịch vụ PiShip, phí vận chuyển shop chịu, hoa hồng tiếp thị liên kết (AMS), hoàn một phần, điều chỉnh. Phí cao bất thường = cao hơn mức trung bình": "Order income = goods value − shop voucher − fees (same as \"Doanh Thu Đơn Hàng\" in Seller Centre). \"Other\" covers PiShip service fee, shipping paid by the shop, affiliate (AMS) commission, partial refunds, adjustments. Unusually high = above the average",
     "▴ Thu gọn": "▴ Collapse",
     "▾ Xem từng đơn": "▾ View per order",
     "Bấm để xem / ẩn chi tiết phí sàn": "Click to show / hide fee details",

@@ -111,7 +111,7 @@ http.createServer(async (req, res) => {
   if (p === '/api/v2/payment/get_escrow_detail') { const o = orders().find((x) => x.order_sn === q.order_sn); return o ? send(res, 200, { response: { order_sn: o.order_sn, order_income: incomeOf(o) } }) : err(res, 'error_not_found', 'order not found'); }
   if (p === '/api/v2/payment/get_escrow_list') {
     const a = Number(q.release_time_from), b = Number(q.release_time_to);
-    const list = orders().filter((o) => o.order_status === 'COMPLETED').map((o) => ({ order_sn: o.order_sn, payout_amount: incomeOf(o).escrow_amount, escrow_release_time: o.create_time + 5 * 86400 })).filter((x) => x.escrow_release_time >= a && x.escrow_release_time <= b);
+    const list = orders().filter((o) => o.order_status === 'COMPLETED').map((o) => ({ order_sn: o.order_sn, payout_amount: incomeOf(o).escrow_amount - (o.order_sn.endsWith('3') ? 5000 : 0), escrow_release_time: o.create_time + 5 * 86400 })).filter((x) => x.escrow_release_time >= a && x.escrow_release_time <= b);
     const page = Number(q.page_no || 1), size = Number(q.page_size || 40);
     return send(res, 200, { response: { escrow_list: list.slice((page - 1) * size, page * size), more: page * size < list.length } });
   }

@@ -608,3 +608,6 @@ tr.fee-hi td { background: #fff4f4; }
 .pnl tr.fee-tot:hover td { background: #f7f6fd; }
 .fee-car { display: inline-block; width: 12px; color: var(--purple-d); }
 #feBody[hidden] { display: none; }
+tr.fee-diff td { background: #ffeded; }
+.src { font-size: 10.5px; font-weight: 700; border-radius: 5px; padding: 0 5px; }
+.src.g { background: #e6f6ee; color: #137a49; } .src.y { background: #fff4d6; color: #8a5b00; }
