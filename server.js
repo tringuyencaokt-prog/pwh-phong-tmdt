@@ -77,6 +77,7 @@ const API = {
   'GET /api/ads': (q) => D.adsView(q),
   'GET /api/notify': (q) => NT.pulse(q),
   'GET /api/fees': (q) => D.feesList(q),
+  'GET /api/recon/live': (q) => D.reconLive(q),
   'GET /api/ledger': (q) => LG.list(q),
   'GET /api/ads/hourly': (q) => D.adsHourly(q),
   'GET /api/inventory': () => D.inventory(),
@@ -197,7 +198,7 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/api/')) {
       const key = `${req.method} ${p}`;
       // đánh giá thật của khách giữ nguyên chữ, không tự dịch
-      if (API[key]) { const out = await API[key](q, user, lang); return send(res, 200, (key === 'GET /api/cskh' && out.live) || key === 'GET /api/notify' || key === 'GET /api/ledger' ? out : localize(out, lang)); }
+      if (API[key]) { const out = await API[key](q, user, lang); return send(res, 200, (key === 'GET /api/cskh' && out.live) || key === 'GET /api/notify' || key === 'GET /api/ledger' || key === 'GET /api/recon/live' ? out : localize(out, lang)); }
       const m = p.match(/^\/api\/agents\/([\w-]+)(?:\/(chat|run|clear))?$/);
       if (m) {
         const [, id, action] = m;

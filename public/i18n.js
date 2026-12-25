@@ -11,6 +11,18 @@
 
   // khớp nguyên cả đoạn chữ
   const EXACT = {
+    "File Excel đã tải": "Uploaded Excel files",
+    "đơn có phí thật": "orders with real fees",
+    "cập nhật lúc": "updated at",
+    "tự làm mới 2 phút/lần": "auto-refresh every 2 minutes",
+    "dữ liệu mẫu, chưa nối Shopee": "sample data, Shopee not connected",
+    "Tiền hàng của các đơn": "Goods value of the orders",
+    "còn chờ": "pending",
+    "Sàn trả − Doanh thu thực tế (đơn đã về ví)": "Paid − actual income (orders in wallet)",
+    "theo ngày tạo đơn": "by order date",
+    "theo ngày tiền về": "by payout date",
+    "tiền về": "payout",
+    "tạo": "created",
     "doanh thu các đơn này": "income of these orders",
     "Lấy tự động từ Shopee: phí sàn trên từng đơn và số tiền đã chuyển vào ví. Dòng đỏ = tiền về ví khác doanh thu đơn hàng theo báo cáo phí.": "Pulled automatically from Shopee: platform fees per order and the money transferred to the wallet. Red rows = wallet amount differs from the order income in the fee report.",
     "Phí sàn & tiền về từng đơn (Shopee)": "Platform fees & payouts per order (Shopee)",

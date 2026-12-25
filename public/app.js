@@ -1304,11 +1304,14 @@ function parseRecon(XLSX, buf, fileName) {
 
 async function pageRecon(el) {
   el.innerHTML = `
-    <section class="card" id="feeCard"></section>
     <section class="card pnl-head">
-      <div class="grow"><h2>🧾 Đối soát Shopee</h2><p class="hint" style="margin:0" id="rInfo">Đang mở file…</p></div>
+      <div class="grow"><h2>🧾 Đối soát Shopee</h2><p class="hint" style="margin:0" id="rInfo">Đang tải…</p></div>
       <div class="row">
         <select id="rFile" style="max-width:340px"></select>
+        <span class="row" id="rLive" style="gap:6px"><select id="rRange"><option value="7">7 ngày qua</option><option value="30">30 ngày qua</option><option value="90">90 ngày qua</option><option value="month">Tháng này</option><option value="lastMonth">Tháng trước</option><option value="custom">Tùy chọn</option></select>
+          <input type="date" id="rFrom" hidden><input type="date" id="rTo" hidden>
+          <select id="rField"><option value="create">theo ngày tạo đơn</option><option value="paid">theo ngày tiền về</option></select>
+          <button class="btn ghost sm" id="rRefresh" type="button" title="Cập nhật ngay">↻</button></span>
         <label class="btn y sm upl">📥 Tải file đối soát (.xlsx)<input type="file" id="rUp" accept=".xlsx,.xls" hidden /></label>
         <button class="btn ghost sm" id="rDel" title="Xóa file này khỏi trình duyệt">🗑</button>
       </div>
@@ -1329,10 +1332,10 @@ async function pageRecon(el) {
       </div>
       <div class="pnl-wrap rec-wrap" id="rTbl"><div class="loading">Đang tải…</div></div>
     </section>`;
-  feeSection($('#feeCard'), () => []);
   let XLSX;
   try { XLSX = await loadSheetJS(); } catch (e) { $('#rInfo').textContent = '⚠️ ' + e.message; return; }
-  const st = { files: reconStore.list(), cur: 0, tab: 'all', carrier: '', q: '', zero: false };
+  let lsv = {}; try { lsv = JSON.parse(localStorage.getItem('pwh_recon_live') || '{}'); } catch (e) { /* bỏ qua */ }
+  const st = { files: reconStore.list(), cur: 'live', tab: 'all', carrier: '', q: '', zero: false, range: lsv.range || '30', from: lsv.from || '', to: lsv.to || '', field: lsv.field || 'create', live: null };
   if (!st.files.length) {
     try {
       const buf = await fetch('/api/reconcile/sample').then((r) => { if (!r.ok) throw new Error(); return r.arrayBuffer(); });
@@ -1355,8 +1358,37 @@ async function pageRecon(el) {
   ['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('on'); }));
   ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove('on'); }));
   drop.addEventListener('drop', (e) => { const f = e.dataTransfer.files[0]; if (f) addFile(f); });
-  $('#rFile').onchange = (e) => { st.cur = +e.target.value; st.tab = 'all'; st.carrier = ''; render(); };
-  $('#rDel').onclick = () => { if (!st.files.length) return; st.files.splice(st.cur, 1); st.cur = 0; reconStore.save(st.files); render(); };
+  $('#rFile').onchange = (e) => { st.cur = e.target.value === 'live' ? 'live' : +e.target.value; st.tab = 'all'; st.carrier = ''; if (st.cur === 'live') loadLive(); else render(); };
+  $('#rDel').onclick = () => { if (st.cur === 'live' || !st.files.length) return; st.files.splice(st.cur, 1); st.cur = 'live'; reconStore.save(st.files); loadLive(); };
+  // ---- dữ liệu thời gian thật từ Shopee ----
+  const saveLive = () => { try { localStorage.setItem('pwh_recon_live', JSON.stringify({ range: st.range, from: st.from, to: st.to, field: st.field })); } catch (e) { /* bỏ qua */ } };
+  function liveRange() {
+    const today = S.me.today || new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
+    if (st.range === 'custom') return [st.from || addD(today, -29), st.to || today];
+    if (st.range === 'month') return [today.slice(0, 8) + '01', today];
+    if (st.range === 'lastMonth') { const r = rangePreset('lastMonth', today); return r; }
+    return [addD(today, -(+st.range - 1)), today];
+  }
+  let liveBusy = false;
+  async function loadLive(quiet) {
+    if (liveBusy) return; liveBusy = true;
+    try {
+      const [f, t] = liveRange();
+      if (!quiet) $('#rTbl').innerHTML = '<div class="loading">Đang lấy dữ liệu Shopee…</div>';
+      st.live = await api('/api/recon/live?' + new URLSearchParams({ from: f, to: t, field: st.field }));
+      if (st.cur === 'live') render();
+    } catch (e) { toast('⚠️ ' + e.message); } finally { liveBusy = false; }
+  }
+  $('#rRange').value = st.range; $('#rField').value = st.field; $('#rFrom').value = st.from; $('#rTo').value = st.to;
+  const showCustom = () => { const c = st.range === 'custom'; $('#rFrom').hidden = !c; $('#rTo').hidden = !c; };
+  showCustom();
+  $('#rRange').onchange = (e) => { st.range = e.target.value; if (st.range === 'custom') { const [f, t] = liveRange(); st.from = st.from || f; st.to = st.to || t; $('#rFrom').value = st.from; $('#rTo').value = st.to; } showCustom(); saveLive(); loadLive(); };
+  $('#rFrom').onchange = (e) => { st.from = e.target.value; saveLive(); loadLive(); };
+  $('#rTo').onchange = (e) => { st.to = e.target.value; saveLive(); loadLive(); };
+  $('#rField').onchange = (e) => { st.field = e.target.value; saveLive(); loadLive(); };
+  $('#rRefresh').onclick = () => loadLive();
+  // tự cập nhật mỗi 2 phút khi đang xem dữ liệu Shopee
+  const liveTimer = setInterval(() => { if (!document.getElementById('rTbl')) { clearInterval(liveTimer); return; } if (st.cur === 'live' && !document.hidden) loadLive(true); }, 120e3);
   $('#rTabs').onclick = (e) => { const b = e.target.closest('[data-t]'); if (b) { st.tab = b.dataset.t; draw(); } };
   $('#rCarrier').onchange = (e) => { st.carrier = e.target.value; draw(); };
   let tq; $('#rQ').oninput = (e) => { clearTimeout(tq); tq = setTimeout(() => { st.q = e.target.value.trim().toLowerCase(); draw(); }, 200); };
@@ -1364,17 +1396,23 @@ async function pageRecon(el) {
 
   let F, C, K, rowsAll;
   const num = (v) => (typeof v === 'number' ? v : v == null || v === '' ? 0 : Number(String(v).replace(/[^\d.-]/g, '')) || 0);
-  const isBad = (r) => num(r[K.actual]) !== num(r[K.paid]);
+  // file Excel: lệch khi thực tế ≠ sàn trả; dữ liệu Shopee: chỉ xét đơn đã về ví (đơn chưa về là đang chờ, không phải lệch)
+  const isBad = (r) => (F && F.live ? String(r[K.status]).toUpperCase() === 'ĐÃ ĐỐI SOÁT' && Math.abs(num(r[K.actual]) - num(r[K.paid])) >= 1 : num(r[K.actual]) !== num(r[K.paid]));
   function render() {
-    $('#rFile').innerHTML = st.files.length ? st.files.map((f, i) => `<option value="${i}">${esc(f.name)}</option>`).join('') : '<option>Chưa có file</option>';
+    $('#rFile').innerHTML = `<option value="live">🔄 Shopee · thời gian thực</option>` + (st.files.length ? `<optgroup label="${T('File Excel đã tải')}">${st.files.map((f, i) => `<option value="${i}">📄 ${esc(f.name)}</option>`).join('')}</optgroup>` : '');
     $('#rFile').value = String(st.cur);
-    if (!st.files.length) { $('#rInfo').textContent = 'Chưa có file đối soát. Tải file Excel xuất từ Shopee lên để bắt đầu.'; $('#rTiles').innerHTML = ''; $('#rTbl').innerHTML = '<div class="empty">Chưa có dữ liệu 🐾</div>'; return; }
-    F = st.files[st.cur]; C = F.columns;
+    $('#rLive').hidden = st.cur !== 'live'; $('#rDel').hidden = st.cur === 'live';
+    if (st.cur === 'live' && !st.live) { loadLive(); return; }
+    if (st.cur !== 'live' && !st.files[st.cur]) { st.cur = 'live'; render(); return; }
+    F = st.cur === 'live' ? st.live : st.files[st.cur]; C = F.columns;
     const ix = (n) => C.findIndex((c) => c.name === n);
     K = { order: ix('Mã đơn hàng'), status: ix('Trạng thái'), carrier: ix('Đơn vị vận chuyển'), track: ix('Mã vận đơn'), total: ix('Tổng giá trị'), est: ix('Doanh thu ước tính'), actual: ix('Doanh thu thực tế'), paid: ix('Sàn trả'), tx: ix('Mã giao dịch') };
     rowsAll = F.rows;
     const created = K.order >= 0 ? [...new Set(rowsAll.map((r) => r[ix('Ngày tạo')]).filter(Boolean))] : [];
-    $('#rInfo').innerHTML = `${rowsAll.length} đơn · ${created.length ? 'ngày tạo ' + esc(created.slice(0, 3).join(', ')) + (created.length > 3 ? '…' : '') + ' · ' : ''}nhập lúc ${new Date(F.importedAt).toLocaleString(LOC, { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' })}`;
+    const at = new Date(F.importedAt).toLocaleString(LOC, { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' });
+    $('#rInfo').innerHTML = F.live
+      ? `${nf(rowsAll.length)} ${T('đơn')} · ${F.field === 'paid' ? T('tiền về') : T('tạo')} ${fmtD(F.from)} – ${fmtD(F.to)} · ${nf(F.real)} ${T('đơn có phí thật')} · ${F.connected ? `${T('cập nhật lúc')} ${at} (${T('tự làm mới 2 phút/lần')})` : T('dữ liệu mẫu, chưa nối Shopee')}`
+      : `${rowsAll.length} đơn · ${created.length ? 'ngày tạo ' + esc(created.slice(0, 3).join(', ')) + (created.length > 3 ? '…' : '') + ' · ' : ''}nhập lúc ${at}`;
     const carriers = [...new Set(rowsAll.map((r) => r[K.carrier]).filter(Boolean))].sort();
     $('#rCarrier').innerHTML = `<option value="">Tất cả đơn vị vận chuyển</option>${carriers.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}`;
     $('#rCarrier').value = st.carrier;
@@ -1385,11 +1423,11 @@ async function pageRecon(el) {
     const diff = sum(K.paid) - sum(K.actual), total = sum(K.total);
     $('#rTiles').innerHTML = [
       ['Tổng đơn', nf(rowsAll.length), `${nf(done)} đã đối soát · ${nf(rowsAll.length - done)} chưa`, ''],
-      ['Tổng giá trị', vnd(total), 'Theo cột "Tổng giá trị"', ''],
+      ['Tổng giá trị', vnd(total), F.live ? T('Tiền hàng của các đơn') : 'Theo cột "Tổng giá trị"', ''],
       ['Phí và thuế', vnd(fees), total ? `${pct(Math.abs(fees) / total)} tổng giá trị` : '', ''],
       ['Doanh thu thực tế', vnd(sum(K.actual)), K.est >= 0 ? `Ước tính ${vnd(sum(K.est))}` : '', ''],
-      ['Sàn trả', vnd(sum(K.paid)), 'Tiền Shopee đã trả', ''],
-      ['Chênh lệch', vnd(diff), 'Sàn trả − Doanh thu thực tế', diff ? 'bad' : 'good'],
+      ['Sàn trả', vnd(sum(K.paid)), F.live ? `${T('Đã về ví')} · ${T('còn chờ')} ${vnd(rowsAll.filter((r) => String(r[K.status]).toUpperCase() !== 'ĐÃ ĐỐI SOÁT').reduce((a, r) => a + num(r[K.actual]), 0))}` : 'Tiền Shopee đã trả', ''],
+      F.live ? (() => { const dd = bad.reduce((a, r) => a + num(r[K.paid]) - num(r[K.actual]), 0); return ['Chênh lệch', vnd(dd), T('Sàn trả − Doanh thu thực tế (đơn đã về ví)'), dd ? 'bad' : 'good']; })() : ['Chênh lệch', vnd(diff), 'Sàn trả − Doanh thu thực tế', diff ? 'bad' : 'good'],
       ['Đơn lệch', nf(bad.length), bad.length ? 'Bấm để xem các đơn lệch' : 'Khớp hết 🎉', bad.length ? 'bad click' : 'good'],
     ].map(([t, v, d, cls]) => `<div class="ptile ${cls}" ${cls.includes('click') ? 'data-goto="bad"' : ''}><div class="t">${t}</div><div class="v num">${v}</div><div class="d">${d}</div></div>`).join('');
     const tile = $('#rTiles [data-goto]'); if (tile) tile.onclick = () => { st.tab = 'bad'; draw(); $('#rTbl').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
@@ -1441,7 +1479,7 @@ async function pageRecon(el) {
     const head = [...C.map((c) => (c.group ? `${c.group} - ${c.name}` : c.name)), 'Lệch (Sàn trả − Thực tế)'];
     const aoa = [head, ...bad.map((r) => [...r.map((v, i) => (i === K.tx && v != null ? String(v) : v)), num(r[K.paid]) - num(r[K.actual])])];
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), 'Don lech');
-    XLSX.writeFile(wb, 'Don_lech_' + F.name.replace(/\.xlsx?$/i, '') + '.xlsx');
+    XLSX.writeFile(wb, 'Don_lech_' + (F.live ? `Shopee_${F.from}_${F.to}` : F.name.replace(/\.xlsx?$/i, '')) + '.xlsx');
   };
   render();
 }
