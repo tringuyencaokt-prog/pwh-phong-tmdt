@@ -81,6 +81,7 @@ const API = {
   'GET /api/ledger': (q) => LG.list(q),
   'GET /api/ads/hourly': (q) => D.adsHourly(q),
   'GET /api/inventory': () => D.inventory(),
+  'GET /api/costinfo': () => D.COSTINFO,
   'GET /api/market': () => D.market(),
   'GET /api/finance': (q) => D.finance(q),
   'GET /api/profit': (q) => D.profit(q),
@@ -138,7 +139,7 @@ const server = http.createServer(async (req, res) => {
       } catch (e) { return send(res, 302, '', 'text/plain', { location: '/#/connect?e=' + encodeURIComponent(e.message) }); }
     }
     if (p.startsWith('/api/shopee/') && req.method === 'POST') {
-      let body = {}; try { body = JSON.parse((await readBody(req)) || '{}'); } catch { /* bỏ qua */ }
+      let body = {}; try { body = JSON.parse((await readBody(req, 3e6)) || '{}'); } catch { /* bỏ qua */ }
       if (p === '/api/shopee/sync') { SP.tick({ force: true, shopId: body.shopId ? String(body.shopId) : null }).catch((e) => console.error('[shopee]', e.message)); return send(res, 200, { ok: true }); }
       if (p === '/api/shopee/disconnect' && body.shopId) { SP.removeShop(String(body.shopId)); return send(res, 200, { ok: true }); }
       if (p === '/api/shopee/settings') return send(res, 200, SP.saveSettings(body));
