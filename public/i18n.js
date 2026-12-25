@@ -11,6 +11,9 @@
 
   // khớp nguyên cả đoạn chữ
   const EXACT = {
+    "▴ Thu gọn": "▴ Collapse",
+    "▾ Xem từng đơn": "▾ View per order",
+    "Bấm để xem / ẩn chi tiết phí sàn": "Click to show / hide fee details",
     "đơn theo phí thật": "orders with real fees",
     "nhập tay": "entered manually",
     "Chưa nhập": "Not entered",

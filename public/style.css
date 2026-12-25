@@ -604,3 +604,7 @@ table.ot tr.skip td { opacity: .55; }
 tr.fee-hi td { background: #fff4f4; }
 .ptile.warn { border-color: #f3d27a; background: #fffaf0; }
 .nowrap { white-space: nowrap; }
+.pnl tr.fee-tot { cursor: pointer; }
+.pnl tr.fee-tot:hover td { background: #f7f6fd; }
+.fee-car { display: inline-block; width: 12px; color: var(--purple-d); }
+#feBody[hidden] { display: none; }

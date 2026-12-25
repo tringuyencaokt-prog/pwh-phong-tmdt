@@ -1056,6 +1056,7 @@ function pnlCell(v, kind, extra) {
 async function pageProfit(el) {
   let saved = []; try { saved = JSON.parse(localStorage.getItem('pwh_pnl_shops') || '[]'); } catch { /* trình duyệt chặn lưu */ }
   const st = { shops: saved, year: null };
+  let feeOpen = false; try { feeOpen = localStorage.getItem('pwh_pnl_fee') === '1'; } catch (e) { /* bỏ qua */ }
   el.innerHTML = `
     <section class="card pnl-head">
       <div class="grow"><h2>Lợi nhuận <span class="h-sub">(đơn sàn + giá vốn + phiếu thu chi)</span></h2><p class="hint" style="margin:0" id="pAt"></p></div>
@@ -1102,8 +1103,9 @@ async function pageProfit(el) {
     $('#pTiles').innerHTML = tiles.map(([t, v, sub, cls]) => `<div class="ptile ${cls}"><div class="t">${t}</div><div class="v num">${v}</div><div class="d">${sub}</div></div>`).join('');
     const cols = [...d.months, { ...TT, label: TT.label, isTotal: true }];
     $('#pTbl').innerHTML = `<table class="pnl"><thead><tr><th class="sticky">Chỉ số</th>${cols.map((c) => `<th class="r ${c.isTotal ? 'tot' : ''}">${c.label}${c.partial ? '*' : ''}</th>`).join('')}</tr></thead><tbody>
-      ${PNL_ROWS.map(([sec, rows]) => `<tr class="sec"><td class="sticky">${sec}</td><td colspan="${cols.length}"></td></tr>` + rows.map(([name, k, kind, indent, extraKey, cls]) => `<tr class="${cls || ''}"><td class="sticky ${indent ? 'ind' : ''}">${name}</td>${cols.map((c) => `<td class="r num ${c.isTotal ? 'tot' : ''}">${pnlCell(c[k], kind, extraKey ? c[extraKey] : null)}</td>`).join('')}</tr>`).join('')).join('')}
+      ${PNL_ROWS.map(([sec, rows]) => `<tr class="sec"><td class="sticky">${sec}</td><td colspan="${cols.length}"></td></tr>` + rows.map(([name, k, kind, indent, extraKey, cls]) => (k === 'fees' ? `<tr class="${cls || ''} fee-tot" title="${T('Bấm để xem / ẩn chi tiết phí sàn')}"><td class="sticky"><span class="fee-car">${feeOpen ? '▾' : '▸'}</span> ${name}</td>` : `<tr class="${cls || ''}${sec === 'PHÍ SÀN' && indent ? ' fee-d' : ''}" ${sec === 'PHÍ SÀN' && indent && !feeOpen ? 'hidden' : ''}><td class="sticky ${indent ? 'ind' : ''}">${name}</td>`) + `${cols.map((c) => `<td class="r num ${c.isTotal ? 'tot' : ''}">${pnlCell(c[k], kind, extraKey ? c[extraKey] : null)}</td>`).join('')}</tr>`).join('')).join('')}
       </tbody></table>`;
+    $('#pTbl').querySelector('.fee-tot').onclick = () => { feeOpen = !feeOpen; try { localStorage.setItem('pwh_pnl_fee', feeOpen ? '1' : '0'); } catch (e) { /* bỏ qua */ } $('#pTbl').querySelectorAll('.fee-d').forEach((r) => { r.hidden = !feeOpen; }); $('#pTbl').querySelector('.fee-car').textContent = feeOpen ? '▾' : '▸'; };
     chart('cPnl', {
       data: { labels: d.months.map((m) => m.label.slice(0, 3)), datasets: [
         { type: 'bar', label: T('Doanh thu thuần'), data: d.months.map((m) => m.net), backgroundColor: '#c9c4f5', borderRadius: 6, yAxisID: 'y', order: 2 },
@@ -1124,9 +1126,14 @@ async function pageProfit(el) {
 // ---------- 🔍 Phí sàn từng đơn ----------
 function feeSection(host, getShops) {
   const F = { month: new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 7), only: '', sort: 'pct', q: '', page: 1 };
-  host.innerHTML = `<div class="card-head"><div class="grow"><h2>🔍 Phí sàn từng đơn</h2><p class="hint" style="margin:0">${T('Shopee trừ phí gì trên mỗi đơn. Số thật lấy từ báo cáo quyết toán của Shopee; đơn chưa quyết toán là ước tính.')}</p></div>
-    <div class="row" style="gap:8px"><input type="month" id="feM"><div class="seg" id="feOnly"><button type="button" data-o="">Tất cả</button><button type="button" data-o="real">Phí thật</button><button type="button" data-o="est">Ước tính</button><button type="button" data-o="high">Phí cao bất thường</button></div><input type="search" id="feQ" placeholder="Tìm mã đơn" style="width:160px"><select id="feS"><option value="pct">% phí cao nhất</option><option value="fee">Phí nhiều nhất</option><option value="date">Mới nhất</option><option value="revenue">Tiền hàng cao nhất</option></select></div></div>
-    <div class="fee-sum" id="feSum"></div><div class="tbl-wrap" id="feTbl"><div class="loading">Đang tải…</div></div><div class="pager" id="fePg"></div>`;
+  let open = false; try { open = localStorage.getItem('pwh_fee_open') === '1'; } catch (e) { /* bỏ qua */ }
+  host.innerHTML = `<div class="card-head"><div class="grow"><h2>🔍 Phí sàn từng đơn</h2><p class="hint" style="margin:0">${T('Shopee trừ phí gì trên mỗi đơn. Số thật lấy từ báo cáo quyết toán của Shopee; đơn chưa quyết toán là ước tính.')}</p></div><input type="month" id="feM"><button class="btn ghost sm" id="feTog" type="button"></button></div>
+    <div class="fee-sum" id="feSum"></div>
+    <div id="feBody"><div class="row" style="gap:8px;margin-bottom:10px"><div class="seg" id="feOnly"><button type="button" data-o="">Tất cả</button><button type="button" data-o="real">Phí thật</button><button type="button" data-o="est">Ước tính</button><button type="button" data-o="high">Phí cao bất thường</button></div><input type="search" id="feQ" placeholder="Tìm mã đơn" style="width:160px"><select id="feS"><option value="pct">% phí cao nhất</option><option value="fee">Phí nhiều nhất</option><option value="date">Mới nhất</option><option value="revenue">Tiền hàng cao nhất</option></select></div>
+    <div class="tbl-wrap" id="feTbl"><div class="loading">Đang tải…</div></div><div class="pager" id="fePg"></div></div>`;
+  const tog = () => { host.querySelector('#feBody').hidden = !open; host.querySelector('#feTog').textContent = open ? T('▴ Thu gọn') : T('▾ Xem từng đơn'); };
+  host.querySelector('#feTog').onclick = () => { open = !open; try { localStorage.setItem('pwh_fee_open', open ? '1' : '0'); } catch (e) { /* bỏ qua */ } tog(); };
+  tog();
   host.querySelector('#feM').value = F.month;
   host.querySelector('#feM').onchange = (e) => { F.month = e.target.value; F.page = 1; load(); };
   host.querySelector('#feS').onchange = (e) => { F.sort = e.target.value; F.page = 1; load(); };
