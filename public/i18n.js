@@ -11,6 +11,13 @@
 
   // khớp nguyên cả đoạn chữ
   const EXACT = {
+    "SKU lẻ": "Single SKUs",
+    "SKU combo": "Combo SKUs",
+    "Loại SKU": "SKU type",
+    "SKU lẻ (bán từng cái)": "Single SKUs (sold one by one)",
+    "SKU combo (x2, x3, 12 gói, Gà + Cá…)": "Combo SKUs (x2, x3, 12 packs, Chicken + Fish…)",
+    "Tự nhận theo tên phân loại trên Shopee.": "Detected automatically from the Shopee variation name.",
+    "Combo": "Combo",
     "Âm báo: bật": "Alerts: on",
     "Âm báo: tắt": "Alerts: off",
     "Vịt kêu khi có đơn mới hoặc tin nhắn mới của khách. Bấm để tắt.": "The duck quacks on new orders or new customer messages. Click to mute.",

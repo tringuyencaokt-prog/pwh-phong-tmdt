@@ -826,15 +826,16 @@ async function pageMarket(el) {
 
 // ================= KHO =================
 // ================= KHO =================
-const STK_DEF = () => ({ status: [], stockOp: 'lte', stock: '', coverOp: 'lte', cover: '', avgOp: 'gte', avg: '', sold: '', priceMin: '', priceMax: '', q: '', sort: 'cover', page: 1 });
+const STK_DEF = () => ({ kind: '', status: [], stockOp: 'lte', stock: '', coverOp: 'lte', cover: '', avgOp: 'gte', avg: '', sold: '', priceMin: '', priceMax: '', q: '', sort: 'cover', page: 1 });
 const STK_STATUS = [['het', 'Nhập gấp (< 3 ngày)'], ['sap_het', 'Sắp hết (3–7 ngày)'], ['ok', 'Ổn'], ['unknown', 'Chưa có tồn']];
-const stkCount = (F) => (F.status.length ? 1 : 0) + (F.stock !== '' ? 1 : 0) + (F.cover !== '' ? 1 : 0) + (F.avg !== '' ? 1 : 0) + (F.sold ? 1 : 0) + (F.priceMin !== '' || F.priceMax !== '' ? 1 : 0);
+const stkCount = (F) => (F.kind ? 1 : 0) + (F.status.length ? 1 : 0) + (F.stock !== '' ? 1 : 0) + (F.cover !== '' ? 1 : 0) + (F.avg !== '' ? 1 : 0) + (F.sold ? 1 : 0) + (F.priceMin !== '' || F.priceMax !== '' ? 1 : 0);
 async function pageStock(el) {
   let saved = {}; try { saved = JSON.parse(localStorage.getItem('pwh_stk_f') || '{}'); } catch (e) { /* bỏ qua */ }
   const F = { ...STK_DEF(), ...saved, page: 1, q: '' };
   const save = () => { try { const { page, q, ...rest } = F; localStorage.setItem('pwh_stk_f', JSON.stringify(rest)); } catch (e) { /* bỏ qua */ } };
   el.innerHTML = `<div class="stats" id="sStats"></div><section class="card"><div class="card-head"><div class="grow"><h2>🏷️ Tồn kho & số ngày bán còn lại</h2><p class="hint" style="margin:0">Tốc độ bán tính theo 14 ngày gần nhất. "Giữ cho đơn" là hàng của đơn chờ lấy/chờ xác nhận.</p></div><button class="btn y sm" id="sAsk">🐹 Nhờ Kho lập đơn nhập</button></div>
     <div class="row" style="margin-bottom:10px;gap:8px"><input type="search" id="sQ" placeholder="Tìm SKU, tên sản phẩm…" style="min-width:280px" /><button class="btn ghost sm fd-open" id="sFilter" type="button"></button>
+      <div class="seg" id="sKind" role="group" aria-label="Loại SKU"><button type="button" data-k="">Tất cả</button><button type="button" data-k="le">SKU lẻ</button><button type="button" data-k="combo">SKU combo</button></div>
       <select id="sSort" title="Sắp xếp"><option value="cover">Còn ít ngày bán nhất</option><option value="sold">Bán chạy nhất</option><option value="stock_desc">Tồn nhiều nhất</option><option value="stock_asc">Tồn ít nhất</option><option value="value">Giá trị tồn cao nhất</option><option value="name">Tên A → Z</option></select></div>
     <div class="fd-chips" id="sChips"></div>
     <div class="tbl-wrap" id="sTbl"><div class="loading">Đang tải…</div></div><div class="pager" id="sPager"></div></section>`;
@@ -844,6 +845,7 @@ async function pageStock(el) {
   const value = d.reduce((a, x) => a + (x.stock || 0) * x.cost, 0);
   $('#sStats').innerHTML = [['🔴', 'Gần hết (< 3 ngày)', het, 'var(--red-l)'], ['🟡', 'Sắp hết (3–7 ngày)', sap, 'var(--yellow-l)'], ['⚖️', 'Lệch tồn với Shopee', lech, 'var(--pink-l)'], ['💼', 'Giá trị tồn (giá vốn)', short(value), 'var(--purple-l)']]
     .map(([i, t, v, bg]) => `<div class="stat"><div class="ic" style="background:${bg}">${i}</div><div><div class="t">${t}</div><div class="v num">${v}</div></div></div>`).join('');
+  $('#sKind').onclick = (e) => { const b = e.target.closest('[data-k]'); if (!b) return; F.kind = b.dataset.k; F.page = 1; save(); draw(); };
   $('#sSort').value = F.sort;
   $('#sSort').onchange = (e) => { F.sort = e.target.value; F.page = 1; save(); draw(); };
   let t; $('#sQ').oninput = (e) => { clearTimeout(t); t = setTimeout(() => { F.q = e.target.value; F.page = 1; draw(); }, 200); };
@@ -853,6 +855,7 @@ async function pageStock(el) {
   const num = (v) => (v === '' || v == null ? null : Number(v));
   function filtered() {
     let L = d;
+    if (F.kind) L = L.filter((x) => x.kind === F.kind);
     if (F.status.length) L = L.filter((x) => F.status.includes(x.status));
     if (num(F.stock) != null) L = L.filter((x) => x.stock != null && CMP[F.stockOp](x.stock, +F.stock));
     if (num(F.cover) != null) L = L.filter((x) => x.daysCover != null && CMP[F.coverOp](x.daysCover, +F.cover));
@@ -867,6 +870,7 @@ async function pageStock(el) {
   const SYM = { eq: '=', gt: '>', lt: '<', gte: '≥', lte: '≤' };
   function chips() {
     const out = [];
+    if (F.kind) out.push(['kind', F.kind === 'combo' ? T('SKU combo') : T('SKU lẻ')]);
     if (F.status.length) out.push(['status', F.status.map((s) => T(STK_STATUS.find((x) => x[0] === s)[1])).join(', ')]);
     if (F.stock !== '') out.push(['stock', `${T('Tồn kho')} ${SYM[F.stockOp]} ${F.stock}`]);
     if (F.cover !== '') out.push(['cover', `${T('Còn bán')} ${SYM[F.coverOp]} ${F.cover} ${T('ngày')}`]);
@@ -876,13 +880,14 @@ async function pageStock(el) {
     return out.map(([k, l]) => `<span class="fd-chip">${esc(l)}<button data-rm="${k}" title="Bỏ lọc" aria-label="Bỏ lọc">✕</button></span>`).join('');
   }
   $('#sFilter').onclick = () => filterDrawer({
-    render: () => fdSec('Trạng thái tồn', `<div class="fd-checks">${STK_STATUS.map(([k, l]) => `<label><input type="checkbox" name="fSt" value="${k}" ${F.status.includes(k) ? 'checked' : ''}> <span>${l}</span> <small>${nf(d.filter((x) => x.status === k).length)}</small></label>`).join('')}</div>`, true, F.status.length ? 1 : 0)
+    render: () => fdSec('Loại SKU', `<div class="fd-checks">${[['', 'Tất cả', d.length], ['le', 'SKU lẻ (bán từng cái)', d.filter((x) => x.kind === 'le').length], ['combo', 'SKU combo (x2, x3, 12 gói, Gà + Cá…)', d.filter((x) => x.kind === 'combo').length]].map(([k, l, n]) => `<label><input type="radio" name="fKind" value="${k}" ${F.kind === k ? 'checked' : ''}> <span>${l}</span> <small>${nf(n)}</small></label>`).join('')}</div><p class="hint" style="margin:8px 0 0">Tự nhận theo tên phân loại trên Shopee.</p>`, true, F.kind ? 1 : 0)
+      + fdSec('Trạng thái tồn', `<div class="fd-checks">${STK_STATUS.map(([k, l]) => `<label><input type="checkbox" name="fSt" value="${k}" ${F.status.includes(k) ? 'checked' : ''}> <span>${l}</span> <small>${nf(d.filter((x) => x.status === k).length)}</small></label>`).join('')}</div>`, true, F.status.length ? 1 : 0)
       + fdSec('Số lượng tồn kho', `<div class="fd-grid">${opSel('fSOp', F.stockOp)}<input type="number" min="0" id="fS" placeholder="Tất cả" value="${esc(F.stock)}"></div>`, true, F.stock !== '' ? 1 : 0)
       + fdSec('Số ngày bán còn lại', `<div class="fd-grid">${opSel('fCOp', F.coverOp)}<input type="number" min="0" step="0.5" id="fC" placeholder="Tất cả" value="${esc(F.cover)}"></div>`, true, F.cover !== '' ? 1 : 0)
       + fdSec('Tốc độ bán (sản phẩm / ngày)', `<div class="fd-grid">${opSel('fAOp', F.avgOp)}<input type="number" min="0" step="0.1" id="fA" placeholder="Tất cả" value="${esc(F.avg)}"></div>
         <div class="fd-checks" style="margin-top:8px">${[['', 'Tất cả'], ['yes', 'Có bán trong 14 ngày'], ['no', 'Không bán 14 ngày (tồn đọng)']].map(([k, l]) => `<label><input type="radio" name="fSold" value="${k}" ${F.sold === k ? 'checked' : ''}> <span>${l}</span></label>`).join('')}</div>`, !!(F.avg !== '' || F.sold), (F.avg !== '' ? 1 : 0) + (F.sold ? 1 : 0))
       + fdSec('Giá bán', `<div class="fd-grid"><input type="number" min="0" id="fPMin" placeholder="Từ (đ)" value="${esc(F.priceMin)}"><input type="number" min="0" id="fPMax" placeholder="Đến (đ)" value="${esc(F.priceMax)}"></div>`, F.priceMin !== '' || F.priceMax !== '', F.priceMin !== '' || F.priceMax !== '' ? 1 : 0),
-    read: (r) => ({ status: [...r.querySelectorAll('[name=fSt]:checked')].map((i) => i.value), stockOp: r.querySelector('#fSOp').value, stock: r.querySelector('#fS').value, coverOp: r.querySelector('#fCOp').value, cover: r.querySelector('#fC').value, avgOp: r.querySelector('#fAOp').value, avg: r.querySelector('#fA').value, sold: r.querySelector('[name=fSold]:checked')?.value || '', priceMin: r.querySelector('#fPMin').value, priceMax: r.querySelector('#fPMax').value }),
+    read: (r) => ({ kind: r.querySelector('[name=fKind]:checked')?.value || '', status: [...r.querySelectorAll('[name=fSt]:checked')].map((i) => i.value), stockOp: r.querySelector('#fSOp').value, stock: r.querySelector('#fS').value, coverOp: r.querySelector('#fCOp').value, cover: r.querySelector('#fC').value, avgOp: r.querySelector('#fAOp').value, avg: r.querySelector('#fA').value, sold: r.querySelector('[name=fSold]:checked')?.value || '', priceMin: r.querySelector('#fPMin').value, priceMax: r.querySelector('#fPMax').value }),
     count: (v) => stkCount({ ...F, ...v }),
     onApply: (v) => { Object.assign(F, v, { page: 1 }); save(); draw(); },
     onReset: () => { Object.assign(F, STK_DEF(), { q: F.q, sort: F.sort }); save(); draw(); },
@@ -892,10 +897,11 @@ async function pageStock(el) {
     const L = filtered(); const n = stkCount(F);
     $('#sFilter').innerHTML = `☰ ${T('Bộ lọc')}${n ? ` <b class="fd-n">${n}</b>` : ''}`;
     $('#sChips').innerHTML = chips();
+    $('#sKind').querySelectorAll('[data-k]').forEach((b) => b.classList.toggle('on', b.dataset.k === F.kind));
     const pages = Math.max(1, Math.ceil(L.length / SIZE)); if (F.page > pages) F.page = pages;
     const rows = L.slice((F.page - 1) * SIZE, F.page * SIZE);
     $('#sTbl').innerHTML = rows.length ? `<table class="t"><thead><tr><th>Sản phẩm</th><th class="r">Tồn kho</th><th class="r">Tồn Shopee</th><th class="r">Giữ cho đơn</th><th class="r">Đang về</th><th class="r">Bán 14 ngày</th><th class="r">Bán/ngày</th><th>Còn bán được</th><th>Trạng thái</th></tr></thead><tbody>
-    ${rows.map((x) => { const c = Math.min(x.daysCover ?? 0, 30); const col = x.status === 'het' ? 'var(--red)' : x.status === 'sap_het' ? 'var(--yellow-d)' : 'var(--green)'; return `<tr><td class="pn"><span data-no-i18n>${esc(x.name)}</span><div class="sku">${esc(x.sku)} · ${vnd(x.price)}</div></td><td class="r num"><b>${x.stock == null ? '–' : nf(x.stock)}</b></td><td class="r num">${x.shopeeStock == null ? '–' : x.shopeeStock !== x.stock ? `<span class="tag k">${nf(x.shopeeStock)}</span>` : nf(x.shopeeStock)}</td><td class="r num">${nf(x.pending)}</td><td class="r num">${x.incoming ? nf(x.incoming) : '–'}</td><td class="r num">${nf(x.sold14)}</td><td class="r num">${String(x.avgDaily).replace('.', DEC)}</td><td><div class="row" style="gap:8px;flex-wrap:nowrap"><div class="bar" style="flex:1"><i style="width:${(c / 30) * 100}%;background:${col}"></i></div><span class="num" style="min-width:58px">${x.daysCover == null ? '–' : x.daysCover >= 999 ? '∞' : String(x.daysCover).replace('.', DEC) + ' ' + T('ngày')}</span></div></td><td>${x.status === 'het' ? '<span class="tag r">Nhập gấp</span>' : x.status === 'sap_het' ? '<span class="tag y">Sắp hết</span>' : x.status === 'unknown' ? '<span class="tag n">Chưa có tồn</span>' : '<span class="tag g">Ổn</span>'}</td></tr>`; }).join('')}
+    ${rows.map((x) => { const c = Math.min(x.daysCover ?? 0, 30); const col = x.status === 'het' ? 'var(--red)' : x.status === 'sap_het' ? 'var(--yellow-d)' : 'var(--green)'; return `<tr><td class="pn"><span data-no-i18n>${esc(x.name)}</span><div class="sku">${x.kind === 'combo' ? `<span class="kbadge">${T('Combo')}${x.pack > 1 ? ` ×${x.pack}` : ''}</span> ` : ''}${esc(x.sku)} · ${vnd(x.price)}</div></td><td class="r num"><b>${x.stock == null ? '–' : nf(x.stock)}</b></td><td class="r num">${x.shopeeStock == null ? '–' : x.shopeeStock !== x.stock ? `<span class="tag k">${nf(x.shopeeStock)}</span>` : nf(x.shopeeStock)}</td><td class="r num">${nf(x.pending)}</td><td class="r num">${x.incoming ? nf(x.incoming) : '–'}</td><td class="r num">${nf(x.sold14)}</td><td class="r num">${String(x.avgDaily).replace('.', DEC)}</td><td><div class="row" style="gap:8px;flex-wrap:nowrap"><div class="bar" style="flex:1"><i style="width:${(c / 30) * 100}%;background:${col}"></i></div><span class="num" style="min-width:58px">${x.daysCover == null ? '–' : x.daysCover >= 999 ? '∞' : String(x.daysCover).replace('.', DEC) + ' ' + T('ngày')}</span></div></td><td>${x.status === 'het' ? '<span class="tag r">Nhập gấp</span>' : x.status === 'sap_het' ? '<span class="tag y">Sắp hết</span>' : x.status === 'unknown' ? '<span class="tag n">Chưa có tồn</span>' : '<span class="tag g">Ổn</span>'}</td></tr>`; }).join('')}
     </tbody></table>` : `<div class="empty">${T('Không có mã nào khớp bộ lọc')} 🐾</div>`;
     $('#sPager').innerHTML = `${nf(L.length)} / ${nf(d.length)} ${T('mã')} · ${T('trang')} ${F.page}/${pages} ${F.page > 1 ? `<button class="btn ghost sm" data-pg="${F.page - 1}">←</button>` : ''}${F.page < pages ? `<button class="btn ghost sm" data-pg="${F.page + 1}">→</button>` : ''}`;
   }
