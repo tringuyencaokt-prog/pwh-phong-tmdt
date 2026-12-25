@@ -1744,7 +1744,7 @@ function toast(msg) {
   clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 3800);
 }
 
-// ================= 🦆 THÔNG BÁO ĐƠN MỚI / TIN NHẮN MỚI =================
+// ================= 🐱 THÔNG BÁO ĐƠN MỚI / TIN NHẮN MỚI (mèo kêu meow) =================
 const DUCK = { ctx: null, timer: null, badge: 0, baseTitle: document.title };
 const duckOn = () => { try { return localStorage.getItem('pwh_duck') !== 'off'; } catch (e) { return true; } };
 const lsGet = (k) => { try { return Number(localStorage.getItem(k)) || 0; } catch (e) { return 0; } };
@@ -1754,43 +1754,45 @@ function duckCtx() {
   if (DUCK.ctx.state === 'suspended') DUCK.ctx.resume().catch(() => {});
   return DUCK.ctx;
 }
-// Tiếng vịt "quạc" tổng hợp bằng Web Audio: sóng răng cưa giọng mũi + 2 dải cộng hưởng + rung khàn
-function quackAt(ctx, t, pitch = 1) {
-  const dur = 0.2, f0 = 300 * pitch;
-  const out = ctx.createGain(); out.gain.value = 0.55; out.connect(ctx.destination);
-  const env = ctx.createGain(); env.connect(out);
+// Tiếng mèo "meow" tổng hợp bằng Web Audio: giọng cao lên rồi xuống, cộng hưởng chuyển "m-i-a-o" + rung nhẹ
+function meowAt(ctx, t, pitch = 1, dur = 0.55) {
+  const f0 = 560 * pitch;
+  const out = ctx.createGain(); out.gain.value = 1.7;
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 4200; lp.connect(out); out.connect(ctx.destination);
+  const env = ctx.createGain(); env.connect(lp);
   env.gain.setValueAtTime(0.0001, t);
-  env.gain.exponentialRampToValueAtTime(1, t + 0.018);
-  env.gain.setValueAtTime(1, t + dur * 0.5);
+  env.gain.exponentialRampToValueAtTime(0.5, t + 0.05);   // "m" mở dần
+  env.gain.exponentialRampToValueAtTime(1, t + dur * 0.25);
+  env.gain.setValueAtTime(1, t + dur * 0.55);
   env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   const osc = ctx.createOscillator(); osc.type = 'sawtooth';
-  osc.frequency.setValueAtTime(f0 * 0.92, t);
-  osc.frequency.linearRampToValueAtTime(f0 * 1.06, t + 0.035);
-  osc.frequency.exponentialRampToValueAtTime(f0 * 0.68, t + dur);
-  const rasp = ctx.createGain(); rasp.gain.value = 0.65;
-  const lfo = ctx.createOscillator(); lfo.type = 'square'; lfo.frequency.value = 62;
-  const lfoAmt = ctx.createGain(); lfoAmt.gain.value = 0.35; lfo.connect(lfoAmt); lfoAmt.connect(rasp.gain);
-  osc.connect(rasp);
-  const f1 = ctx.createBiquadFilter(); f1.type = 'bandpass'; f1.Q.value = 3.5;
-  f1.frequency.setValueAtTime(950 * pitch, t); f1.frequency.linearRampToValueAtTime(1350 * pitch, t + 0.05); f1.frequency.linearRampToValueAtTime(820 * pitch, t + dur);
-  const f2 = ctx.createBiquadFilter(); f2.type = 'bandpass'; f2.Q.value = 5; f2.frequency.value = 2500 * pitch;
-  const g2 = ctx.createGain(); g2.gain.value = 0.45;
-  const body = ctx.createBiquadFilter(); body.type = 'lowpass'; body.frequency.value = 600; const gb = ctx.createGain(); gb.gain.value = 0.25;
-  rasp.connect(f1); f1.connect(env); rasp.connect(f2); f2.connect(g2); g2.connect(env); rasp.connect(body); body.connect(gb); gb.connect(env);
-  [osc, lfo].forEach((o) => { o.start(t); o.stop(t + dur + 0.02); });
+  osc.frequency.setValueAtTime(f0 * 0.85, t);
+  osc.frequency.exponentialRampToValueAtTime(f0 * 1.3, t + dur * 0.3);
+  osc.frequency.exponentialRampToValueAtTime(f0 * 0.75, t + dur);
+  const vib = ctx.createOscillator(); vib.frequency.value = 6.5; const vibAmt = ctx.createGain(); vibAmt.gain.value = f0 * 0.02;
+  vib.connect(vibAmt); vibAmt.connect(osc.frequency);
+  // cộng hưởng: "i" (F1 thấp, F2 cao) → "a" (F1 cao) → "o" (cả hai thấp)
+  const f1 = ctx.createBiquadFilter(); f1.type = 'bandpass'; f1.Q.value = 5;
+  f1.frequency.setValueAtTime(500 * pitch, t); f1.frequency.linearRampToValueAtTime(1100 * pitch, t + dur * 0.35); f1.frequency.linearRampToValueAtTime(650 * pitch, t + dur);
+  const f2 = ctx.createBiquadFilter(); f2.type = 'bandpass'; f2.Q.value = 7;
+  f2.frequency.setValueAtTime(2600 * pitch, t); f2.frequency.linearRampToValueAtTime(1700 * pitch, t + dur * 0.4); f2.frequency.linearRampToValueAtTime(1000 * pitch, t + dur);
+  const g1 = ctx.createGain(); g1.gain.value = 1; const g2 = ctx.createGain(); g2.gain.value = 0.55;
+  osc.connect(f1); f1.connect(g1); g1.connect(env);
+  osc.connect(f2); f2.connect(g2); g2.connect(env);
+  [osc, vib].forEach((o) => { o.start(t); o.stop(t + dur + 0.05); });
 }
-// đơn mới: "quạc quạc" · tin nhắn mới: "quạc" cao giọng
+// đơn mới: "meow meow" · tin nhắn mới: "meow" ngắn, cao giọng
 function quack(kind = 'order') {
   const ctx = duckCtx(); if (!ctx) return;
   const t = ctx.currentTime + 0.03;
-  if (kind === 'order') { quackAt(ctx, t, 1); quackAt(ctx, t + 0.27, 0.94); }
-  else quackAt(ctx, t, 1.18);
+  if (kind === 'order') { meowAt(ctx, t, 1, 0.5); meowAt(ctx, t + 0.62, 0.92, 0.6); }
+  else meowAt(ctx, t, 1.25, 0.42);
 }
 // trình duyệt chỉ cho phát âm thanh sau khi người dùng bấm vào trang ít nhất 1 lần
 ['pointerdown', 'keydown'].forEach((ev) => window.addEventListener(ev, () => { if (duckOn()) duckCtx(); }, { once: true, capture: true }));
 function setBadge(n) {
   DUCK.badge = n;
-  document.title = (n ? `(${n}) 🦆 ` : '') + DUCK.baseTitle;
+  document.title = (n ? `(${n}) 🐱 ` : '') + DUCK.baseTitle;
   const b = $('#duckBtn'); if (b) b.dataset.n = n || '';
 }
 window.addEventListener('focus', () => setBadge(0));
@@ -1807,9 +1809,9 @@ function renderDuckBtn() {
   if (!b) { b = document.createElement('button'); b.id = 'duckBtn'; b.type = 'button'; b.className = 'pill duck'; $('#aiPill').after(b); }
   const on = duckOn();
   b.classList.toggle('off', !on);
-  b.innerHTML = `🦆 <span>${on ? T('Âm báo: bật') : T('Âm báo: tắt')}</span>`;
-  b.title = on ? T('Vịt kêu khi có đơn mới hoặc tin nhắn mới của khách. Bấm để tắt.') : T('Bấm để bật tiếng vịt kêu khi có đơn mới hoặc tin nhắn mới.');
-  b.onclick = () => { lsSet('pwh_duck', on ? 'off' : 'on'); renderDuckBtn(); if (!on) { quack('order'); toast(T('🦆 Đã bật âm báo đơn mới và tin nhắn mới')); } else toast(T('Đã tắt âm báo')); };
+  b.innerHTML = `🐱 <span>${on ? T('Âm báo: bật') : T('Âm báo: tắt')}</span>`;
+  b.title = on ? T('Mèo kêu meow meow khi có đơn mới hoặc tin nhắn mới của khách. Bấm để tắt.') : T('Bấm để bật tiếng mèo kêu khi có đơn mới hoặc tin nhắn mới.');
+  b.onclick = () => { lsSet('pwh_duck', on ? 'off' : 'on'); renderDuckBtn(); if (!on) { quack('order'); toast(T('🐱 Đã bật âm báo đơn mới và tin nhắn mới')); } else toast(T('Đã tắt âm báo')); };
 }
 async function duckPoll() {
   let d; try { d = await api('/api/notify?' + new URLSearchParams({ o: lsGet('pwh_nt_o'), c: lsGet('pwh_nt_c') })); } catch (e) { return; }
@@ -1823,13 +1825,13 @@ async function duckPoll() {
   if (!newO && !newC) return;
   if (newO) {
     const it = d.orders.items;
-    duckCard(`<b>🦆 ${nf(newO)} ${T('đơn mới')}</b><span data-no-i18n>${it.slice(0, 3).map((x) => `${esc(x.id)} · ${nf(x.revenue)}đ · ${nf(x.qty)} SP`).join('<br>')}${newO > 3 ? '<br>…' : ''}</span>`, '#/orders');
+    duckCard(`<b>🐱 ${nf(newO)} ${T('đơn mới')}</b><span data-no-i18n>${it.slice(0, 3).map((x) => `${esc(x.id)} · ${nf(x.revenue)}đ · ${nf(x.qty)} SP`).join('<br>')}${newO > 3 ? '<br>…' : ''}</span>`, '#/orders');
   }
   if (newC) {
-    d.chats.items.slice(0, 3).forEach((x) => duckCard(`<b>🦆 ${T('Tin nhắn mới')} · <span data-no-i18n>${esc(x.name)}</span></b><span data-no-i18n>${esc(x.last || '…')}</span>`, '#/cskh'));
+    d.chats.items.slice(0, 3).forEach((x) => duckCard(`<b>🐱 ${T('Tin nhắn mới')} · <span data-no-i18n>${esc(x.name)}</span></b><span data-no-i18n>${esc(x.last || '…')}</span>`, '#/cskh'));
   }
   if (!document.hasFocus()) setBadge(DUCK.badge + newO + newC);
-  if (duckOn()) { quack(newO ? 'order' : 'chat'); if (newO && newC) setTimeout(() => quack('chat'), 750); }
+  if (duckOn()) { quack(newO ? 'order' : 'chat'); if (newO && newC) setTimeout(() => quack('chat'), 1350); }
   if (newO && location.hash.startsWith('#/orders')) window.dispatchEvent(new Event('pwh:neworders'));
 }
 function startDuck() {
