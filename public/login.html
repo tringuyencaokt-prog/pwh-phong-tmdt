@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Đăng nhập · Phòng TMĐT Pet's Warehouse</title>
+  <title>Đăng nhập · Phòng TMĐT {{BRAND_NAME}}</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Roboto:wght@400;500&display=swap" rel="stylesheet" />
   <style>
@@ -28,9 +28,9 @@
 <body>
   <div class="paw" style="left:6%;top:10%">🐾</div><div class="paw" style="right:8%;top:18%">🐾</div><div class="paw" style="left:14%;bottom:8%">🐾</div><div class="paw" style="right:16%;bottom:14%">🐾</div>
   <form class="box" method="post" action="/login">
-    <img src="/pwh-logo.gif" alt="Pet's Warehouse" onerror="this.style.display='none'" />
+    <img src="{{BRAND_LOGO}}" alt="{{BRAND_NAME}}" onerror="this.style.display='none'" />
     <h1 id="h1">Phòng TMĐT</h1>
-    <p class="sub" id="sub">Đăng nhập để gặp đội nhân viên AI của Pet's Warehouse 🐶🐱</p>
+    <p class="sub" id="sub">Đăng nhập để gặp đội nhân viên AI của {{BRAND_NAME}} 🐶🐱</p>
     <div class="err" id="err"></div>
     <label for="user" id="lu">Tên đăng nhập</label>
     <input id="user" name="user" autocomplete="username" required />
@@ -45,9 +45,9 @@
     const $ = (id) => document.getElementById(id);
     if (EN) {
       document.documentElement.lang = 'en';
-      document.title = "Sign in · Pet's Warehouse E-commerce Office";
+      document.title = "Sign in · " + window.BRAND.name + " E-commerce Office";
       $('h1').textContent = 'E-commerce Office';
-      $('sub').textContent = "Sign in to meet the Pet's Warehouse AI team 🐶🐱";
+      $('sub').textContent = "Sign in to meet the " + window.BRAND.name + " AI team 🐶🐱";
       $('lu').textContent = 'Username'; $('lp').textContent = 'Password';
       $('go').textContent = 'Enter the office ➤'; $('ft').textContent = 'Whatever pets need, we have 🐾';
     }

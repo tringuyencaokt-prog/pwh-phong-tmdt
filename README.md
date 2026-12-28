@@ -1,74 +1,119 @@
-# 🐾 Phòng TMĐT – Pet's Warehouse
+# 🐾 Phòng TMĐT – Dashboard Shopee + 7 nhân viên AI
 
-Dashboard Shopee cho PWH.vn, kèm **7 nhân viên AI** làm việc như một phòng thương mại điện tử.
-Bản hiện tại chạy bằng **dữ liệu mẫu** (giả lập, cố định theo ngày) để dựng giao diện và quy trình.
+Bảng điều khiển bán hàng Shopee cho một (hoặc nhiều) shop, có **văn phòng 3D** với 7 nhân viên AI (chạy bằng Claude) tự đọc số liệu và báo cáo. Bản đang chạy: **Pet's Warehouse (PWH.vn)**, đã nối Shopee Open Platform (Live). Đổi thương hiệu chỉ cần sửa **một file** – xem [Tùy biến](#-tùy-biến-thành-bản-của-bạn).
 
-## Gồm những gì
+![Văn phòng 3D](docs/media/office.gif)
 
-| Nhân viên AI | Việc làm |
+🎬 **Video đi một vòng các trang (1 phút):** [docs/media/demo.mp4](docs/media/demo.mp4)
+
+> Ảnh và video dùng **dữ liệu mẫu** (khách, mã đơn đều là giả).
+
+## Ảnh chụp
+
+| | |
 |---|---|
-| 🐺 👑 Trợ lý Tổng hợp (Husky) | Báo cáo chủ shop mỗi ngày, gom cảnh báo, đề xuất 3 việc ưu tiên, nhận việc và chuyển đúng người |
-| 🐈 Sales Admin | Tổng hợp đơn theo trạng thái, danh sách đóng gói theo SKU, đơn sắp quá hạn, đơn hoàn |
-| 🦜 Tối ưu quảng cáo | Chi phí và ROAS theo giờ, cảnh báo chiến dịch dưới mục tiêu, gợi ý tăng/giảm ngân sách |
-| 🦉 Nghiên cứu thị trường | So giá với Paddy, Petmart, Pet Choice, theo dõi khuyến mãi đối thủ, gợi ý giá giữ lãi ≥ 18% |
-| 🐹 Kho | Số ngày bán còn lại, đề xuất nhập hàng 21 ngày, lệch tồn kho với Shopee |
-| 🐰 Kế toán | Đối soát tiền Shopee chuyển về, đơn bị trừ tiền bất thường, lãi lỗ theo shop |
-| 🐶 CSKH (Pug) | Soạn trả lời Shopee chat, theo dõi đánh giá 1–2 sao, chuyển yêu cầu đổi trả |
+| **Văn phòng** – 7 nhân viên AI, bảng Shopee trên tường ![](docs/screens/office.png) | **Đơn hàng** – lọc, chọn nhiều đơn, chuẩn bị hàng, in phiếu A6 ![](docs/screens/orders.png) |
+| **Ads theo giờ** – heatmap ngày × giờ, chọn ngày dạng lịch ![](docs/screens/ads.png) | **Kho** – giá vốn, ngày bán còn lại, lọc SKU lẻ / combo ![](docs/screens/stock.png) |
+| **CSKH** – trả lời tin nhắn, đánh giá ngay trên web ![](docs/screens/cskh.png) | **Lợi nhuận** – lãi lỗ theo tháng, nhiều shop, phiếu thu/chi ![](docs/screens/profit.png) |
+| **Đối soát** – thời gian thực hoặc file Excel, bôi đỏ đơn lệch ![](docs/screens/recon.png) | **Thị trường** – so giá với đối thủ ![](docs/screens/market.png) |
+| **Dịch** – nói / gõ, tự dịch khi ngừng nói ![](docs/screens/translate.png) | **Kết nối Shopee** – OAuth shop, nhật ký đồng bộ ![](docs/screens/connect.png) |
 
-Ngoài ra trong văn phòng 3D: 🦁 **Boss** (sư tử vàng đội vương miện, áo choàng vua) đi kiểm tra từng bàn (bấm vào để xem báo cáo) và 🐺 **Security Guard** (sói) canh cổng (bấm vào để xem nhật ký đăng nhập).
+Nút **English** chuyển toàn bộ giao diện sang tiếng Anh: ![](docs/screens/profit-en.png)
 
-Các trang: **🧾 Đối soát** (tải file Excel đối soát xuất từ Shopee, bôi đỏ đơn có *Doanh thu thực tế* khác *Sàn trả*, lọc Lệch/Chưa đối soát, xuất Excel các đơn lệch; file đọc ngay trong trình duyệt và lưu ở trình duyệt đó), **Văn phòng** (bàn làm việc của AI, giao việc bằng @, báo cáo chủ shop, doanh số theo tháng/ngày, hiệu quả bán hàng, Top 10), **Đơn hàng**, **Ads theo giờ**, **Thị trường**, **Kho**, **Lợi nhuận & đối soát**.
+## Tính năng (12/2026)
 
-## Biến môi trường (Render → Environment)
+**Nhân viên AI** (Claude, có báo cáo dự phòng khi chưa có API key)
+| Nhân vật 3D | Vai trò |
+|---|---|
+| 🐕 Husky | Trợ lý Tổng hợp – báo cáo cho chủ shop mỗi ngày |
+| 🐈 Mèo | Sales Admin – đơn sàn, danh sách đóng gói, đơn hoàn |
+| 🦜 Vẹt | Tối ưu quảng cáo – Shopee Ads theo giờ, ROAS |
+| 🦉 Cú | Nghiên cứu thị trường – giá, khuyến mãi đối thủ |
+| 🐹 Chuột hamster | Kho – sắp hết hàng, lệch tồn với Shopee |
+| 🐰 Thỏ | Kế toán – tiền về, phí sàn, lợi nhuận |
+| 🐶 Pug | CSKH – tin nhắn, đánh giá xấu, đổi trả |
 
-| Biến | Bắt buộc | Ý nghĩa |
+Cùng Sếp Sư Tử Vàng đi tuần và Sói bảo vệ. Rê chuột vào nhân vật để xem tên, bấm để chat.
+
+**Shopee (dữ liệu thật qua Open Platform API v2)**
+- Đơn hàng: đồng bộ 10 phút/lần, kiểm tra nhanh đơn mới 90 giây khi có người mở app; bộ lọc thời gian, vận chuyển, thanh toán, số lượng, thẻ, người xử lý.
+- Chọn nhiều đơn → **Chuẩn bị hàng**, **in phiếu giao hàng hàng loạt** (tự nhóm theo đơn vị vận chuyển, gộp PDF), phiếu nhặt hàng.
+- **Âm báo "meow meow"** khi có đơn mới hoặc tin nhắn mới.
+- Kho: tồn Shopee, giá vốn nhập từ Excel (SKU), lọc SKU lẻ / combo.
+- Ads theo giờ: chi phí, đơn, CPS từng giờ; tự đánh dấu ngày đột biến; chọn ngày dạng tick lịch.
+- CSKH: đọc / trả lời chat Shopee (cần quyền Seller Chat), trả lời đánh giá, AI gợi ý câu trả lời.
+- **Phí sàn thật từng đơn** (cố định, dịch vụ, thanh toán, khác) từ escrow – thu gọn, bấm mới mở chi tiết.
+- **Đối soát thời gian thực**: tiền sàn trả so với doanh thu thực tế từng đơn; lệch hoặc sàn trả 0 hiện ✗ đỏ. Vẫn nhận file Excel đối soát của Shopee.
+- **Lợi nhuận**: chọn nhiều shop, lãi lỗ 12 tháng = doanh thu thuần − giá vốn − phí sàn − quảng cáo − chi phí vận hành; **phiếu thu / phiếu chi** nhập tay.
+
+**Khác:** đăng nhập 1 tài khoản, song ngữ Việt / Anh, menu Dịch, lưu trữ Postgres (Neon) hoặc file.
+
+## 🚀 Chạy thử trên máy (2 phút, không cần tài khoản gì)
+
+```bash
+git clone <repo của bạn> && cd pwh-phong-tmdt
+npm install
+npm run demo        # Shopee giả lập + app → http://localhost:3000
+```
+`npm run demo` chạy một **Shopee giả lập** (cổng 4500) và tự nối shop, nên mọi trang đều có số liệu: đơn, kho, ads, chat, phí từng đơn. Chỉ muốn xem dữ liệu mẫu tĩnh: `npm start`.
+
+Cần Node 18 trở lên. Biến môi trường: chép `.env.example` thành `.env`.
+
+## 🎨 Tùy biến thành bản của bạn
+
+1. Bấm **Use this template** (hoặc Fork) để có repo riêng.
+2. Sửa `config/brand.js` (hoặc tạo `config/brand.json` theo `config/brand.example.json`, hoặc đặt biến `BRAND_*`):
+   ```js
+   name: 'Shop Mỹ Phẩm Hoa', short: 'HOA', slogan: 'Đẹp mỗi ngày',
+   logo: '/brand/logo.png',                       // đặt file vào public/brand/
+   competitors: ['Guardian', 'Hasaki', 'Watsons'],
+   colors: { primary: '#0f766e', accent: '#fbbf24', pink: '#f472b6' },
+   ```
+   → tiêu đề, logo, màu giao diện **và** văn phòng 3D, biển tên, phiếu in, prompt AI, trang Thị trường đổi theo.
+3. Muốn sâu hơn (đổi nhân vật 3D, tên / vai trò nhân viên AI, dữ liệu mẫu): xem **[docs/CUSTOMIZE.md](docs/CUSTOMIZE.md)**.
+4. Đưa lên mạng + nối Shopee + Claude: **[docs/SETUP-SHOPEE.md](docs/SETUP-SHOPEE.md)**.
+
+## ☁️ Deploy (Render)
+
+`render.yaml` đã sẵn: Web Service Node, Singapore, `npm install` / `npm start`, health check `/healthz`. Render → **New → Blueprint** → chọn repo → điền biến:
+
+| Biến | Bắt buộc | Ghi chú |
 |---|---|---|
-| `APP_PASSWORD` | Nên có | Mật khẩu đăng nhập. **Chưa đặt thì ai có link cũng xem được.** |
-| `APP_USER` | Không | Tên đăng nhập, mặc định `pwh` |
-| `SESSION_SECRET` | Tự tạo | Render tự sinh, không cần đụng |
-| `ANTHROPIC_API_KEY` | Không | Có key thì AI chạy thật bằng Claude. Không có thì chạy **chế độ demo** (báo cáo tính sẵn) |
-| `ANTHROPIC_MODEL` | Không | Mặc định `claude-haiku-5-5` (rẻ, nhanh). Có thể đổi sang `claude-sonnet-5-5` cho thông minh hơn |
-| `SHOPEE_PARTNER_ID`, `SHOPEE_PARTNER_KEY` | Khi nối Shopee | Lấy ở App trên open.shopee.com |
-| `SHOPEE_ENV` | Không | `live` (mặc định) hoặc `test` cho key sandbox |
-| `DATABASE_URL` | Nên có | Render Postgres, để lưu bền token và đơn hàng |
+| `APP_USER`, `APP_PASSWORD` | ✔ | tài khoản đăng nhập web |
+| `SESSION_SECRET` | ✔ | Render tự sinh |
+| `ANTHROPIC_API_KEY` | | không có → AI chạy chế độ demo |
+| `ANTHROPIC_MODEL` | | mặc định `claude-haiku-5-5` |
+| `SHOPEE_PARTNER_ID`, `SHOPEE_PARTNER_KEY` | | từ Shopee Open Platform; `SHOPEE_ENV=test` khi dùng key sandbox |
+| `DATABASE_URL` | nên có | Postgres (VD Neon) – không có thì mất dữ liệu khi khởi động lại |
+| `BRAND_*` | | thay cho sửa `config/brand.js` |
 
-## Lấy API key Claude (bạn tự làm, ~3 phút)
+Mọi key bạn tự dán trên Render, **không commit vào repo**.
 
-1. Vào **console.anthropic.com** → đăng nhập/đăng ký.
-2. **Billing** → nạp tiền (tối thiểu $5; Haiku rất rẻ, mỗi lần nhân viên chạy chỉ vài chục đồng).
-3. **API Keys** → **Create Key** → đặt tên `pwh-phong-tmdt` → copy key (bắt đầu bằng `sk-ant-`). Key chỉ hiện **một lần**.
-4. Vào Render → service `pwh-phong-tmdt` → **Environment** → **Add Environment Variable**:
-   `ANTHROPIC_API_KEY` = key vừa copy → **Save, rebuild and deploy**.
-5. Mở app, góc trên sẽ đổi từ "AI: chế độ demo" sang "AI: Claude".
+## 📁 Cấu trúc
 
-> Không gửi key qua Zalo/chat. Ai có key đều tiêu được tiền trong tài khoản.
+```
+server.js            server HTTP (không framework), đăng nhập, API, tiêm thương hiệu vào HTML
+config/brand.js      ★ thương hiệu: tên, logo, slogan, đối thủ, màu
+lib/shopee.js        client Shopee v2 (ký HMAC), OAuth, đồng bộ, vận chuyển, chat, phí từng đơn
+lib/data.js          dữ liệu mẫu / thật, mọi truy vấn cho các trang (lãi lỗ, đối soát, ads…)
+lib/agents*.js       7 nhân viên AI (Việt / Anh)
+lib/store.js         lưu trữ Postgres hoặc file
+public/app.js        giao diện (router theo #/trang)
+public/office3d.js   văn phòng 3D (Three.js tự host)
+public/i18n.js       dịch giao diện sang tiếng Anh
+tools/mock-shopee.js Shopee giả lập để thử
+tools/demo.js        npm run demo
+docs/                tài liệu, ảnh, video
+```
+Chi tiết công thức, khóa lưu trữ, API: **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**.
 
-## Nếu app dừng / lỗi thì làm gì
+## 📌 Tình hình & việc tiếp theo
 
-- **Mở link thấy chờ lâu ~50 giây**: gói Free của Render "ngủ" sau 15 phút không ai vào, lần mở đầu sẽ tự thức dậy. Muốn luôn thức: nâng gói **Starter ($7/tháng)**.
-- **App sập hẳn**: Render → service → **Manual Deploy → Deploy latest commit**. Xem lỗi ở tab **Logs**.
-- **Nhân viên báo "⚠️ Lỗi lần chạy gần nhất"**: mở nhân viên đó, dòng đỏ ghi lý do. Hay gặp nhất: key sai/hết tiền (`invalid x-api-key`, `credit balance`) → kiểm tra Billing và biến `ANTHROPIC_API_KEY`.
-- **Lịch sử chat mất sau khi deploy lại**: bình thường, bản hiện tại lưu trong bộ nhớ. Khi nối dữ liệu thật sẽ thêm database.
-- Bạn **tự bật lại được** vì Render và GitHub đều đứng tên bạn.
+- ✅ Đang chạy thật cho Pet's Warehouse: đơn, kho, ads, tiền về, phí từng đơn, đối soát (30 ngày gần nhất: 805 đơn, 0 đơn lệch), giá vốn ~2.450 SKU.
+- ⏳ Phân quyền nhiều tài khoản (4 vai trò) – đang chờ chốt.
+- 💡 Thị trường: lấy giá thật của shop + giá đối thủ từ website / nhập tay. Nền tối cho trang Ads.
 
-## Kết nối Shopee thật (đã có sẵn trong app, trang 🔗 Kết nối)
-
-1. Đăng ký **open.shopee.com** (tài khoản nhà phát triển loại Seller) → **App List → Create App**, loại **Seller In House System**, API **v2**.
-2. **Redirect URL Domain**: `https://pwh-phong-tmdt.onrender.com`. **IP Whitelist** (nếu Shopee hỏi): Render → service → **Connect → Outbound**.
-3. Shopee duyệt → lấy **Partner ID**, **Partner Key** → Render **Environment** thêm `SHOPEE_PARTNER_ID`, `SHOPEE_PARTNER_KEY` (key sandbox thì thêm `SHOPEE_ENV=test`).
-4. Trong app: **🔗 Kết nối → ➕ Kết nối shop Shopee** → đăng nhập từng shop → đồng ý.
-
-App tự: đổi token, làm mới token (access 4 giờ, refresh 30 ngày), tải đơn từ đầu năm, đồng bộ đơn mỗi 10 phút, tồn kho / quảng cáo / tiền về mỗi giờ.
-Khi có đơn thật, mọi trang (Văn phòng, Đơn hàng, Ads, Kho, Lợi nhuận, nhân viên AI) dùng số thật; Thị trường và CSKH vẫn là dữ liệu mẫu.
-
-**Nên có thêm:**
-- **Render Postgres** → thêm biến `DATABASE_URL` (Internal Database URL). Không có thì token và đơn lưu file tạm, mất khi app khởi động lại.
-- **Gói Render Starter** để app không "ngủ" và đồng bộ liên tục.
-- **Giá vốn**: đặt % giá vốn mặc định ở trang Kết nối (Shopee không có giá vốn).
-
-**Thử không cần Shopee thật:** `node tools/mock-shopee.js` rồi chạy app với
-`SHOPEE_HOST=http://localhost:4500 SHOPEE_PARTNER_ID=1001 SHOPEE_PARTNER_KEY=testkey npm start`.
-
-## Chạy thử trên máy (không bắt buộc)
-
-Cần Node 18+: `npm start` → mở http://localhost:3000
+## Bảo mật
+- Dữ liệu shop nằm trong database của **bạn**; người lấy code (template) không thấy dữ liệu của shop khác.
+- `.env`, `config/brand.json`, `data/runtime*/` đã nằm trong `.gitignore`.
+- File `data/doi-soat-shopee-01-12-2026.xlsx` là file đối soát mẫu đã ẩn danh (mã đơn, mã vận đơn, mã giao dịch là giả).

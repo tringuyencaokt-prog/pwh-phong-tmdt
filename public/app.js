@@ -1,4 +1,5 @@
-/* Phòng TMĐT · Pet's Warehouse – giao diện */
+/* Phòng TMĐT – giao diện (thương hiệu lấy từ window.BRAND, cấu hình ở config/brand.js) */
+const BRAND = window.BRAND || { name: "Pet's Warehouse", short: 'PWH', competitors: ['Paddy', 'Petmart', 'Pet Choice'] };
 'use strict';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -95,10 +96,10 @@ async function loadAgents() {
   if (S.o3d) S.o3d.update(S.agents);
 }
 const PAGES = {
-  office: ['Văn phòng', 'Tổng quan · 7 nhân viên AI làm việc cho Pet\'s Warehouse', pageOffice],
+  office: ['Văn phòng', `Tổng quan · 7 nhân viên AI làm việc cho ${BRAND.name}`, pageOffice],
   orders: ['Đơn hàng', 'Đơn Shopee · lọc theo thời gian, vận chuyển, đối soát, số lượng, khung giờ', pageOrders],
   ads: ['Quảng cáo theo giờ', 'Shopee Ads · chi phí mỗi đơn (CPS) theo từng giờ, giờ rẻ / giờ đắt', pageAds],
-  market: ['Nghiên cứu thị trường', 'So giá với Paddy, Petmart, Pet Choice', pageMarket],
+  market: ['Nghiên cứu thị trường', `So giá với ${BRAND.competitors.join(', ')}`, pageMarket],
   stock: ['Kho', 'Tồn kho, số ngày bán còn lại, lệch tồn với Shopee', pageStock],
   profit: ['Lợi nhuận & đối soát', 'Doanh thu − giá vốn − phí sàn − quảng cáo', pageProfit],
   connect: ['Kết nối Shopee', 'Lấy dữ liệu thật từ Shopee Open Platform', pageConnect],
@@ -571,7 +572,7 @@ function printHtml(title, css, html) {
 }
 function printSlips(rows) {
   const css = '@page{size:105mm 148mm;margin:4mm}.slip{page-break-after:always;padding:2mm 1mm;font-size:11px}.slip:last-child{page-break-after:auto}.top{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #000;padding-bottom:4px}.top b{font-size:15px}.id{font-size:16px;font-weight:800;text-align:center;letter-spacing:1px;margin:2px 0 6px}table{width:100%;border-collapse:collapse;margin-top:4px}th,td{border-bottom:1px dashed #999;padding:3px 2px;text-align:left;vertical-align:top}td.q,th.q{text-align:center;width:28px;font-weight:700;font-size:13px}.meta{display:flex;flex-wrap:wrap;gap:4px 12px;margin:4px 0;font-size:10.5px}.tot{text-align:right;font-weight:700;margin-top:4px}.ck{display:inline-block;width:12px;height:12px;border:1.5px solid #000;vertical-align:middle}td.c{width:20px;text-align:center}@media screen{.slip{max-width:105mm;margin:10px auto;border:1px dashed #bbb;padding:4mm}}';
-  const html = rows.map((o) => `<div class="slip"><div class="top"><b>🐾 Pet's Warehouse</b><span>${esc(o.shopName)}</span></div>${code128(o.id)}<div class="id">${esc(o.id)}</div>
+  const html = rows.map((o) => `<div class="slip"><div class="top"><b>🐾 ${esc(BRAND.name)}</b><span>${esc(o.shopName)}</span></div>${code128(o.id)}<div class="id">${esc(o.id)}</div>
     <div class="meta"><span>${esc(T('Ngày đặt'))}: <b>${esc(o.time)}</b></span><span>${esc(T('Người mua'))}: <b>${esc(o.buyer)}</b></span>${o.carrier ? `<span>${esc(T('Vận chuyển'))}: <b>${esc(o.carrier)}</b></span>` : ''}${o.tracking ? `<span>${esc(T('Mã vận đơn'))}: <b>${esc(o.tracking)}</b></span>` : ''}<span>${o.cod ? 'COD' : esc(T('Đã thanh toán online'))}</span>${o.assignee ? `<span>👤 ${esc(o.assignee)}</span>` : ''}${o.tags?.length ? `<span>🏷 ${esc(o.tags.join(', '))}</span>` : ''}</div>
     <table><thead><tr><th class="q">${esc(T('SL'))}</th><th>${esc(T('Sản phẩm'))}</th><th></th></tr></thead><tbody>${o.itemsView.map((i) => `<tr><td class="q">${i.qty}</td><td>${esc(i.name)}<div style="color:#555">SKU: ${esc(i.sku)}</div></td><td class="c"><span class="ck"></span></td></tr>`).join('')}</tbody></table>
     <div class="tot">${esc(T('Tổng SL'))}: ${o.qtyTotal} · ${esc(T('Tiền hàng'))}: ${vnd(o.revenue)}</div></div>`).join('');
@@ -583,7 +584,7 @@ function printPicklist(rows) {
   const L = Object.values(by).sort((a, b) => String(a.sku).localeCompare(String(b.sku)));
   const now = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 16).replace('T', ' ');
   const css = '@page{size:A4;margin:12mm}body{font-size:12px}h1{font-size:18px;margin:0 0 4px}.sub{color:#555;margin-bottom:10px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #bbb;padding:5px 6px;text-align:left;vertical-align:top}th{background:#f0f0f0}td.n{text-align:center;font-weight:700;font-size:14px;width:60px}td.c{width:34px;text-align:center}.ords{color:#555;font-size:10.5px}h2{font-size:14px;margin:18px 0 6px}';
-  const html = `<div style="padding:4mm"><h1>🐾 ${esc(T('Phiếu nhặt hàng'))} · Pet's Warehouse</h1><div class="sub">${esc(now)} · ${rows.length} ${esc(T('đơn'))} · ${L.length} ${esc(T('mã'))} · ${esc(T('tổng'))} ${L.reduce((a, x) => a + x.qty, 0)} ${esc(T('sản phẩm'))}</div>
+  const html = `<div style="padding:4mm"><h1>🐾 ${esc(T('Phiếu nhặt hàng'))} · ${esc(BRAND.name)}</h1><div class="sub">${esc(now)} · ${rows.length} ${esc(T('đơn'))} · ${L.length} ${esc(T('mã'))} · ${esc(T('tổng'))} ${L.reduce((a, x) => a + x.qty, 0)} ${esc(T('sản phẩm'))}</div>
     <table><thead><tr><th>#</th><th>SKU</th><th>${esc(T('Sản phẩm'))}</th><th>${esc(T('SL'))}</th><th>${esc(T('Đơn'))}</th><th>✓</th></tr></thead><tbody>${L.map((x, i) => `<tr><td class="c">${i + 1}</td><td><b>${esc(x.sku)}</b></td><td>${esc(x.name)}</td><td class="n">${x.qty}</td><td class="ords">${x.orders.size} ${esc(T('đơn'))}: ${esc([...x.orders].join(', '))}</td><td class="c">☐</td></tr>`).join('')}</tbody></table>
     <h2>${esc(T('Danh sách đơn'))}</h2><table><thead><tr><th>${esc(T('Mã đơn'))}</th><th>${esc(T('Vận chuyển'))}</th><th>${esc(T('Sản phẩm'))}</th><th>✓</th></tr></thead><tbody>${rows.map((o) => `<tr><td><b>${esc(o.id)}</b>${o.tracking ? `<div class="ords">${esc(o.tracking)}</div>` : ''}</td><td>${esc(o.carrier || '–')}</td><td>${esc(o.itemsText)}</td><td class="c">☐</td></tr>`).join('')}</tbody></table></div>`;
   printHtml(T('Phiếu nhặt hàng'), css, html);
@@ -878,7 +879,7 @@ async function pageMarket(el) {
   $('#kStats').innerHTML = [['📊', 'Mã đang theo dõi', d.length, 'var(--purple-l)'], ['🔺', 'Đắt hơn đối thủ >3%', hi, 'var(--red-l)'], ['🔻', 'Rẻ hơn đối thủ >3%', lo, 'var(--green-l)'], ['🏷️', 'Khuyến mãi đối thủ', promos, 'var(--yellow-l)']]
     .map(([i, t, v, bg]) => `<div class="stat"><div class="ic" style="background:${bg}">${i}</div><div><div class="t">${t}</div><div class="v num">${v}</div></div></div>`).join('');
   const names = d[0].competitors.map((c) => c.name);
-  $('#kTbl').innerHTML = `<table class="t"><thead><tr><th>Sản phẩm</th><th class="r">Giá PWH</th>${names.map((n) => `<th class="r">${n}</th>`).join('')}<th class="r">Chênh lệch</th></tr></thead><tbody>
+  $('#kTbl').innerHTML = `<table class="t"><thead><tr><th>Sản phẩm</th><th class="r">${T('Giá')} ${esc(BRAND.short)}</th>${names.map((n) => `<th class="r">${n}</th>`).join('')}<th class="r">Chênh lệch</th></tr></thead><tbody>
     ${d.map((x) => `<tr><td class="pn">${esc(x.name)}<div class="sku">${x.sku}</div></td><td class="r num"><b>${vnd(x.our)}</b></td>${x.competitors.map((c) => `<td class="r num" ${c.price === x.cheapest ? 'style="background:#f3fbf6"' : ''}>${vnd(c.price)}${c.promo ? `<div><span class="tag y">${esc(c.promo)}</span></div>` : ''}</td>`).join('')}<td class="r"><span class="tag ${x.gap > 0.03 ? 'r' : x.gap < -0.03 ? 'g' : 'n'}">${x.gap > 0 ? '+' : ''}${pct(x.gap)}</span></td></tr>`).join('')}
     </tbody></table>`;
 }
@@ -1976,7 +1977,7 @@ async function pageCskh(el) {
         if (!perm) { $('#chMain').innerHTML = `<div class="ch-perm"><h3>⚠️ ${T('Chưa tải được tin nhắn')}</h3><p>${T('Shopee báo')}: <code>${esc(r.error)}</code></p><p class="hint">${T('Thử tải lại trang sau ít phút. Nếu vẫn lỗi, vào trang Kết nối xem shop có cần đăng nhập lại không.')}</p></div>`; stop(); return; }
         $('#chMain').innerHTML = `<div class="ch-perm"><h3>🔒 ${T('App chưa đọc được tin nhắn Shopee')}</h3><p>${T('Shopee báo')}: <code>${esc(r.error)}</code></p>
           <p>${T('Tin nhắn dùng nhóm API "Seller Chat" mà Shopee chỉ mở cho một số app. Cách xin quyền:')}</p>
-          <ol><li>${T('Vào open.shopee.com → App List → PWH Phong TMDT.')}</li><li>${T('Bấm "Need an API this App can\'t call?" cạnh mục Available APIs.')}</li><li>${T('Chọn nhóm Seller Chat (sellerchat), lý do: "Trả lời tin nhắn khách hàng của shop Pet\'s Warehouse từ hệ thống nội bộ".')}</li><li>${T('Khi Shopee duyệt, quay lại trang này là dùng được, không cần sửa gì thêm.')}</li></ol>
+          <ol><li>${T('Vào open.shopee.com → App List → app của bạn.')}</li><li>${T('Bấm "Need an API this App can\'t call?" cạnh mục Available APIs.')}</li><li>${T('Chọn nhóm Seller Chat (sellerchat), lý do: "Trả lời tin nhắn khách hàng của shop Pet\'s Warehouse từ hệ thống nội bộ".')}</li><li>${T('Khi Shopee duyệt, quay lại trang này là dùng được, không cần sửa gì thêm.')}</li></ol>
           <p class="hint">${T('Trong lúc chờ, tab ⭐ Đánh giá vẫn trả lời khách được.')}</p></div>`;
         stop(); return;
       }

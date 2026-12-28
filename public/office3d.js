@@ -6,16 +6,25 @@
    🐹 Hamster chạy vòng quay ở kho (Kho) · 🐰 Thỏ đếm xu (Kế toán)
    ===================================================================== */
 import * as THREE from 'three';
+const BRANDNAME = String((window.BRAND && window.BRAND.name) || "Pet's Warehouse").toUpperCase();
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 
-// ---------- bảng màu PWH ----------
+// ---------- bảng màu (mặc định Pet's Warehouse, đổi theo config/brand.js) ----------
 const K = {
   purple: 0x6e61ef, purpleD: 0x4f43c9, purpleL: 0xd9d4ff, lav: 0xf4f1ff, yellow: 0xffc93c, yellowD: 0xf0a81c,
   pink: 0xe85e9c, pinkL: 0xffb6d3, white: 0xffffff, cream: 0xfff3dc, ink: 0x1f1b3a, shopee: 0xee4d2d,
   corgi: 0xf0a24a, grey: 0x9a98ad, owl: 0x9a6a45, owlD: 0x6f4a2f, green: 0x3bb273, red: 0xe5484d, blue: 0x2fa4e7,
   tan: 0xe9b47c, wood: 0xd9a066, leaf: 0x58b368, pot: 0xe85e9c,
 };
+// màu thương hiệu (config/brand.js) thay cho tím / vàng / hồng mặc định
+(() => {
+  const c = (window.BRAND && window.BRAND.colors) || {}; const hex = (v) => parseInt(String(v || '').replace('#', ''), 16);
+  const shade = (n, t) => { const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255; const f = (v) => Math.max(0, Math.min(255, Math.round(t < 0 ? v * (1 + t) : v + (255 - v) * t))); return (f(r) << 16) | (f(g) << 8) | f(b); };
+  if (c.primary && /^#?[0-9a-f]{6}$/i.test(c.primary)) { const p = hex(c.primary); K.purple = p; K.purpleD = shade(p, -0.25); K.purpleL = shade(p, 0.75); K.lav = shade(p, 0.92); }
+  if (c.accent && /^#?[0-9a-f]{6}$/i.test(c.accent)) { const a = hex(c.accent); K.yellow = a; K.yellowD = shade(a, -0.1); }
+  if (c.pink && /^#?[0-9a-f]{6}$/i.test(c.pink)) { K.pink = hex(c.pink); K.pot = K.pink; K.pinkL = shade(K.pink, 0.55); }
+})();
 
 // ---------- tiện ích tạo khối ----------
 const MATS = new Map();
@@ -515,7 +524,7 @@ export function mount(container, opts = {}) {
   // biển tên trên tường sau
   const banTex = canvasTex(1400, 200, (ctx, w, h) => {
     ctx.fillStyle = '#1f1b3a'; roundRect(ctx, 0, 0, w, h, 40); ctx.fill();
-    ctx.fillStyle = '#ffc93c'; ctx.textAlign = 'center'; let fs = 92; do { ctx.font = `800 ${fs}px "Baloo 2", Roboto, sans-serif`; fs -= 4; } while (ctx.measureText(L("🐾 PHÒNG TMĐT · PET'S WAREHOUSE", "🐾 E-COMMERCE OFFICE · PET'S WAREHOUSE")).width > w - 80 && fs > 40); ctx.fillText(L("🐾 PHÒNG TMĐT · PET'S WAREHOUSE", "🐾 E-COMMERCE OFFICE · PET'S WAREHOUSE"), w / 2, 132);
+    ctx.fillStyle = '#ffc93c'; ctx.textAlign = 'center'; let fs = 92; do { ctx.font = `800 ${fs}px "Baloo 2", Roboto, sans-serif`; fs -= 4; } while (ctx.measureText(L(`🐾 PHÒNG TMĐT · ${BRANDNAME}`, `🐾 E-COMMERCE OFFICE · ${BRANDNAME}`)).width > w - 80 && fs > 40); ctx.fillText(L(`🐾 PHÒNG TMĐT · ${BRANDNAME}`, `🐾 E-COMMERCE OFFICE · ${BRANDNAME}`), w / 2, 132);
   });
   const banner = new THREE.Mesh(new THREE.PlaneGeometry(7, 1), new THREE.MeshBasicMaterial({ map: banTex, transparent: true }));
   banner.position.set(0, WH - 0.95, -FD / 2 + 0.07); scene.add(banner);
@@ -579,7 +588,7 @@ export function mount(container, opts = {}) {
     const g = new THREE.Group();
     const board = grp(at(Box(1.9, 1.25, 0.1, K.white), 0, 1.45, 0), at(Cyl(0.05, 0.05, 0.9, K.purpleD), -0.75, 0.45, 0), at(Cyl(0.05, 0.05, 0.9, K.purpleD), 0.75, 0.45, 0));
     const bars = [K.purple, K.green, K.pink, K.yellow].map((c, i) => { const b = Box(0.26, 1, 0.06, c); b.position.set(-0.6 + i * 0.4, 1.0, 0.07); board.add(b); return b; });
-    const sign = canvasTex(400, 90, (ctx) => { ctx.fillStyle = '#1f1b3a'; ctx.font = '700 46px Roboto'; ctx.fillText('PWH · Paddy · Petmart', 6, 62); });
+    const sign = canvasTex(400, 90, (ctx) => { ctx.fillStyle = '#1f1b3a'; ctx.font = '700 46px Roboto'; ctx.fillText(`${(window.BRAND || {}).short || 'PWH'} · ${((window.BRAND || {}).competitors || ['Paddy', 'Petmart']).slice(0, 2).join(' · ')}`, 6, 62); });
     const signM = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.36), new THREE.MeshBasicMaterial({ map: sign, transparent: true })); signM.position.set(0, 1.86, 0.06); board.add(signM);
     at(board, 0, 0, -0.9); g.add(board);
     const perch = grp(at(Cyl(0.05, 0.05, 1.6, K.wood), 0.9, 0.8, 0.4), at(rot(Cyl(0.04, 0.04, 0.7, K.wood), 0, 0, Math.PI / 2), 0.9, 1.6, 0.4), at(Cyl(0.3, 0.3, 0.06, K.purpleL), 0.9, 0.03, 0.4));

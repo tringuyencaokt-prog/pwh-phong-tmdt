@@ -1,0 +1,10 @@
+{
+  "name": "Tên Shop Của Bạn",
+  "short": "SHOP",
+  "website": "shopcuaban.vn",
+  "industry": "shop mỹ phẩm online",
+  "slogan": "Khẩu hiệu của shop",
+  "logo": "/brand/logo.png",
+  "competitors": ["Đối thủ A", "Đối thủ B", "Đối thủ C"],
+  "colors": { "primary": "#0f766e", "accent": "#f59e0b", "pink": "#db2777" }
+}

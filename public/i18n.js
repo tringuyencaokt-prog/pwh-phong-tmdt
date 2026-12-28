@@ -11,6 +11,7 @@
 
   // khớp nguyên cả đoạn chữ
   const EXACT = {
+    "Giá": "Price",
     "⬆ Nhập giá vốn (Excel)": "⬆ Import costs (Excel)",
     "Giá vốn": "Cost",
     "mã theo file": "SKUs from file",
@@ -649,6 +650,7 @@
     ' (kỳ trước)': ' (previous)', 'Đang tải…': 'Loading…', 'Tổng quan': 'Overview', '⚠️ Lỗi: ': '⚠️ Error: ', 'Tổng': 'Total',
   };
   const RX = [
+    [/^Tổng quan · 7 nhân viên AI làm việc cho (.+)$/, 'Overview · 7 AI staff working for $1'], [/^So giá với (.+)$/, 'Price check vs $1'],
     [/^· Partner Key (\d+) ký tự$/, '· Partner Key $1 characters'], [/^· máy chủ$/, '· host'],
     [/^Đã chuẩn bị hàng (\d+) đơn \(lấy hàng tận nơi\)$/, 'Arranged shipment for $1 orders (carrier pickup)'], [/^Đã chuẩn bị hàng (\d+) đơn \(gửi tại bưu cục\)$/, 'Arranged shipment for $1 orders (branch drop-off)'], [/^Đã tạo phiếu giao hàng (\d+) đơn$/, 'Created shipping labels for $1 orders'], [/^Đã tải (\d+) đánh giá$/, 'Loaded $1 reviews'], [/^Đã tải quảng cáo theo giờ (\d+) ngày gần nhất$/, 'Loaded hourly ads for the last $1 days'], [/^Đã trả lời đánh giá (\S+)$/, 'Replied to review $1'],
     [/^Chọn tất cả ([\d.,]+) đơn khớp bộ lọc$/, 'Select all $1 matching orders'],

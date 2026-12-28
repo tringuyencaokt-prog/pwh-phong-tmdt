@@ -1,5 +1,13 @@
 'use strict';
-// Phòng TMĐT – Pet's Warehouse · server không cần thư viện ngoài (Node 18+)
+// Phòng TMĐT · server không cần thư viện ngoài (Node 18+) – thương hiệu ở config/brand.js
+// đọc file .env (nếu có) – không cần thư viện; biến đã có trong môi trường được giữ nguyên
+try {
+  for (const line of require('fs').readFileSync(require('path').join(__dirname, '.env'), 'utf8').split(/\r?\n/)) {
+    const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*(#.*)?$/); if (!m || process.env[m[1]] != null) continue;
+    const v = m[2].replace(/^(['"])(.*)\1$/, '$2'); if (v !== '') process.env[m[1]] = v;
+  }
+} catch { /* không có .env */ }
+
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -17,7 +25,7 @@ const store = require('./lib/store');
 const SP = require('./lib/shopee');
 
 const PORT = process.env.PORT || 3000;
-const APP_USER = process.env.APP_USER || 'pwh';
+const APP_USER = process.env.APP_USER || 'admin';
 const APP_PASSWORD = process.env.APP_PASSWORD || '';
 const SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
 const PUB = path.join(__dirname, 'public');
@@ -48,7 +56,20 @@ function readBody(req, max = 1e5) {
     req.on('end', () => ok(s));
   });
 }
+const BRAND = require('./config/brand');
+// trang HTML: thay {{BRAND_*}} và tiêm màu + window.BRAND
+function serveHtml(res, file) {
+  const p = path.join(PUB, file);
+  const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  let html = fs.readFileSync(p, 'utf8')
+    .replace(/\{\{BRAND_NAME\}\}/g, esc(BRAND.name)).replace(/\{\{BRAND_SHORT\}\}/g, esc(BRAND.short))
+    .replace(/\{\{BRAND_LOGO\}\}/g, esc(BRAND.logo)).replace(/\{\{BRAND_SLOGAN\}\}/g, esc(BRAND.slogan));
+  html = html.replace('</head>', `<style>${BRAND.css()}</style><script>window.BRAND=${JSON.stringify(BRAND.public()).replace(/</g, '\\u003c')}</script>\n</head>`);
+  res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' });
+  res.end(html);
+}
 function serveFile(res, file, req) {
+  if (file.endsWith('.html')) return serveHtml(res, file);
   const p = path.join(PUB, file);
   if (!p.startsWith(PUB + path.sep) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) return send(res, 404, { error: 'Không tìm thấy' });
   const ext = path.extname(p);
@@ -115,7 +136,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 302, '', 'text/plain', { location: '/login?e=1' });
     }
     if (p === '/logout') return send(res, 302, '', 'text/plain', { location: '/login', 'set-cookie': 'pwh_session=; Path=/; Max-Age=0' });
-    if (['/login.css', '/favicon.svg', '/pwh-logo.gif'].includes(p)) return serveFile(res, p.slice(1), req);
+    if (['/login.css', '/favicon.svg', '/pwh-logo.gif'].includes(p) || p.startsWith('/brand/')) return serveFile(res, p.slice(1), req);
 
     const lang = cookies(req).lang === 'en' ? 'en' : 'vi';
     const user = currentUser(req);
@@ -227,7 +248,7 @@ store.init().then(() => {
   SP.start();
   server.listen(PORT, () => {
   D.db();
-  console.log(`🐾 Phòng TMĐT PWH chạy ở cổng ${PORT} · AI: ${A.aiMode()} (${A.model()}) · đăng nhập: ${APP_PASSWORD ? 'bật' : 'TẮT (chưa đặt APP_PASSWORD)'} · Shopee: ${SP.configured() ? 'đã có Partner ID' : 'chưa cấu hình'}`);
+  console.log(`🐾 Phòng TMĐT ${BRAND.short} chạy ở cổng ${PORT} · AI: ${A.aiMode()} (${A.model()}) · đăng nhập: ${APP_PASSWORD ? 'bật' : 'TẮT (chưa đặt APP_PASSWORD)'} · Shopee: ${SP.configured() ? 'đã có Partner ID' : 'chưa cấu hình'}`);
   });
 });
 process.on('SIGTERM', () => { store.flush().finally(() => process.exit(0)); });

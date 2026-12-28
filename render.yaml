@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: pwh-phong-tmdt
+    name: pwh-phong-tmdt   # đổi tên service cho shop của bạn
     runtime: node
     plan: free
     region: singapore
@@ -11,7 +11,7 @@ services:
       - key: NODE_VERSION
         value: "22"
       - key: APP_USER
-        value: pwh
+        sync: false
       - key: APP_PASSWORD
         sync: false
       - key: SESSION_SECRET
@@ -27,4 +27,14 @@ services:
       - key: SHOPEE_ENV
         value: live
       - key: DATABASE_URL
+        sync: false
+      - key: BRAND_NAME
+        sync: false
+      - key: BRAND_SHORT
+        sync: false
+      - key: BRAND_LOGO
+        sync: false
+      - key: BRAND_COMPETITORS
+        sync: false
+      - key: BRAND_PRIMARY
         sync: false
