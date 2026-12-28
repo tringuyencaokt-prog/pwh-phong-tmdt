@@ -8,7 +8,7 @@
     "start": "node server.js",
     "demo": "node tools/demo.js",
     "mock": "node tools/mock-shopee.js",
-    "check": "node --check server.js && for f in lib/*.js config/*.js tools/*.js; do node --check $f || exit 1; done"
+    "check": "node tools/check.js"
   },
   "engines": {
     "node": ">=18"
