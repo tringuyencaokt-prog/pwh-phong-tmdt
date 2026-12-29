@@ -1549,6 +1549,59 @@ async function pageRecon(el) {
 
 // ================= KẾT NỐI SHOPEE =================
 function sampleNote() { return S.me && !S.me.sample ? '<div class="banner">🧪 Trang này vẫn dùng <b>dữ liệu mẫu</b> (Shopee chưa có API cho phần này hoặc chưa được nối). Các trang đơn hàng, quảng cáo, kho, lợi nhuận đã dùng số thật.</div>' : ''; }
+// ---------- 📨 CSKH qua Telegram ----------
+async function tgCard(box) {
+  if (!box) return;
+  clearTimeout(box._t);
+  let d; try { d = await api('/api/telegram'); } catch (e) { d = { error: e.message }; }
+  if (!document.body.contains(box)) return;
+  const head = '<h2>📨 CSKH qua Telegram</h2><p class="hint">Khách nhắn tin hoặc đánh giá trên Shopee → bot báo vào <b>nhóm Telegram</b> kèm câu trả lời AI soạn sẵn. Người trong nhóm chỉ cần bấm <b>✅ Gửi</b>, hoặc <b>✏️ Sửa</b> rồi gửi. Chủ nhóm thêm ai vào nhóm là người đó cùng xử lý được.</p>';
+  if (d.error) { box.innerHTML = head + `<div class="banner">⚠️ ${esc(d.error)}</div>`; return; }
+  const bot = d.bot ? '@' + d.bot.username : '';
+  if (!d.configured) {
+    box.innerHTML = head + `<ol class="steps">
+      <li>Mở Telegram, tìm <b>@BotFather</b> → gõ <code>/newbot</code> → đặt tên (VD <i>PWH CSKH</i>) và username kết thúc bằng <code>bot</code>.</li>
+      <li>BotFather gửi lại một <b>token</b> dạng <code>123456:ABC…</code>. Giữ kín token này.</li>
+      <li>Render → service <b>pwh-phong-tmdt</b> → <b>Environment</b> → thêm <code>TELEGRAM_BOT_TOKEN</code> = token vừa nhận → <b>Save, rebuild and deploy</b>.</li>
+      <li>Quay lại trang này để lấy mã kết nối nhóm.</li></ol>`;
+    return;
+  }
+  if (!d.linked) {
+    const cmd = d.code ? `/ketnoi@${d.bot ? d.bot.username : 'bot'} ${d.code}` : '';
+    box.innerHTML = head + `${d.mode ? '' : `<div class="banner">⚠️ Bot chưa chạy: ${esc(d.error || 'token sai hoặc không gọi được Telegram')}</div>`}
+      <ol class="steps">
+        <li>Tạo một <b>nhóm Telegram</b> (VD <i>CSKH Pet's Warehouse</i>), thêm bot <b>${esc(bot || 'của bạn')}</b> vào nhóm.</li>
+        <li>Bấm <b>Lấy mã kết nối</b> rồi dán lệnh dưới đây vào nhóm (mã dùng trong 30 phút).</li>
+        <li>Bot trả lời <i>“Đã kết nối nhóm”</i> là xong. Sau đó chủ nhóm thêm người khác vào nhóm như bình thường.</li></ol>
+      <div class="row" style="gap:10px;align-items:center">${cmd ? `<code style="font-size:16px;padding:8px 12px">${esc(cmd)}</code><button class="btn y sm" data-copy="${esc(cmd)}">Chép lệnh</button><span class="hint" style="margin:0">còn ${Math.ceil(d.codeLeft / 60e3)} phút</span>` : ''}
+        <button class="btn ${cmd ? 'ghost' : 'y'} sm" id="tgCode">${cmd ? 'Lấy mã mới' : '🔑 Lấy mã kết nối'}</button></div>`;
+    box.querySelectorAll('[data-copy]').forEach((b) => { b.onclick = () => { navigator.clipboard?.writeText(b.dataset.copy); toast('📋 Đã chép lệnh, dán vào nhóm Telegram'); }; });
+    $('#tgCode').onclick = async () => { await post('/api/telegram/code', {}); tgCard(box); };
+    if (cmd) box._t = setTimeout(() => tgCard(box), 4000); // chờ nhóm gõ lệnh
+    return;
+  }
+  const L = d.linked; const st = d.settings;
+  box.innerHTML = head + `
+    ${!d.live ? '<div class="banner">🧪 Chưa nối Shopee nên chưa có tin thật để báo.</div>' : ''}
+    ${d.live && !d.chatAllowed ? '<div class="banner">⚠️ App chưa có quyền Seller Chat: chỉ báo được đánh giá, chưa báo được tin nhắn.</div>' : ''}
+    ${d.error ? `<div class="banner">⚠️ ${esc(d.error)}</div>` : ''}
+    <div class="row" style="gap:16px;flex-wrap:wrap;align-items:center">
+      <span class="tag g">Đã kết nối</span><span>Nhóm <b data-no-i18n>${esc(L.title || '—')}</b> · bot <b>${esc(bot)}</b>${L.by ? ` · kết nối bởi <span data-no-i18n>${esc(L.by)}</span>` : ''}</span>
+      <span class="hint" style="margin:0">Đang chờ xử lý: <b>${nf(d.open)}</b> · đã gửi 24 giờ: <b>${nf(d.sent24)}</b></span>
+    </div>
+    <div class="row" style="gap:18px;flex-wrap:wrap;align-items:center;margin-top:12px">
+      <label class="chk" style="color:var(--ink)"><input type="checkbox" id="tgChats" ${st.chats ? 'checked' : ''}> Báo tin nhắn mới</label>
+      <label class="chk" style="color:var(--ink)">Báo đánh giá mới <select id="tgRv"><option value="all">Tất cả</option><option value="bad">Chỉ 1–3 sao</option><option value="off">Không báo</option></select></label>
+      <button class="btn ghost sm" id="tgTest">📨 Gửi thử vào nhóm</button>
+      <button class="btn ghost sm" id="tgOff">Ngắt kết nối</button>
+    </div>
+    <p class="hint" style="margin:12px 0 0">Trong nhóm: <code>/trangthai</code> xem số tin đang chờ · <code>/danhgia</code> đưa 10 đánh giá chưa trả lời cũ vào nhóm · <code>/huongdan</code>. Máy chủ Render gói Free ngủ khi không ai mở app, lúc đó bot chưa báo được tin mới.</p>`;
+  $('#tgRv').value = st.reviews;
+  $('#tgChats').onchange = async (e) => { await post('/api/telegram/settings', { chats: e.target.checked }); toast('✅ Đã lưu'); };
+  $('#tgRv').onchange = async (e) => { await post('/api/telegram/settings', { reviews: e.target.value }); toast('✅ Đã lưu'); };
+  $('#tgTest').onclick = async () => { const r = await post('/api/telegram/test', {}); toast(r.error ? '⚠️ ' + r.error : '📨 Đã gửi tin thử vào nhóm'); };
+  $('#tgOff').onclick = async () => { if (!confirm('Ngắt kết nối nhóm Telegram? Bot sẽ ngừng báo tin.')) return; await post('/api/telegram/unlink', {}); tgCard(box); };
+}
 async function pageConnect(el) {
   const qs = new URLSearchParams((location.hash.split('?')[1]) || '');
   if (qs.get('ok')) toast('✅ Đã kết nối shop ' + qs.get('ok') + '. Đang tải đơn từ đầu năm…');
@@ -1594,6 +1647,7 @@ async function pageConnect(el) {
             <td style="white-space:nowrap"><button class="btn ghost sm" data-sync="${esc(x.shop_id)}">🔄</button> <button class="btn ghost sm" data-off="${esc(x.shop_id)}" title="Ngắt kết nối và xóa dữ liệu đã tải của shop này">Ngắt</button></td></tr>`).join('')}
         </tbody></table></div>` : `<div class="empty">Chưa có shop nào. ${d.configured ? 'Bấm <b>➕ Kết nối shop Shopee</b> ở trên.' : 'Làm theo các bước ở trên để lấy Partner ID / Key.'}</div>`}
       </section>
+      <section class="card" id="tgCard"><h2>📨 CSKH qua Telegram</h2><div class="loading">Đang tải…</div></section>
       <section class="card">
         <h2>💰 Giá vốn</h2>
         <p class="hint">Shopee không có giá vốn. Lãi gộp và lãi ròng được tính bằng tỉ lệ giá vốn mặc định dưới đây, cho tới khi có giá vốn từng mã.</p>
@@ -1605,6 +1659,7 @@ async function pageConnect(el) {
         ${d.log.length ? `<div class="tbl-wrap" style="max-height:320px"><table class="t"><tbody>${d.log.map((l) => `<tr><td class="num" style="width:120px">${fmt(l.ts)}</td><td style="width:110px" class="sku">${esc(l.shop || '')}</td><td>${l.level === 'error' ? '❌ ' : l.level === 'warn' ? '⚠️ ' : ''}${esc(l.msg)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">Chưa có hoạt động 🐾</div>'}
       </section>`;
     el.querySelectorAll('[data-copy]').forEach((b) => { b.onclick = () => { navigator.clipboard?.writeText(b.dataset.copy); toast('📋 Đã chép ' + b.dataset.copy); }; });
+    tgCard($('#tgCard'));
     $('#cSync').onclick = async () => { await post('/api/shopee/sync', {}); toast('🔄 Đang đồng bộ…'); setTimeout(load, 1500); };
     el.querySelectorAll('[data-sync]').forEach((b) => { b.onclick = async () => { await post('/api/shopee/sync', { shopId: b.dataset.sync }); toast('🔄 Đang đồng bộ shop ' + b.dataset.sync); setTimeout(load, 1500); }; });
     el.querySelectorAll('[data-off]').forEach((b) => { b.onclick = async () => { if (!confirm('Ngắt kết nối và xóa dữ liệu đã tải của shop này?')) return; await post('/api/shopee/disconnect', { shopId: b.dataset.off }); S.me = { ...S.me, ...(await api('/api/me')) }; load(); }; });
@@ -1955,10 +2010,11 @@ async function pageCskh(el) {
   const C = S.cskh = S.cskh || { tab: 'chat', shop: 'all', conv: null, rvFilter: 'todo' };
   el.innerHTML = `<div class="stats" id="cStats"></div>
     <section class="card cs-card"><div class="card-head"><div class="tabs" id="csTabs"><button data-t="chat">💬 Tin nhắn</button><button data-t="review">⭐ Đánh giá</button></div>
-      <div class="row" style="gap:8px"><select id="csShop"><option value="all">Tất cả shop</option>${S.me.shops.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select><button class="btn y sm" id="cAsk">🐶 Nhờ CSKH xử lý hết</button></div></div>
+      <div class="row" style="gap:8px"><select id="csShop"><option value="all">Tất cả shop</option>${S.me.shops.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select><button class="btn y sm" id="cAsk">🐶 Nhờ CSKH xử lý hết</button><a class="btn ghost sm" id="csTg" href="#/connect" title="Báo tin nhắn và đánh giá mới vào nhóm Telegram">📨 Telegram</a></div></div>
       <div id="csBody"></div></section>`;
   $('#csShop').value = C.shop;
   $('#csShop').onchange = (e) => { C.shop = e.target.value; C.conv = null; render(); };
+  api('/api/telegram').then((t) => { const b = $('#csTg'); if (!b) return; b.innerHTML = t.linked ? `📨 Telegram: <span data-no-i18n>${esc(t.linked.title || 'đã nối')}</span>${t.open ? ` · ${nf(t.open)} chờ` : ''}` : t.configured ? '📨 Nối nhóm Telegram' : '📨 Bật thông báo Telegram'; }).catch(() => {});
   $('#cAsk').onclick = () => openDrawer('cskh', 'Soạn câu trả lời cho tất cả tin nhắn chưa trả lời và đánh giá 1–2 sao.');
   $('#csTabs').onclick = (e) => { const b = e.target.closest('[data-t]'); if (b) { C.tab = b.dataset.t; render(); } };
   const cc = await api('/api/cskh');

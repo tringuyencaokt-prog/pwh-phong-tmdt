@@ -8,7 +8,8 @@
     "start": "node server.js",
     "demo": "node tools/demo.js",
     "mock": "node tools/mock-shopee.js",
-    "check": "node tools/check.js"
+    "check": "node tools/check.js",
+    "mock:telegram": "node tools/mock-telegram.js"
   },
   "engines": {
     "node": ">=18"

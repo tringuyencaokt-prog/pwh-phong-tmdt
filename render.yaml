@@ -38,3 +38,5 @@ services:
         sync: false
       - key: BRAND_PRIMARY
         sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false

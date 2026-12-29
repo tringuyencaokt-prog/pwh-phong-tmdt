@@ -23,6 +23,7 @@ const LG = require('./lib/ledger');
 const { localize } = require('./lib/i18n');
 const store = require('./lib/store');
 const SP = require('./lib/shopee');
+const TG = require('./lib/telegram');
 
 const PORT = process.env.PORT || 3000;
 const APP_USER = process.env.APP_USER || 'admin';
@@ -119,6 +120,8 @@ const server = http.createServer(async (req, res) => {
     const p = url.pathname;
 
     if (p === '/healthz') return send(res, 200, { ok: true });
+    // Telegram gọi vào đây (không cần đăng nhập, kiểm tra bằng mã bí mật trong header)
+    if (p === '/telegram/hook' && req.method === 'POST') { const code = await TG.webhook(req, await readBody(req, 1e6)); return send(res, code, { ok: code === 200 }); }
     if (p === '/login' && req.method === 'GET') return serveFile(res, 'login.html', req);
     if (p === '/login' && req.method === 'POST') {
       const ip = req.headers['x-forwarded-for']?.split(',')[0] || req.socket.remoteAddress;
@@ -197,6 +200,19 @@ const server = http.createServer(async (req, res) => {
         return send(res, 404, { error: 'Không có' });
       } catch (e) { return send(res, 200, { error: e.message, code: e.code || null }); }
     }
+    if (p.startsWith('/api/telegram')) {
+      try {
+        if (req.method === 'GET' && p === '/api/telegram') return send(res, 200, TG.status());
+        if (req.method === 'POST') {
+          let body = {}; try { body = JSON.parse((await readBody(req)) || '{}'); } catch { /* bỏ qua */ }
+          if (p === '/api/telegram/code') return send(res, 200, TG.newCode());
+          if (p === '/api/telegram/settings') return send(res, 200, TG.settings(body));
+          if (p === '/api/telegram/test') return send(res, 200, await TG.test());
+          if (p === '/api/telegram/unlink') return send(res, 200, await TG.unlink());
+        }
+        return send(res, 404, { error: 'Không có' });
+      } catch (e) { return send(res, 200, { error: e.message }); }
+    }
     if (p.startsWith('/api/ledger/') && req.method === 'POST') {
       let body = {}; try { body = JSON.parse((await readBody(req, 5e6)) || '{}'); } catch { /* bỏ qua */ }
       try {
@@ -246,6 +262,7 @@ const server = http.createServer(async (req, res) => {
 store.init().then(() => {
   D.setLiveProvider(() => SP.snapshot());
   SP.start();
+  TG.start();
   server.listen(PORT, () => {
   D.db();
   console.log(`🐾 Phòng TMĐT ${BRAND.short} chạy ở cổng ${PORT} · AI: ${A.aiMode()} (${A.model()}) · đăng nhập: ${APP_PASSWORD ? 'bật' : 'TẮT (chưa đặt APP_PASSWORD)'} · Shopee: ${SP.configured() ? 'đã có Partner ID' : 'chưa cấu hình'}`);
