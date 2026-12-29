@@ -169,7 +169,7 @@ async function pageFlash(el) {
   }
 
   // ---------- bảng tạo Flash Sale hàng loạt ----------
-  const R = {}; let pendingFile = null; let prods = [], shown = 30, slotList = [], pickSlots = new Set(), createShop = '';
+  const R = {}; const SEL = new Set(); let ONLY = new Set(); let pendingFile = null; let prods = [], shown = 30, slotList = [], pickSlots = new Set(), createShop = '';
   const set = { pct: 10, qty: 10, limit: 0, on: true, minPct: 5, base: 'orig', ...(F.set || {}) };
   const baseOf = (src) => (set.base === 'cur' ? src.price : src.orig) || src.price || src.orig;
   const baseLbl = () => (set.base === 'cur' ? T('so với giá đang bán') : T('so với giá gốc'));
@@ -202,8 +202,10 @@ async function pageFlash(el) {
     if (!createShop) { box.hidden = false; box.innerHTML = `<div class="fs-chead"><h2>⚡ ${T('Tạo Flash Sale hàng loạt')}</h2><button class="btn ghost sm" id="fsClose" type="button">${T('Đóng')}</button></div><p>${T('Chọn shop muốn tạo Flash Sale')}:</p><div class="row" style="gap:8px">${shops.map((s) => `<button class="btn ghost" data-pick="${s.id}" type="button">${esc(s.name)}</button>`).join('')}</div>`; box.querySelector('#fsClose').onclick = () => { box.hidden = true; }; box.querySelectorAll('[data-pick]').forEach((b) => { b.onclick = () => openCreate({ ...o, shop: b.dataset.pick }); }); box.scrollIntoView({ behavior: 'smooth' }); return; }
     pickSlots = new Set(o.slots || []); const from = o.from || sel || todayStr(); const to = o.to || from;
     if (o.file) pendingFile = o.file;
+    SEL.clear(); ONLY = new Set();
     if (o.copy) { Object.keys(R).forEach((k) => delete R[k]); Object.entries(o.copy.rows).forEach(([k, r]) => { R[k] = { ...r }; }); }
     if (o.tpl) { Object.assign(set, o.tpl.settings || {}); Object.keys(R).forEach((k) => delete R[k]); (o.tpl.items || []).forEach((x) => { R[x.key] = { on: true, pct: x.pct, price: x.price, qty: x.qty, limit: x.limit }; }); }
+    if (o.copy || o.tpl) Object.keys(R).forEach((k) => { if (R[k].on) SEL.add(k); });
     box.hidden = false;
     box.innerHTML = `<div class="fs-chead"><h2>⚡ ${T('Tạo Flash Sale hàng loạt')} <span class="tag n">${esc(shopName(createShop))}</span>${o.tpl ? ` <span class="tag">💾 ${esc(o.tpl.name)}</span>` : ''}</h2><button class="btn ghost sm" id="fsClose" type="button">${T('Đóng')}</button></div>
       ${o.copy ? `<div class="fs-note">📋 ${T('Sao chép từ Flash Sale')} <b>${esc(o.copy.src)}</b>: ${Object.keys(o.copy.rows).length} ${T('phân loại')}, ${T('giữ nguyên giá, số lượng, giới hạn mua')}. ${T('Đã tự chọn các khung giờ giống vậy ở ngày bên dưới, đổi ngày nếu cần. Kiểm tra cột 💡 Gợi ý và dòng Lãi/SP trước khi tạo.')}</div>` : ''}
@@ -211,18 +213,18 @@ async function pageFlash(el) {
       <div class="row fs-wrap"><label>${T('Từ ngày')} <input type="date" id="fcFrom" value="${from}"></label><label>${T('Đến ngày')} <input type="date" id="fcTo" value="${to}"></label><button class="btn ghost sm" id="fcLoad" type="button">${T('Tải khung giờ Shopee mở')}</button><label class="row" style="gap:6px"><input type="checkbox" id="fcAllSlots"> ${T('Chọn tất cả khung trống')}</label></div>
       <div id="fcSlots" class="fs-slots"></div>
       <h3 class="fs-h3">2. ${T('Chọn sản phẩm, giá Flash Sale và số lượng')}</h3>
-      <div class="row fs-wrap fs-defs">
-        <label>${T('Giảm giá')} <select id="fcBase" class="fs-base"><option value="orig">${T('so với giá gốc')}</option><option value="cur">${T('so với giá đang bán')}</option></select><span class="fs-in"><input type="number" id="fcPct" min="0" max="99" step="0.1" value="${set.pct}"><em>%</em></span></label>
-        <label>${T('Số lượng / khung giờ')}<span class="fs-in"><input type="number" id="fcQty" min="1" value="${set.qty}"></span></label>
-        <label>${T('Giới hạn mua / khách')}<span class="fs-in"><input type="number" id="fcLim" min="0" value="${set.limit}"></span></label>
-        <label class="row" style="gap:6px;align-self:end;padding-bottom:9px"><input type="checkbox" id="fcOn" ${set.on ? 'checked' : ''}> ${T('Kích hoạt')}</label>
-        <button class="btn ghost sm" id="fcApply" type="button" style="align-self:end">${T('Áp dụng hàng loạt')}</button>
+      <div class="fs-bulk">
+        <div class="fs-bulk-h"><label class="row" style="gap:6px"><input type="checkbox" id="fcSelAll" title="${T('Chọn / bỏ chọn tất cả phân loại đang hiện')}"> <b>${T('Chỉnh sửa hàng loạt')}</b></label><small id="fcSelN"></small></div>
+        <label>${T('Giảm giá')} <select id="fcBase" class="fs-base"><option value="orig">${T('so với giá gốc')}</option><option value="cur">${T('so với giá đang bán')}</option></select><span class="fs-in"><input type="number" id="fcPct" min="0" max="99" step="0.1" placeholder="${T('giữ nguyên')}"><em>%</em></span></label>
+        <label>${T('SL sản phẩm / khung giờ')}<span class="fs-in"><input type="number" id="fcQty" min="1" placeholder="${T('giữ nguyên')}"></span></label>
+        <label>${T('Giới hạn mua / khách')}<span class="fs-in"><input type="number" id="fcLim" min="0" placeholder="${T('giữ nguyên')}"></span></label>
+        <div class="row" style="gap:6px;align-self:end"><button class="btn y sm" id="fcApply" type="button">${T('Cập nhật mục đã chọn')}</button><button class="btn ghost sm" id="fcOnSel" type="button">▶ ${T('Bật')}</button><button class="btn ghost sm" id="fcOffSel" type="button">⏸ ${T('Tắt')}</button></div>
       </div>
-      <div class="fs-note">${T('Giảm tối thiểu')} <span class="fs-in sm"><input type="number" id="fcMin" min="0" max="90" value="${set.minPct}"><em>%</em></span> ${T('so với giá đang bán (Shopee yêu cầu giá Flash Sale rẻ hơn giá đang bán)')} · <b>${T('Cảnh báo đỏ khi giảm hơn 50% so với giá gốc')}</b>. ${T('Áp dụng hàng loạt chỉ đổi các dòng đang hiện (theo ô tìm). SL tối đa = tồn kho. Giới hạn mua 0 = không giới hạn.')}</div>
+      <div class="fs-note">${T('Giảm tối thiểu')} <span class="fs-in sm"><input type="number" id="fcMin" min="0" max="90" value="${set.minPct}"><em>%</em></span> ${T('so với giá đang bán (Shopee yêu cầu giá Flash Sale rẻ hơn giá đang bán)')} · <b>${T('Cảnh báo đỏ khi giảm hơn 50% so với giá gốc')}</b>. ${T('Tick ô bên trái từng phân loại (hoặc "Chọn cả sản phẩm") rồi dùng Chỉnh sửa hàng loạt: ô nào để trống thì giữ nguyên. SL tối đa = tồn kho. Giới hạn mua 0 = không giới hạn.')}</div>
       <div class="row fs-wrap"><input type="search" id="fcQ" placeholder="${T('Tìm tên / SKU…')}" style="flex:1;min-width:200px"><label class="row" style="gap:6px"><input type="checkbox" id="fcOnly"> ${T('Chỉ hiện phân loại đã kích hoạt')}</label><span class="grow"></span><input id="fcTplName" placeholder="${T('Tên mẫu, vd: FS cát 10%')}" style="width:200px"><button class="btn ghost sm" id="fcSaveTpl" type="button">💾 ${T('Lưu thành mẫu')}</button><button class="btn ghost sm" id="fcReloadP" type="button" title="${T('Tải lại sản phẩm từ Shopee')}">↻ ${T('Sản phẩm')}</button></div>
       <div class="row fs-wrap fs-io"><b>📄 ${T('File Excel')}:</b><label class="btn ghost sm" style="cursor:pointer">⬆ ${T('Nhập file')}<input type="file" id="fcFile" accept=".xlsx,.xls,.csv" hidden></label><button class="btn ghost sm" id="fcExpOn" type="button">⬇ ${T('Xuất các dòng đã kích hoạt')}</button><button class="btn ghost sm" id="fcExpAll" type="button">⬇ ${T('Xuất tất cả sản phẩm còn hàng')}</button><button class="btn ghost sm" id="fcExpTpl" type="button">⬇ ${T('File mẫu trống')}</button><span class="hint" style="margin:0">${T('Theo mẫu Shopee')}: <b>${T('Mã sản phẩm | Mã phân loại hàng | Giá đã giảm')}</b>. ${T('Thêm cột "Số lượng" / "Giới hạn mua" nếu muốn, không có thì giữ như bình thường.')}</span></div>
       <div class="fs-note" id="fcImpMsg" hidden></div>
-      <div class="row fs-wrap"><button class="btn ghost sm" id="fcUseAdv" type="button">💡 ${T('Dùng giá gợi ý cho các dòng đang hiện')}</button><span class="hint" id="fcAdvInfo" style="margin:0">${T('Đang tính gợi ý giá…')}</span></div>
+      <div class="row fs-wrap"><button class="btn ghost sm" id="fcUseAdv" type="button">💡 ${T('Dùng giá gợi ý (mục đã chọn, chưa chọn thì các dòng đang hiện)')}</button><span class="hint" id="fcAdvInfo" style="margin:0">${T('Đang tính gợi ý giá…')}</span></div>
       <div id="fcProds" class="fs-prods"><div class="loading">Đang tải sản phẩm…</div></div>
       <div class="fs-foot"><span id="fcSum"></span><span class="grow"></span><button class="btn fs-new" id="fcGo" type="button">⚡ ${T('Tạo Flash Sale')}</button></div>`;
     const $c = (id) => box.querySelector('#' + id);
@@ -249,15 +251,26 @@ async function pageFlash(el) {
     $c('fcAllSlots').onchange = (e) => { slotList.filter((x) => !x.reg).forEach((x) => { if (e.target.checked) pickSlots.add(x.id); else pickSlots.delete(x.id); }); drawSlots(); };
     $c('fcBase').value = set.base;
     $c('fcBase').onchange = () => { set.base = $c('fcBase').value; F.set = { ...set }; saveF(); Object.entries(R).forEach(([k, r]) => { const { p, m } = findPM(k); if (p) r.price = Math.round(baseOf(m || p) * (1 - r.pct / 100)); }); drawProds(); };
-    const readSet = () => { set.pct = Number($c('fcPct').value) || 0; set.qty = Math.max(1, Number($c('fcQty').value) || 1); set.limit = Math.max(0, Number($c('fcLim').value) || 0); set.on = $c('fcOn').checked; set.minPct = Number($c('fcMin').value) || 0; F.set = { ...set }; saveF(); };
-    ['fcPct', 'fcQty', 'fcLim', 'fcOn'].forEach((id) => { $c(id).onchange = readSet; });
+    const readSet = () => { set.minPct = Number($c('fcMin').value) || 0; F.set = { ...set }; saveF(); };
     $c('fcMin').oninput = () => { readSet(); drawProds(); };
+    const selList = () => [...SEL].map((k) => ({ k, ...findPM(k) })).filter((x) => x.p && (x.k.split(':')[1] === '0' || x.m));
     $c('fcApply').onclick = () => {
-      readSet(); let n = 0;
-      visible().forEach(({ p, m }) => { const src = m || p; const r = rowOf(p, m); if (src.stock <= 0) { r.on = false; return; } r.pct = set.pct; r.price = Math.round(baseOf(src) * (1 - set.pct / 100)); r.qty = Math.min(set.qty, src.stock); r.limit = set.limit; r.on = set.on; n++; });
-      drawProds(); toast(`✅ ${T('Đã áp dụng cho')} ${n} ${T('phân loại')}`);
+      const sel = selList(); if (!sel.length) return toast(T('Tick chọn phân loại cần sửa trước (ô bên trái mỗi dòng hoặc "Chọn cả sản phẩm")'));
+      const pct = $c('fcPct').value.trim(), qty = $c('fcQty').value.trim(), lim = $c('fcLim').value.trim();
+      if (pct === '' && qty === '' && lim === '') return toast(T('Nhập % giảm, số lượng hoặc giới hạn mua cần đổi'));
+      let n = 0;
+      sel.forEach(({ p, m }) => { const src = m || p; const r = rowOf(p, m);
+        if (pct !== '') { r.pct = Number(pct) || 0; r.price = Math.round(baseOf(src) * (1 - r.pct / 100)); }
+        if (qty !== '') r.qty = Math.max(0, Math.min(Number(qty) || 0, src.stock));
+        if (lim !== '') r.limit = Math.max(0, Number(lim) || 0);
+        if (src.stock > 0) r.on = true; n++; });
+      if (pct !== '') set.pct = Number(pct) || 0; if (qty !== '') set.qty = Math.max(1, Number(qty) || 1); if (lim !== '') set.limit = Math.max(0, Number(lim) || 0); readSet();
+      drawProds(); toast(`✅ ${T('Đã cập nhật')} ${n} ${T('phân loại đã chọn')}${qty !== '' ? ` · ${T('SL vượt tồn được giảm bằng tồn')}` : ''}`);
     };
-    $c('fcQ').oninput = () => { shown = 30; drawProds(); }; $c('fcOnly').onchange = () => { shown = 30; drawProds(); };
+    const onOff = (on) => { const sel = selList(); if (!sel.length) return toast(T('Tick chọn phân loại trước')); let n = 0; sel.forEach(({ p, m }) => { const src = m || p; if (on && src.stock <= 0) return; rowOf(p, m).on = on; n++; }); drawProds(); toast(`${on ? '▶ ' + T('Đã bật') : '⏸ ' + T('Đã tắt')} ${n} ${T('phân loại')}`); };
+    $c('fcOnSel').onclick = () => onOff(true); $c('fcOffSel').onclick = () => onOff(false);
+    $c('fcSelAll').onchange = (e) => { visible().forEach(({ p, m }) => { const k = key(p, m); if (e.target.checked) SEL.add(k); else SEL.delete(k); }); drawProds(); };
+    $c('fcQ').oninput = () => { shown = 30; drawProds(); }; $c('fcOnly').onchange = () => { ONLY = new Set(Object.keys(R).filter((k) => R[k].on)); shown = 30; drawProds(); };
     $c('fcReloadP').onclick = () => loadProds(true);
     // ---------- 📄 nhập / xuất file Excel theo mẫu Shopee ----------
     const HEAD = ['Mã sản phẩm', 'Mã phân loại hàng', 'Giá đã giảm', 'Số lượng', 'Giới hạn mua', 'Tên sản phẩm', 'Phân loại', 'SKU', 'Giá gốc', 'Giá đang bán', 'Tồn kho'];
@@ -312,7 +325,7 @@ async function pageFlash(el) {
       }
       // file quyết định danh sách: tắt các dòng đang bật mà không có trong file
       let off = 0; Object.entries(R).forEach(([k, r]) => { if (r.on && !done.has(k)) { r.on = false; off++; } });
-      $c('fcOnly').checked = true; $c('fcQ').value = ''; shown = 30; drawProds();
+      SEL.clear(); done.forEach((k) => SEL.add(k)); ONLY = new Set(done); $c('fcOnly').checked = true; $c('fcQ').value = ''; shown = 30; drawProds();
       const msgs = [`✅ ${T('Đã nhập')} ${ok} ${T('phân loại từ file')} ${esc(file.name)}`];
       if (off) msgs.push(`${off} ${T('dòng đang bật nhưng không có trong file đã được tắt')}`);
       if (miss.length) msgs.push(`⚠️ ${miss.length} ${T('dòng không tìm thấy sản phẩm/phân loại trên shop')}: ${esc(miss.slice(0, 5).join('; '))}${miss.length > 5 ? '…' : ''}`);
@@ -325,7 +338,7 @@ async function pageFlash(el) {
     $c('fcUseAdv').onclick = () => {
       if (!ADV) return toast(T('Đang tính gợi ý, thử lại sau vài giây'));
       let n = 0, skip = 0;
-      visible().forEach(({ p, m }) => { const src = m || p; const g = suggest(p, m); if (!g || src.stock <= 0) return; if (g.loss) { skip++; return; } const r = rowOf(p, m); r.price = g.price; r.pct = baseOf(src) ? Math.round((1 - g.price / baseOf(src)) * 1000) / 10 : 0; if (!r.on) { r.on = true; r.qty = Math.min(r.qty || set.qty, src.stock); } n++; });
+      (SEL.size ? selList() : visible()).forEach(({ p, m }) => { const src = m || p; const g = suggest(p, m); if (!g || src.stock <= 0) return; if (g.loss) { skip++; return; } const r = rowOf(p, m); r.price = g.price; r.pct = baseOf(src) ? Math.round((1 - g.price / baseOf(src)) * 1000) / 10 : 0; if (!r.on) { r.on = true; r.qty = Math.min(r.qty || set.qty, src.stock); } n++; });
       drawProds(); toast(`💡 ${T('Đã dùng giá gợi ý cho')} ${n} ${T('phân loại')}${skip ? ` · ${T('bỏ qua')} ${skip} ${T('phân loại bị lỗ nếu Flash Sale')}` : ''}`);
     };
     $c('fcSaveTpl').onclick = async () => {
@@ -361,7 +374,7 @@ async function pageFlash(el) {
       prods.forEach((p) => {
         const ms = p.models && p.models.length ? p.models : [null];
         const hitP = !q || p.name.toLowerCase().includes(q) || String(p.sku).toLowerCase().includes(q) || String(p.id) === q;
-        ms.forEach((m) => { if (!hitP && !(m && String(m.sku + ' ' + m.name).toLowerCase().includes(q))) return; if (only && !R[key(p, m)]?.on) return; out.push({ p, m }); });
+        ms.forEach((m) => { if (!hitP && !(m && String(m.sku + ' ' + m.name).toLowerCase().includes(q))) return; if (only && !ONLY.has(key(p, m))) return; out.push({ p, m }); });
       });
       return out;
     }
@@ -385,9 +398,10 @@ async function pageFlash(el) {
       vis.forEach(({ p, m }) => { if (!gi.has(p.id)) { gi.set(p.id, groups.length); groups.push({ p, ms: [] }); } groups[gi.get(p.id)].ms.push(m); });
       if (!prods.length) return;
       $c('fcProds').innerHTML = groups.length ? groups.slice(0, shown).map(({ p, ms }, gi2) => `<div class="fs-prod" data-p="${p.id}">
-        <div class="fs-ph"><span class="fs-n">${gi2 + 1}</span>${p.image ? `<img src="${esc(p.image)}" alt="" loading="lazy">` : ''}<div class="grow"><b data-no-i18n>${esc(p.name)}</b><small>${p.models && p.models.length ? `${p.models.length} ${T('phân loại')}` : T('Không có phân loại')}${p.err ? ' · ⚠️ ' + esc(p.err) : ''}</small></div><label class="row" style="gap:6px;font-size:13px"><input type="checkbox" data-allp ${ms.every((m) => R[key(p, m)]?.on) ? 'checked' : ''}> ${T('Cả sản phẩm')}</label></div>
-        <div class="tbl-wrap"><table class="tbl fs-tbl"><thead><tr><th>${T('Phân loại')}</th><th class="num">${T('Tồn')}</th><th class="num">${T('Giá gốc')}</th><th class="num">${T('Giá đang bán')}</th><th>${T('Giảm %')} <small>(${baseLbl()})</small></th><th>${T('Giá F.Sale')}</th><th>💡 ${T('Gợi ý')}</th><th>${T('SL / khung')}</th><th>${T('GH mua / khách')}</th><th>${T('Kích hoạt')}</th></tr></thead><tbody>
-        ${ms.map((m) => { const src = m || p; const r = rowOf(p, m); const k = key(p, m); const vsCur = src.price ? (1 - r.price / src.price) * 100 : 0; return `<tr data-k="${k}" class="${r.on ? 'on' : ''}">
+        <div class="fs-ph"><span class="fs-n">${gi2 + 1}</span>${p.image ? `<img src="${esc(p.image)}" alt="" loading="lazy">` : ''}<div class="grow"><b data-no-i18n>${esc(p.name)}</b><small>${p.models && p.models.length ? `${p.models.length} ${T('phân loại')}` : T('Không có phân loại')}${p.err ? ' · ⚠️ ' + esc(p.err) : ''}</small></div><label class="row" style="gap:6px;font-size:13px"><input type="checkbox" data-allp ${ms.every((m) => SEL.has(key(p, m))) ? 'checked' : ''}> ${T('Chọn cả sản phẩm')}</label></div>
+        <div class="tbl-wrap"><table class="tbl fs-tbl"><thead><tr><th class="fs-sel"></th><th>${T('Phân loại')}</th><th class="num">${T('Tồn')}</th><th class="num">${T('Giá gốc')}</th><th class="num">${T('Giá đang bán')}</th><th>${T('Giảm %')} <small>(${baseLbl()})</small></th><th>${T('Giá F.Sale')}</th><th>💡 ${T('Gợi ý')}</th><th>${T('SL / khung')}</th><th>${T('GH mua / khách')}</th><th>${T('Kích hoạt')}</th></tr></thead><tbody>
+        ${ms.map((m) => { const src = m || p; const r = rowOf(p, m); const k = key(p, m); const vsCur = src.price ? (1 - r.price / src.price) * 100 : 0; return `<tr data-k="${k}" class="${r.on ? 'on' : ''} ${SEL.has(k) ? 'sel' : ''}">
+          <td class="fs-sel"><input type="checkbox" data-sel ${SEL.has(k) ? 'checked' : ''} aria-label="${T('Chọn để sửa hàng loạt')}"></td>
           <td data-no-i18n>${m ? esc(m.name) : '—'}<small class="sku">${esc((m ? m.sku : p.sku) || '')}</small></td>
           <td class="num ${src.stock <= 0 ? 'bad' : ''}">${nf(src.stock)}</td><td class="num">${nf(src.orig)}</td><td class="num">${nf(src.price)}</td>
           <td><span class="fs-in sm"><input type="number" data-f="pct" step="0.1" min="0" max="99" value="${r.pct}"><em>%</em></span><small class="fs-vs">${T('so với giá đang bán')}: ${vsCur >= 0 ? '-' : '+'}${Math.abs(vsCur).toFixed(0)}%</small></td>
@@ -417,7 +431,8 @@ async function pageFlash(el) {
       inp.value = b.dataset.adv; inp.dispatchEvent(new Event('input', { bubbles: true }));
     });
     $c('fcProds').onchange = (e) => {
-      if (e.target.dataset.allp !== undefined) { const pid = Number(e.target.closest('[data-p]').dataset.p); const p = prods.find((x) => x.id === pid); (p.models && p.models.length ? p.models : [null]).forEach((m) => { const src = m || p; if (src.stock > 0) rowOf(p, m).on = e.target.checked; }); drawProds(); return; }
+      if (e.target.dataset.allp !== undefined) { const box2 = e.target.closest('[data-p]'); box2.querySelectorAll('tr[data-k]').forEach((tr) => { const k = tr.dataset.k; if (e.target.checked) SEL.add(k); else SEL.delete(k); tr.classList.toggle('sel', e.target.checked); tr.querySelector('[data-sel]').checked = e.target.checked; }); sum(); return; }
+      if (e.target.dataset.sel !== undefined) { const tr = e.target.closest('tr[data-k]'); if (e.target.checked) SEL.add(tr.dataset.k); else SEL.delete(tr.dataset.k); tr.classList.toggle('sel', e.target.checked); const box2 = e.target.closest('[data-p]'); box2.querySelector('[data-allp]').checked = [...box2.querySelectorAll('[data-sel]')].every((c) => c.checked); sum(); return; }
       const tr = e.target.closest('tr[data-k]'); if (!tr || e.target.dataset.f !== 'on') return;
       const { p, m } = findPM(tr.dataset.k); const r = rowOf(p, m); r.on = e.target.checked; tr.classList.toggle('on', r.on); tr.querySelector('.fs-warn').innerHTML = warn(m || p, r); sum();
     };
@@ -434,7 +449,7 @@ async function pageFlash(el) {
       return { items: [...items.values()], bad, models };
     }
     function sum() {
-      if (!$c('fcSum')) return; const c = chosen();
+      if (!$c('fcSum')) return; const c = chosen(); $c('fcSelN').textContent = `${T('đã chọn')} ${SEL.size} ${T('phân loại')}`;
       $c('fcSum').innerHTML = `${T('Đã chọn')} <b>${pickSlots.size}</b> ${T('khung giờ')} · <b>${c.items.length}</b> ${T('sản phẩm')} (${c.models} ${T('phân loại')})${c.items.length > 50 ? ` · <span class="bad">${T('Tối đa 50 sản phẩm / Flash Sale')}</span>` : ''}${c.bad ? ` · <span class="bad">${c.bad} ${T('phân loại lỗi giá/SL sẽ bị bỏ qua')}</span>` : ''}`;
       $c('fcGo').disabled = !pickSlots.size || !c.items.length || c.items.length > 50;
     }
