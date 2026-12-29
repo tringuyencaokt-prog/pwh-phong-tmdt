@@ -1747,7 +1747,7 @@ async function pageTranslate(el) {
       </div>
     </div>
   </div>
-  <p class="tr-hint">Mẹo: bấm "Nói" rồi nói, ngừng khoảng 1 giây là bản dịch tự hiện (micro vẫn nghe tiếp, bấm lần nữa để tắt). Ctrl + Enter để dịch nhanh. Văn bản dài (tối đa 50.000 ký tự) được chia nhỏ và dịch lần lượt. Tên thương hiệu, số liệu và đơn vị được giữ nguyên.</p>
+  <p class="tr-hint">Mẹo: bấm "Nói" rồi nói, ngừng khoảng 1 giây là bản dịch tự hiện (máy tính: micro vẫn nghe tiếp, bấm lần nữa để tắt; điện thoại: mỗi lần bấm nói 1 câu). Nói không được thì bấm vào ô chữ và dùng nút 🎤 trên bàn phím điện thoại. Ctrl + Enter để dịch nhanh. Văn bản dài (tối đa 50.000 ký tự) được chia nhỏ và dịch lần lượt. Tên thương hiệu, số liệu và đơn vị được giữ nguyên.</p>
   <div class="card">
     <div class="card-head"><div class="grow"><h2>🕘 <span>Dịch gần đây</span></h2></div><button class="tbtn" id="trClrHist" type="button" hidden>Xoá lịch sử</button></div>
     <ul class="tr-hist" id="trHist"></ul>
@@ -1820,19 +1820,50 @@ async function pageTranslate(el) {
   el.querySelector('.tr-pane').addEventListener('dragover', (e) => e.preventDefault());
   el.querySelector('.tr-pane').addEventListener('drop', (e) => { const f = e.dataTransfer?.files?.[0]; if (f && f.type.startsWith('image/')) { e.preventDefault(); setImg(f); } });
 
-  // micro: dùng nhận giọng nói có sẵn của Chrome / Edge
+  // micro: dùng nhận giọng nói có sẵn của trình duyệt (Chrome / Edge / Safari)
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const mic = $$('trMic'); let rec = null, listening = false, base = '', micTimer = null;
+  const mic = $$('trMic'); let rec = null, listening = false, base = '', micTimer = null, gotText = false;
+  const UA = navigator.userAgent || '';
+  const IOS = /iPhone|iPad|iPod/i.test(UA) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(UA));
+  const MOBILE = IOS || /Android|Mobile/i.test(UA);
+  const BROWSER = /Zalo/i.test(UA) ? 'Zalo' : /FBAN|FBAV|FB_IAB|Messenger/i.test(UA) ? 'Facebook' : /Instagram/i.test(UA) ? 'Instagram' : /TikTok|musical_ly|BytedanceWebview/i.test(UA) ? 'TikTok' : /coc_coc|CocCoc/i.test(UA) ? 'Cốc Cốc' : /SamsungBrowser/i.test(UA) ? 'Samsung Internet' : /CriOS/i.test(UA) ? 'Chrome trên iPhone' : /FxiOS|Firefox/i.test(UA) ? 'Firefox' : /EdgiOS|EdgA|Edg\//i.test(UA) ? 'Edge' : /OPR|Opera/i.test(UA) ? 'Opera' : IOS && /Safari/i.test(UA) ? 'Safari' : /Chrome/i.test(UA) ? 'Chrome' : 'trình duyệt này';
+  const GOOD = IOS ? 'Safari' : 'Chrome';
+  const KB_TIP = MOBILE ? ' Cách nhanh nhất: bấm vào ô chữ, rồi bấm nút 🎤 trên bàn phím điện thoại để đọc.' : '';
+  const micLog = (error, gum) => fetch('/api/mic-log', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error, gum, browser: BROWSER }) }).catch(() => {});
   $$('trSpeech').onchange = (e) => localStorage.setItem('pwh_tr_speech', e.target.value);
-  if (!SR) { mic.disabled = true; mic.title = T('Trình duyệt này không hỗ trợ nhận giọng nói. Dùng Chrome hoặc Edge để nói, hoặc gõ chữ.'); }
+  const noSR = () => `${BROWSER === 'trình duyệt này' ? 'Trình duyệt này' : BROWSER} không hỗ trợ nhận giọng nói. Mở trang bằng ${GOOD} để nói.${KB_TIP}`;
+  if (!SR) mic.title = noSR();
+  // lỗi "not-allowed": thử mở micro thật để biết là bị chặn quyền hay trình duyệt không có dịch vụ nhận giọng nói
+  async function why(code) {
+    let gum = 'chưa thử';
+    try { const st = await navigator.mediaDevices.getUserMedia({ audio: true }); st.getTracks().forEach((t) => t.stop()); gum = 'ok'; } catch (e) { gum = e.name || 'lỗi'; }
+    micLog(code, gum);
+    if (gum === 'ok') {
+      return IOS && BROWSER === 'Safari'
+        ? 'Micro đã được cho phép nhưng iPhone đang tắt nhận giọng nói. Vào Cài đặt → Siri (hoặc Siri & Tìm kiếm) → bật Siri, và Cài đặt → Cài đặt chung → Bàn phím → bật Đọc chính tả, rồi thử lại.' + KB_TIP
+        : BROWSER === 'Chrome' && !IOS ? 'Micro đã được cho phép, nhưng điện thoại đang tắt dịch vụ nhận giọng nói của Google. Vào Cài đặt → Ứng dụng → Google (ứng dụng Google) → bật lại và cho phép Micro; hoặc cập nhật "Dịch vụ giọng nói của Google" trên CH Play, rồi thử lại.' + KB_TIP
+        : `Micro đã được cho phép, nhưng ${BROWSER} không có dịch vụ nhận giọng nói. Mở trang này bằng ${GOOD}${['Zalo', 'Facebook', 'Instagram', 'TikTok'].includes(BROWSER) ? ` (bấm ⋯ → Mở bằng trình duyệt)` : ''} để nói.` + KB_TIP;
+    }
+    return MOBILE
+      ? `Điện thoại đang chặn micro cho ${BROWSER}. Bấm 🔒 cạnh địa chỉ trang → Quyền → Micro → Cho phép; nếu vẫn không được: Cài đặt điện thoại → Ứng dụng → ${BROWSER === 'trình duyệt này' ? GOOD : BROWSER} → Quyền → Micro → Cho phép.` + KB_TIP
+      : 'Bạn đã chặn micro cho trang này. Bấm biểu tượng ổ khoá trên thanh địa chỉ để cho phép lại.';
+  }
   mic.onclick = () => {
-    if (!SR) { note('Trình duyệt này không hỗ trợ nhận giọng nói. Dùng Chrome hoặc Edge để nói, hoặc gõ chữ.'); return; }
+    if (!SR) { note(noSR()); micLog('no-sr', ''); return; }
     if (listening && rec) { rec.stop(); return; }
-    clearImg(); note('');
+    clearImg(); note(''); gotText = false;
     base = src.value.trim() ? src.value.trim() + ' ' : '';
-    rec = new SR(); rec.lang = $$('trSpeech').value; rec.interimResults = true; rec.continuous = true;
+    rec = new SR(); rec.lang = $$('trSpeech').value; rec.interimResults = true;
+    // trên điện thoại nghe từng câu (chế độ nghe liên tục hay bị lặp chữ / ngắt trên Android, iPhone): nói xong tự dịch, muốn nói tiếp thì bấm lại
+    rec.continuous = !MOBILE; rec.maxAlternatives = 1;
+    let finals = ''; // điện thoại hay trả lại cả câu nhiều lần: lấy bản đầy đủ nhất của lượt này
     rec.onresult = (e) => {
+      gotText = true;
       let fin = '', tmp = '';
+      if (MOBILE) {
+        for (let k = 0; k < e.results.length; k++) { const r = e.results[k]; if (r.isFinal) fin += r[0].transcript + ' '; else tmp += r[0].transcript; }
+        finals = fin.trim(); src.value = (base + (finals ? finals + ' ' : '') + tmp).trim().slice(0, TR_LIMIT); count(); return;
+      }
       for (let k = e.resultIndex; k < e.results.length; k++) { const r = e.results[k]; if (r.isFinal) fin += r[0].transcript; else tmp += r[0].transcript; }
       if (fin) base = (base + fin).trim() + ' ';
       src.value = (base + tmp).slice(0, TR_LIMIT); count();
@@ -1840,13 +1871,21 @@ async function pageTranslate(el) {
       clearTimeout(micTimer);
       if (!tmp) micTimer = setTimeout(() => { if (src.value.trim() && src.value.trim() !== lastSrc) translate(); }, 900);
     };
-    rec.onerror = (e) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') note('Bạn đã chặn micro cho trang này. Bấm biểu tượng ổ khoá trên thanh địa chỉ để cho phép lại.'); else if (e.error !== 'no-speech' && e.error !== 'aborted') note('Không mở được micro: ' + e.error); };
-    rec.onstart = () => { listening = true; mic.setAttribute('aria-pressed', 'true'); $$('trMicTxt').textContent = T('Đang nghe… bấm để dừng'); };
+    rec.onerror = async (e) => {
+      const c = e.error;
+      if (c === 'not-allowed' || c === 'service-not-allowed') note(await why(c));
+      else if (c === 'no-speech') { note(MOBILE ? 'Chưa nghe thấy gì. Bấm Nói rồi nói ngay, giữ điện thoại gần miệng.' : ''); micLog(c, ''); }
+      else if (c === 'audio-capture') { note('Không tìm thấy micro, hoặc ứng dụng khác (gọi điện, Zalo, ghi âm) đang dùng micro. Tắt ứng dụng đó rồi thử lại.'); micLog(c, ''); }
+      else if (c === 'network') { note(`Nhận giọng nói cần mạng ổn định${BROWSER !== 'Chrome' && BROWSER !== 'Safari' ? `, và ${BROWSER} có thể không hỗ trợ. Thử mở bằng ${GOOD}` : '. Kiểm tra mạng rồi thử lại'}.${KB_TIP}`); micLog(c, ''); }
+      else if (c === 'language-not-supported') { note('Điện thoại chưa hỗ trợ nhận giọng nói ngôn ngữ này. Chọn ngôn ngữ khác ở ô bên cạnh nút Nói.' + KB_TIP); micLog(c, ''); }
+      else if (c !== 'aborted') { note('Không mở được micro: ' + c + '.' + KB_TIP); micLog(c, ''); }
+    };
+    rec.onstart = () => { listening = true; mic.setAttribute('aria-pressed', 'true'); $$('trMicTxt').textContent = T(MOBILE ? 'Đang nghe… nói đi' : 'Đang nghe… bấm để dừng'); };
     rec.onend = () => {
       listening = false; mic.setAttribute('aria-pressed', 'false'); $$('trMicTxt').textContent = T('Nói'); clearTimeout(micTimer);
       if (src.value.trim() && src.value.trim() !== lastSrc && !busy) translate();
     };
-    try { rec.start(); } catch (e) { note('Không mở được micro: ' + e.message); }
+    try { rec.start(); } catch (e) { note('Không mở được micro: ' + e.message + KB_TIP); micLog('start:' + (e.name || ''), ''); }
   };
 
   // lịch sử
