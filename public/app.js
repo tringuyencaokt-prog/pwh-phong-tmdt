@@ -1853,12 +1853,17 @@ async function pageTranslate(el) {
     if (listening && rec) { rec.stop(); return; }
     clearImg(); note(''); gotText = false;
     base = src.value.trim() ? src.value.trim() + ' ' : '';
+    const stages = ['click']; let logged = false; const stage = (x) => { if (stages[stages.length - 1] !== x && stages.length < 20) stages.push(x); };
+    const flush = (err) => { if (logged) return; logged = true; micLog(err || 'phiên: ' + stages.join('>'), stages.join('>')); };
     rec = new SR(); rec.lang = $$('trSpeech').value; rec.interimResults = true;
+    ['audiostart', 'soundstart', 'speechstart', 'speechend', 'audioend', 'nomatch'].forEach((ev) => rec.addEventListener(ev, () => stage(ev)));
+    // một số điện thoại bấm Nói xong im lặng (không báo lỗi, không bắt đầu nghe): sau 4 giây coi như máy không có nhận giọng nói
+    const wd = setTimeout(() => { if (!listening) { stage('timeout'); flush('không bắt đầu nghe'); note(`Điện thoại không mở được nhận giọng nói (${BROWSER}). ${IOS ? 'Dùng Safari và bật Siri trong Cài đặt.' : 'Kiểm tra ứng dụng Google đã bật và được cho phép Micro (Cài đặt → Ứng dụng → Google → Quyền → Micro).'}` + KB_TIP); try { rec.abort(); } catch (e) { /* bỏ qua */ } } }, 4000);
     // trên điện thoại nghe từng câu (chế độ nghe liên tục hay bị lặp chữ / ngắt trên Android, iPhone): nói xong tự dịch, muốn nói tiếp thì bấm lại
     rec.continuous = !MOBILE; rec.maxAlternatives = 1;
     let finals = ''; // điện thoại hay trả lại cả câu nhiều lần: lấy bản đầy đủ nhất của lượt này
     rec.onresult = (e) => {
-      gotText = true;
+      gotText = true; stage('result');
       let fin = '', tmp = '';
       if (MOBILE) {
         for (let k = 0; k < e.results.length; k++) { const r = e.results[k]; if (r.isFinal) fin += r[0].transcript + ' '; else tmp += r[0].transcript; }
@@ -1872,20 +1877,23 @@ async function pageTranslate(el) {
       if (!tmp) micTimer = setTimeout(() => { if (src.value.trim() && src.value.trim() !== lastSrc) translate(); }, 900);
     };
     rec.onerror = async (e) => {
-      const c = e.error;
+      const c = e.error; stage('error:' + c); logged = true; clearTimeout(wd);
       if (c === 'not-allowed' || c === 'service-not-allowed') note(await why(c));
-      else if (c === 'no-speech') { note(MOBILE ? 'Chưa nghe thấy gì. Bấm Nói rồi nói ngay, giữ điện thoại gần miệng.' : ''); micLog(c, ''); }
-      else if (c === 'audio-capture') { note('Không tìm thấy micro, hoặc ứng dụng khác (gọi điện, Zalo, ghi âm) đang dùng micro. Tắt ứng dụng đó rồi thử lại.'); micLog(c, ''); }
-      else if (c === 'network') { note(`Nhận giọng nói cần mạng ổn định${BROWSER !== 'Chrome' && BROWSER !== 'Safari' ? `, và ${BROWSER} có thể không hỗ trợ. Thử mở bằng ${GOOD}` : '. Kiểm tra mạng rồi thử lại'}.${KB_TIP}`); micLog(c, ''); }
-      else if (c === 'language-not-supported') { note('Điện thoại chưa hỗ trợ nhận giọng nói ngôn ngữ này. Chọn ngôn ngữ khác ở ô bên cạnh nút Nói.' + KB_TIP); micLog(c, ''); }
-      else if (c !== 'aborted') { note('Không mở được micro: ' + c + '.' + KB_TIP); micLog(c, ''); }
+      else if (c === 'no-speech') { note(MOBILE ? 'Chưa nghe thấy gì. Bấm Nói rồi nói ngay, giữ điện thoại gần miệng.' : ''); micLog(c, stages.join('>')); }
+      else if (c === 'audio-capture') { note('Không tìm thấy micro, hoặc ứng dụng khác (gọi điện, Zalo, ghi âm) đang dùng micro. Tắt ứng dụng đó rồi thử lại.'); micLog(c, stages.join('>')); }
+      else if (c === 'network') { note(`Nhận giọng nói cần mạng ổn định${BROWSER !== 'Chrome' && BROWSER !== 'Safari' ? `, và ${BROWSER} có thể không hỗ trợ. Thử mở bằng ${GOOD}` : '. Kiểm tra mạng rồi thử lại'}.${KB_TIP}`); micLog(c, stages.join('>')); }
+      else if (c === 'language-not-supported') { note('Điện thoại chưa hỗ trợ nhận giọng nói ngôn ngữ này. Chọn ngôn ngữ khác ở ô bên cạnh nút Nói.' + KB_TIP); micLog(c, stages.join('>')); }
+      else if (c !== 'aborted') { note('Không mở được micro: ' + c + '.' + KB_TIP); micLog(c, stages.join('>')); }
     };
-    rec.onstart = () => { listening = true; mic.setAttribute('aria-pressed', 'true'); $$('trMicTxt').textContent = T(MOBILE ? 'Đang nghe… nói đi' : 'Đang nghe… bấm để dừng'); };
+    rec.onstart = () => { stage('start'); clearTimeout(wd); listening = true; mic.setAttribute('aria-pressed', 'true'); $$('trMicTxt').textContent = T(MOBILE ? 'Đang nghe… nói đi' : 'Đang nghe… bấm để dừng'); };
     rec.onend = () => {
+      stage('end'); clearTimeout(wd);
+      if (!gotText && !logged) { flush(); if (MOBILE && !$$('trMsg').classList.contains('on')) note('Chưa nhận được chữ nào. Bấm Nói rồi nói ngay, giữ điện thoại gần miệng.' + KB_TIP); }
+      else if (!logged) flush('ok');
       listening = false; mic.setAttribute('aria-pressed', 'false'); $$('trMicTxt').textContent = T('Nói'); clearTimeout(micTimer);
       if (src.value.trim() && src.value.trim() !== lastSrc && !busy) translate();
     };
-    try { rec.start(); } catch (e) { note('Không mở được micro: ' + e.message + KB_TIP); micLog('start:' + (e.name || ''), ''); }
+    try { rec.start(); stage('start()'); } catch (e) { clearTimeout(wd); note('Không mở được micro: ' + e.message + KB_TIP); micLog('start:' + (e.name || ''), ''); }
   };
 
   // lịch sử
