@@ -59,7 +59,7 @@ async function pageFlash(el) {
       if (x.reg) { regN += x.reg; regDays++; }
       const open = d >= t && x.open > 0; if (open) openDays++;
       const cls = x.reg ? 'ok' : open ? 'no' : '';
-      html += `<button type="button" class="fs-day ${cls} ${d === sel ? 'sel' : ''} ${d === t ? 'today' : ''} ${d < t ? 'past' : ''}" data-d="${d}"><b>${i}</b>${x.reg ? `<span class="g">${x.reg} ${T('slot')}</span>` : open ? `<span class="r">${T('Chưa ĐK')}</span>` : ''}${open ? `<small>${x.open} ${T('khung mở')}</small>` : x.reg ? `<small>${x.items} ${T('SP bật')}</small>` : ''}</button>`;
+      html += `<button type="button" class="fs-day ${cls} ${d === sel ? 'sel' : ''} ${d === t ? 'today' : ''} ${d < t ? 'past' : ''}" data-d="${d}"><b>${i}</b>${x.reg ? `<span class="g">${x.reg} ${T('slot')}</span>` : open ? `<span class="r">${T('Chưa ĐK')}</span>` : ''}${open ? `<small>${x.open} ${T('khung mở')}</small>` : x.reg ? `<small>${x.items} ${T('SP')}</small>` : ''}</button>`;
     }
     $f('fsCal').innerHTML = html;
     $f('fsSum').innerHTML = `${T('Đã đăng ký')} <b>${regN}</b> ${T('khung')} / <b>${regDays}</b> ${T('ngày')}${openDays ? ` · <span class="bad">${openDays} ${T('ngày tới còn khung chưa đăng ký')}</span>` : ''}`;
