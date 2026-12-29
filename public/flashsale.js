@@ -18,6 +18,7 @@ async function pageFlash(el) {
       <div class="row" style="gap:8px;flex-wrap:wrap">
         <select id="fsShop">${shops.length > 1 ? '<option value="all">Tất cả shop</option>' : ''}${shops.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select>
         <button class="btn ghost sm" id="fsReload" title="Tải lại" type="button">↻</button>
+        <label class="btn ghost sm" style="cursor:pointer" title="${T('File Excel theo mẫu Shopee: Mã sản phẩm | Mã phân loại hàng | Giá đã giảm')}">⬆ ${T('Nhập file')}<input type="file" id="fsFile" accept=".xlsx,.xls,.csv" hidden></label>
         <button class="btn sm fs-new" id="fsNew" type="button">⚡ Tạo Flash Sale hàng loạt</button>
       </div></div>
     <div class="fs-mon"><button class="btn ghost sm" id="fsPrev" type="button">‹</button><b id="fsMonth"></b><button class="btn ghost sm" id="fsNext" type="button">›</button>
@@ -36,6 +37,7 @@ async function pageFlash(el) {
   $f('fsPrev').onclick = () => { const [y, m] = month.split('-').map(Number); month = new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7); sel = null; loadCal(); };
   $f('fsNext').onclick = () => { const [y, m] = month.split('-').map(Number); month = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 7); sel = null; loadCal(); };
   $f('fsNew').onclick = () => openCreate({});
+  $f('fsFile').onchange = (e) => { const file = e.target.files[0]; e.target.value = ''; if (file) openCreate({ file }); };
 
   async function loadCal() {
     $f('fsMonth').textContent = `${T('Tháng')} ${month.slice(5)}/${month.slice(0, 4)}`;
@@ -167,7 +169,7 @@ async function pageFlash(el) {
   }
 
   // ---------- bảng tạo Flash Sale hàng loạt ----------
-  const R = {}; let prods = [], shown = 30, slotList = [], pickSlots = new Set(), createShop = '';
+  const R = {}; let pendingFile = null; let prods = [], shown = 30, slotList = [], pickSlots = new Set(), createShop = '';
   const set = { pct: 10, qty: 10, limit: 0, on: true, minPct: 5, base: 'orig', ...(F.set || {}) };
   const baseOf = (src) => (set.base === 'cur' ? src.price : src.orig) || src.price || src.orig;
   const baseLbl = () => (set.base === 'cur' ? T('so với giá đang bán') : T('so với giá gốc'));
@@ -199,6 +201,7 @@ async function pageFlash(el) {
     const box = $f('fsCreate'); createShop = o.shop || one();
     if (!createShop) { box.hidden = false; box.innerHTML = `<div class="fs-chead"><h2>⚡ ${T('Tạo Flash Sale hàng loạt')}</h2><button class="btn ghost sm" id="fsClose" type="button">${T('Đóng')}</button></div><p>${T('Chọn shop muốn tạo Flash Sale')}:</p><div class="row" style="gap:8px">${shops.map((s) => `<button class="btn ghost" data-pick="${s.id}" type="button">${esc(s.name)}</button>`).join('')}</div>`; box.querySelector('#fsClose').onclick = () => { box.hidden = true; }; box.querySelectorAll('[data-pick]').forEach((b) => { b.onclick = () => openCreate({ ...o, shop: b.dataset.pick }); }); box.scrollIntoView({ behavior: 'smooth' }); return; }
     pickSlots = new Set(o.slots || []); const from = o.from || sel || todayStr(); const to = o.to || from;
+    if (o.file) pendingFile = o.file;
     if (o.copy) { Object.keys(R).forEach((k) => delete R[k]); Object.entries(o.copy.rows).forEach(([k, r]) => { R[k] = { ...r }; }); }
     if (o.tpl) { Object.assign(set, o.tpl.settings || {}); Object.keys(R).forEach((k) => delete R[k]); (o.tpl.items || []).forEach((x) => { R[x.key] = { on: true, pct: x.pct, price: x.price, qty: x.qty, limit: x.limit }; }); }
     box.hidden = false;
@@ -217,6 +220,8 @@ async function pageFlash(el) {
       </div>
       <div class="fs-note">${T('Giảm tối thiểu')} <span class="fs-in sm"><input type="number" id="fcMin" min="0" max="90" value="${set.minPct}"><em>%</em></span> ${T('so với giá đang bán (Shopee yêu cầu giá Flash Sale rẻ hơn giá đang bán)')} · <b>${T('Cảnh báo đỏ khi giảm hơn 50% so với giá gốc')}</b>. ${T('Áp dụng hàng loạt chỉ đổi các dòng đang hiện (theo ô tìm). SL tối đa = tồn kho. Giới hạn mua 0 = không giới hạn.')}</div>
       <div class="row fs-wrap"><input type="search" id="fcQ" placeholder="${T('Tìm tên / SKU…')}" style="flex:1;min-width:200px"><label class="row" style="gap:6px"><input type="checkbox" id="fcOnly"> ${T('Chỉ hiện phân loại đã kích hoạt')}</label><span class="grow"></span><input id="fcTplName" placeholder="${T('Tên mẫu, vd: FS cát 10%')}" style="width:200px"><button class="btn ghost sm" id="fcSaveTpl" type="button">💾 ${T('Lưu thành mẫu')}</button><button class="btn ghost sm" id="fcReloadP" type="button" title="${T('Tải lại sản phẩm từ Shopee')}">↻ ${T('Sản phẩm')}</button></div>
+      <div class="row fs-wrap fs-io"><b>📄 ${T('File Excel')}:</b><label class="btn ghost sm" style="cursor:pointer">⬆ ${T('Nhập file')}<input type="file" id="fcFile" accept=".xlsx,.xls,.csv" hidden></label><button class="btn ghost sm" id="fcExpOn" type="button">⬇ ${T('Xuất các dòng đã kích hoạt')}</button><button class="btn ghost sm" id="fcExpAll" type="button">⬇ ${T('Xuất tất cả sản phẩm còn hàng')}</button><button class="btn ghost sm" id="fcExpTpl" type="button">⬇ ${T('File mẫu trống')}</button><span class="hint" style="margin:0">${T('Theo mẫu Shopee')}: <b>${T('Mã sản phẩm | Mã phân loại hàng | Giá đã giảm')}</b>. ${T('Thêm cột "Số lượng" / "Giới hạn mua" nếu muốn, không có thì giữ như bình thường.')}</span></div>
+      <div class="fs-note" id="fcImpMsg" hidden></div>
       <div class="row fs-wrap"><button class="btn ghost sm" id="fcUseAdv" type="button">💡 ${T('Dùng giá gợi ý cho các dòng đang hiện')}</button><span class="hint" id="fcAdvInfo" style="margin:0">${T('Đang tính gợi ý giá…')}</span></div>
       <div id="fcProds" class="fs-prods"><div class="loading">Đang tải sản phẩm…</div></div>
       <div class="fs-foot"><span id="fcSum"></span><span class="grow"></span><button class="btn fs-new" id="fcGo" type="button">⚡ ${T('Tạo Flash Sale')}</button></div>`;
@@ -254,6 +259,68 @@ async function pageFlash(el) {
     };
     $c('fcQ').oninput = () => { shown = 30; drawProds(); }; $c('fcOnly').onchange = () => { shown = 30; drawProds(); };
     $c('fcReloadP').onclick = () => loadProds(true);
+    // ---------- 📄 nhập / xuất file Excel theo mẫu Shopee ----------
+    const HEAD = ['Mã sản phẩm', 'Mã phân loại hàng', 'Giá đã giảm', 'Số lượng', 'Giới hạn mua', 'Tên sản phẩm', 'Phân loại', 'SKU', 'Giá gốc', 'Giá đang bán', 'Tồn kho'];
+    async function exportRows(mode) {
+      if (!prods.length) return toast(T('Đang tải sản phẩm, thử lại sau vài giây'));
+      const XLSX = await loadSheetJS(); const aoa = [];
+      if (mode === 'tpl') aoa.push(HEAD.slice(0, 3));
+      else {
+        aoa.push(HEAD);
+        prods.forEach((p) => (p.models && p.models.length ? p.models : [null]).forEach((m) => {
+          const src = m || p; const r = R[key(p, m)];
+          if (mode === 'on' && !(r && r.on)) return; if (mode === 'all' && src.stock <= 0) return;
+          const g = !r && ADV ? suggest(p, m) : null; const price = r ? r.price : g && !g.loss ? g.price : Math.round(baseOf(src) * (1 - set.pct / 100));
+          aoa.push([String(p.id), m ? String(m.id) : '', price, r ? r.qty : Math.min(set.qty, src.stock), r ? r.limit : set.limit, p.name, m ? m.name : '', (m ? m.sku : p.sku) || '', src.orig, src.price, src.stock]);
+        }));
+        if (aoa.length === 1) return toast(T('Chưa có dòng nào để xuất'));
+      }
+      const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = [21, 27, 21, 12, 14, 50, 24, 20, 12, 13, 10].map((w) => ({ wch: w }));
+      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Sheet 1');
+      XLSX.writeFile(wb, mode === 'tpl' ? 'flash-sale-mau.xlsx' : `flash-sale-${mode === 'on' ? 'da-chon' : 'san-pham'}-${todayStr()}.xlsx`);
+    }
+    $c('fcExpOn').onclick = () => exportRows('on'); $c('fcExpAll').onclick = () => exportRows('all'); $c('fcExpTpl').onclick = () => exportRows('tpl');
+    async function importFile(file) {
+      if (!prods.length) { pendingFile = file; return; }
+      const XLSX = await loadSheetJS();
+      let A; try { const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' }); A = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: false, defval: '', blankrows: false }); } catch (e) { return toast('⚠️ ' + T('Không đọc được file Excel')); }
+      const nh = (v) => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').trim();
+      const h = (A[0] || []).map(nh); const col = (re) => h.findIndex((x) => re.test(x));
+      const ci = { item: col(/^ma san pham|item.?id|product.?id/), model: col(/ma phan loai|model.?id|variation.?id/), price: col(/gia da giam|gia (flash ?sale|f\.?sale|km)|promo|discount.?price/), qty: col(/^so luong|^sl\b|stock|campaign/), limit: col(/gioi han|purchase.?limit|limit/), sku: col(/^sku/) };
+      let start = 1; if (ci.item < 0 || ci.price < 0) { ci.item = 0; ci.model = 1; ci.price = 2; start = /\d{5,}/.test(String((A[0] || [])[0])) ? 0 : 1; }
+      const num = (v) => Number(String(v ?? '').replace(/[^\d.-]/g, '')) || 0;
+      const byItem = new Map(prods.map((p) => [String(p.id), p])); const bySku = new Map();
+      prods.forEach((p) => { if (p.sku) bySku.set(String(p.sku).trim(), [p, null]); (p.models || []).forEach((m) => { if (m.sku) bySku.set(String(m.sku).trim(), [p, m]); }); });
+      const done = new Set(); let ok = 0; const miss = []; const bad = [];
+      A.slice(start).forEach((row, i) => {
+        const itemRaw = String(row[ci.item] ?? '').trim(); const modelRaw = ci.model >= 0 ? String(row[ci.model] ?? '').trim() : ''; const price = Math.round(num(row[ci.price]));
+        if (!itemRaw && !(ci.sku >= 0 && row[ci.sku])) return;
+        let p = byItem.get(itemRaw.replace(/\.0+$/, '')); let m = null;
+        if (p && p.models && p.models.length) m = p.models.find((x) => String(x.id) === modelRaw.replace(/\.0+$/, '') || (x.sku && x.sku === modelRaw)) || null;
+        if (!p && ci.sku >= 0 && row[ci.sku]) { const f = bySku.get(String(row[ci.sku]).trim()); if (f) [p, m] = f; }
+        if (!p && bySku.has(itemRaw)) [p, m] = bySku.get(itemRaw);
+        if (!p) { miss.push(`${T('dòng')} ${i + start + 1}: ${itemRaw}`); return; }
+        if (p.models && p.models.length && !m) { if (!modelRaw) { p.models.forEach((x) => apply(p, x, price, row)); return; } miss.push(`${T('dòng')} ${i + start + 1}: ${T('phân loại')} ${modelRaw}`); return; }
+        apply(p, m, price, row);
+      });
+      function apply(p, m, price, row) {
+        const src = m || p; const k = key(p, m); if (!price) { bad.push((m ? m.name : p.name).slice(0, 40)); return; }
+        const old = R[k]; const qty = ci.qty >= 0 && num(row[ci.qty]) > 0 ? num(row[ci.qty]) : old && old.qty ? old.qty : set.qty;
+        const limit = ci.limit >= 0 && String(row[ci.limit]).trim() !== '' ? num(row[ci.limit]) : old ? old.limit : set.limit;
+        R[k] = { on: src.stock > 0, price, pct: baseOf(src) ? Math.round((1 - price / baseOf(src)) * 1000) / 10 : 0, qty: Math.max(0, Math.min(qty, src.stock)), limit };
+        done.add(k); ok++;
+      }
+      // file quyết định danh sách: tắt các dòng đang bật mà không có trong file
+      let off = 0; Object.entries(R).forEach(([k, r]) => { if (r.on && !done.has(k)) { r.on = false; off++; } });
+      $c('fcOnly').checked = true; $c('fcQ').value = ''; shown = 30; drawProds();
+      const msgs = [`✅ ${T('Đã nhập')} ${ok} ${T('phân loại từ file')} ${esc(file.name)}`];
+      if (off) msgs.push(`${off} ${T('dòng đang bật nhưng không có trong file đã được tắt')}`);
+      if (miss.length) msgs.push(`⚠️ ${miss.length} ${T('dòng không tìm thấy sản phẩm/phân loại trên shop')}: ${esc(miss.slice(0, 5).join('; '))}${miss.length > 5 ? '…' : ''}`);
+      if (bad.length) msgs.push(`⚠️ ${bad.length} ${T('dòng thiếu giá')}`);
+      const zero = [...done].filter((k) => !R[k].on).length; if (zero) msgs.push(`⚠️ ${zero} ${T('phân loại hết hàng nên chưa kích hoạt')}`);
+      $c('fcImpMsg').innerHTML = msgs.join('<br>'); $c('fcImpMsg').hidden = false;
+    }
+    $c('fcFile').onchange = (e) => { const file = e.target.files[0]; e.target.value = ''; if (file) importFile(file); };
     function advInfo() { if (!ADV) return ''; const c = ADV.criteria; return `💡 ${T('Gợi ý dựa trên')}: ${T('phí sàn')} <b>${(ADV.fee * 100).toFixed(1)}%</b> ${ADV.feeReal ? `(${T('thực tế')} ${nf(ADV.feeN)} ${T('đơn')})` : `(${T('ước tính')})`} · ${T('giá vốn')}: ${ADV.costFile ? `${nf(ADV.costFile)} SKU ${T('từ file Kho')}` : T('ước tính') + ' ' + Math.round(ADV.costRatio * 100) + '% ' + T('giá bán')} · ${T('lãi tối thiểu 5%')} · ${T('giá FS cũ')} ${nf(Object.keys(ADV.hist || {}).length)} ${T('phân loại')}${c && isFinite(c.minDiscount) && c.minDiscount > 0 ? ` · Shopee ${T('yêu cầu giảm ít nhất')} ${c.minDiscount}%` : ''}`; }
     $c('fcUseAdv').onclick = () => {
       if (!ADV) return toast(T('Đang tính gợi ý, thử lại sau vài giây'));
@@ -278,7 +345,7 @@ async function pageFlash(el) {
       for (let i = 0; i < 300; i++) {
         const r = await api(`/api/fs/products?shop=${createShop}${refresh && i === 0 ? '&refresh=1' : ''}`);
         if (r.error) { $c('fcProds').innerHTML = `<div class="empty">⚠️ ${esc(r.error)}</div>`; return; }
-        if (r.list.length && (!r.loading || !refresh)) { prods = r.list; fixRows(); drawProds(); if (!r.loading) return; }
+        if (r.list.length && (!r.loading || !refresh)) { prods = r.list; fixRows(); drawProds(); if (pendingFile) { const f = pendingFile; pendingFile = null; importFile(f); } if (!r.loading) return; }
         if (!r.loading && !r.list.length) { $c('fcProds').innerHTML = `<div class="empty">⚠️ ${esc(r.error || T('Không lấy được sản phẩm nào từ Shopee.'))}</div>`; return; }
         if (r.loading && !prods.length) $c('fcProds').innerHTML = `<div class="loading">${T('Đang tải sản phẩm từ Shopee…')} ${r.total ? `${r.done}/${r.total}` : ''}</div>`;
         await new Promise((s) => setTimeout(s, 1500));
