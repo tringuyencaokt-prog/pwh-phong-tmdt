@@ -265,12 +265,15 @@ const server = http.createServer(async (req, res) => {
       try {
         const CV = require('./lib/conv');
         if (req.method === 'GET' && p === '/api/conv') return send(res, 200, CV.load(q));
+        if (req.method === 'GET' && p === '/api/conv/rooms') return send(res, 200, CV.rooms());
         if (req.method === 'POST') {
           let body = {}; try { body = JSON.parse((await readBody(req, 2e4)) || '{}'); } catch { /* bỏ qua */ }
           if (p === '/api/conv/say') return send(res, 200, await CV.say(body));
           if (p === '/api/conv/retry') return send(res, 200, await CV.retry(body));
           if (p === '/api/conv/settings') return send(res, 200, CV.settings(body));
           if (p === '/api/conv/clear') return send(res, 200, CV.clear(body));
+          if (p === '/api/conv/rooms/create') return send(res, 200, CV.create(body));
+          if (p === '/api/conv/rooms/delete') return send(res, 200, CV.remove(body));
         }
         return send(res, 404, { error: 'Không có' });
       } catch (e) { return send(res, 200, { error: e.message }); }

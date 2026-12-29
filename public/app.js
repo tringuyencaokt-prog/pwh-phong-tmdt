@@ -1744,7 +1744,8 @@ async function pageTranslate(el) {
   el.innerHTML = `
   <div class="tr-top" role="tablist"><button type="button" data-v="text" class="on">📝 Dịch văn bản</button><button type="button" data-v="conv">💬 Hội thoại song ngữ</button></div>
   <div class="card tr-conv" id="trConv" hidden>
-    <div class="cv-room"><span>🔗 ${T('Phòng')}</span><input id="cvRoom" maxlength="24" data-no-i18n title="${T('2 máy nhập cùng tên phòng là thấy chung cuộc hội thoại')}"><span>📱 ${T('Máy này của')}</span><select id="cvRole" class="tr-sel"><option value="both">${T('Cả hai (1 máy)')}</option><option value="a"></option><option value="b"></option></select><span class="cv-sync" id="cvSync"></span></div>
+    <div class="cv-rooms"><span class="cv-rl">🔗 ${T('Phòng')}</span><div id="cvRooms" class="cv-rlist"></div><button class="btn ghost sm" id="cvNewRoom" type="button">➕ ${T('Tạo phòng')}</button></div>
+    <div class="cv-room"><span>📱 ${T('Máy này của')}</span><select id="cvRole" class="tr-sel"><option value="both">${T('Cả hai (1 máy)')}</option><option value="a"></option><option value="b"></option></select><span class="cv-sync" id="cvSync"></span></div>
     <div class="cv-set">
       <div class="cv-p a"><span class="cv-dot"></span><input id="cvNameA" maxlength="20" aria-label="Tên người 1" data-no-i18n><select id="cvLangA" class="tr-sel" aria-label="Ngôn ngữ người 1">${TR_SPEECH.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></div>
       <button class="tr-ic" id="cvSwapP" type="button" title="Đổi ngôn ngữ 2 bên" aria-label="Đổi ngôn ngữ 2 bên">⇄</button>
@@ -1755,7 +1756,7 @@ async function pageTranslate(el) {
     <div class="cv-mics"><button class="cv-mic a" id="cvMicA" type="button" aria-pressed="false">🎙️ <b id="cvMicAName" data-no-i18n></b><small id="cvMicALang"></small></button><button class="cv-mic b" id="cvMicB" type="button" aria-pressed="false">🎙️ <b id="cvMicBName" data-no-i18n></b><small id="cvMicBLang"></small></button></div>
     <div class="cv-in"><input id="cvTxt" data-no-i18n placeholder="${T('Hoặc gõ câu (tiếng nào trong 2 tiếng cũng được), Enter để dịch…')}" aria-label="Gõ câu cần dịch"><button class="btn" id="cvSend" type="button">Dịch</button></div>
     <div class="cv-tools"><label><input type="checkbox" id="cvSpeak"> 🔊 <span>Tự đọc to bản dịch</span></label><button class="tr-ic" id="cvBig" type="button">🔍 <span>Chữ to</span></button><button class="tr-ic" id="cvCopy" type="button">📋 <span id="cvCopyTxt">Chép hội thoại</span></button><button class="tr-ic" id="cvClear" type="button">🗑 <span>Xóa</span></button></div>
-    <p class="tr-hint" style="margin:8px 16px 14px">Bấm nút của người đang nói, nói 1 câu, ngừng là tự dịch sang tiếng của người kia (và đọc to nếu bật 🔊). Gõ chữ thì app tự nhận ra là tiếng nào. <b>2 máy</b> (VD: bạn cầm điện thoại, sếp dùng laptop): mở trang này trên cả 2 máy, nhập <b>cùng tên phòng</b>, mỗi máy chọn "Máy này của" người cầm máy, câu ai nói cũng hiện trên cả 2 máy và máy chỉ đọc to câu của người kia.</p>
+    <p class="tr-hint" style="margin:8px 16px 14px">Bấm nút của người đang nói, nói 1 câu, ngừng là tự dịch sang tiếng của người kia (và đọc to nếu bật 🔊). Gõ chữ thì app tự nhận ra là tiếng nào. <b>2 máy</b> (VD: bạn cầm điện thoại, sếp dùng laptop): mở trang này trên cả 2 máy, bấm vào <b>cùng một phòng</b> (hoặc ➕ Tạo phòng mới), mỗi máy chọn "Máy này của" người cầm máy, câu ai nói cũng hiện trên cả 2 máy và máy chỉ đọc to câu của người kia.</p>
   </div>
   <div class="card tr-box">
     <div class="tr-modes" role="radiogroup" aria-label="Chiều dịch">
@@ -1957,20 +1958,20 @@ async function pageTranslate(el) {
   const cvSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* đầy bộ nhớ */ } };
   const CV = { nameA: 'Tôi', nameB: 'Sếp', langA: 'vi-VN', langB: 'en-US', speak: true, big: false, ...cvGet('pwh_cv_set', {}) };
   const DEV = cvGet('pwh_cv_dev', null) || (() => { const d = Math.random().toString(36).slice(2, 10); cvSet('pwh_cv_dev', d); return d; })();
-  let room = cvGet('pwh_cv_room', 'chung'), role = cvGet('pwh_cv_role', 'both');
+  let room = cvGet('pwh_cv_room', ''), role = cvGet('pwh_cv_role', 'both'); let roomList = [], roomsAt = 0;
   let turns = [], cvRec = null, cvWho = null, ver = 0, since = 0, first = true; const spoken = new Set(); const pending = [];
   const cvMsg = (t) => { const m = $$('cvMsg'); m.textContent = t ? T(t) : ''; m.classList.toggle('on', !!t); };
   const P = (w) => ({ name: (w === 'b' ? CV.nameB : CV.nameA) || (w === 'b' ? 'B' : 'A'), lang: w === 'b' ? CV.langB : CV.langA });
   const mine = (w) => (role === 'both' ? w !== 'b' : w === role); // câu hiện bên phải
   function cvSettings(push) {
-    $$('cvRoom').value = room; $$('cvNameA').value = CV.nameA; $$('cvNameB').value = CV.nameB; $$('cvLangA').value = CV.langA; $$('cvLangB').value = CV.langB; $$('cvSpeak').checked = CV.speak !== false;
+    $$('cvNameA').value = CV.nameA; $$('cvNameB').value = CV.nameB; $$('cvLangA').value = CV.langA; $$('cvLangB').value = CV.langB; $$('cvSpeak').checked = CV.speak !== false;
     const ro = $$('cvRole'); ro.options[1].textContent = P('a').name; ro.options[2].textContent = P('b').name; ro.value = role;
     $$('cvMicAName').textContent = P('a').name + ' ' + T('nói'); $$('cvMicBName').textContent = P('b').name + ' ' + T('nói');
     $$('cvMicALang').textContent = CV_SHORT[CV.langA]; $$('cvMicBLang').textContent = CV_SHORT[CV.langB];
     // máy của 1 người: nút micro của người đó đứng trước
     $$('cvMicA').style.order = role === 'b' ? 2 : 1; $$('cvMicB').style.order = role === 'b' ? 1 : 2;
     $$('trConv').classList.toggle('big', !!CV.big); cvSet('pwh_cv_set', { speak: CV.speak, big: CV.big, nameA: CV.nameA, nameB: CV.nameB, langA: CV.langA, langB: CV.langB });
-    if (push) post('/api/conv/settings', { room, nameA: CV.nameA, nameB: CV.nameB, langA: CV.langA, langB: CV.langB }).catch(() => {});
+    if (push && room && roomList.some((x) => x.id === room)) post('/api/conv/settings', { room, nameA: CV.nameA, nameB: CV.nameB, langA: CV.langA, langB: CV.langB }).catch(() => {});
   }
   const hm = (t) => new Date(t).toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit' });
   function cvRender() {
@@ -1989,10 +1990,13 @@ async function pageTranslate(el) {
   async function poll() {
     if (!el.isConnected) { clearInterval(timer); return; }
     if ($$('trConv').hidden || document.hidden) return;
+    if (Date.now() - roomsAt > 8000) await loadRooms();
+    if (!room) { $$('cvSync').textContent = ''; turns = []; cvRender(); return; }
     const r = await api(`/api/conv?room=${encodeURIComponent(room)}&since=${since}`).catch(() => null);
+    if (r && r.exists === false) { toast('⚠️ ' + T('Phòng này đã bị xóa')); await loadRooms(); pickRoom(roomList[0]?.id || ''); return; }
     if (!r || r.error) { $$('cvSync').textContent = '⚠️ ' + T('mất kết nối'); return; }
     $$('cvSync').textContent = '🟢 ' + T('đồng bộ');
-    if (r.fresh) { cvSettings(true); } else if (r.set && JSON.stringify(r.set) !== JSON.stringify({ nameA: CV.nameA, nameB: CV.nameB, langA: CV.langA, langB: CV.langB }) && document.activeElement?.id?.slice(0, 4) !== 'cvNa') { Object.assign(CV, r.set); cvSettings(false); }
+    if (r.set && JSON.stringify(r.set) !== JSON.stringify({ nameA: CV.nameA, nameB: CV.nameB, langA: CV.langA, langB: CV.langB }) && document.activeElement?.id?.slice(0, 4) !== 'cvNa') { Object.assign(CV, r.set); cvSettings(false); }
     if (first) { turns = r.turns; turns.forEach((x) => { if (x.out) spoken.add(x.id); }); }
     else if (r.turns.length) { r.turns.forEach((x) => { const i = turns.findIndex((y) => y.id === x.id); if (i >= 0) turns[i] = x; else turns.push(x); }); }
     if (!first && r.total < turns.length) turns = turns.slice(-r.total); // phòng vừa bị xóa
@@ -2002,9 +2006,37 @@ async function pageTranslate(el) {
     cvRender(); first = false;
   }
   const timer = setInterval(poll, 2500);
-  function switchRoom(v) { room = String(v || 'chung').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 24) || 'chung'; cvSet('pwh_cv_room', room); turns = []; since = 0; first = true; $$('cvRoom').value = room; poll(); }
+  // ---- danh sách phòng: bấm để vào, × để xóa, ➕ để tạo ----
+  async function loadRooms() {
+    const r = await api('/api/conv/rooms').catch(() => null); if (!r || !r.list) return; roomList = r.list; roomsAt = Date.now();
+    if (room && !roomList.some((x) => x.id === room)) room = '';
+    if (!room && roomList.length) { room = roomList[0].id; cvSet('pwh_cv_room', room); first = true; since = 0; }
+    drawRooms();
+  }
+  function drawRooms() {
+    const now = Date.now();
+    $$('cvRooms').innerHTML = roomList.length ? roomList.map((x) => `<span class="cv-rchip ${x.id === room ? 'on' : ''}" data-room="${esc(x.id)}" title="${T('Bấm để vào phòng')}">${now - x.last < 15 * 60e3 ? '🟢' : '⚪'} <b data-no-i18n>${esc(x.name)}</b><small>${x.n} ${T('câu')}${x.last ? ' · ' + hm(x.last) : ''}</small><button type="button" class="cv-rdel" data-del="${esc(x.id)}" title="${T('Xóa phòng')}" aria-label="${T('Xóa phòng')}">×</button></span>`).join('')
+      : `<span class="hint" style="margin:0">${T('Chưa có phòng nào, bấm ➕ Tạo phòng để bắt đầu.')}</span>`;
+    const off = !room; ['cvMicA', 'cvMicB', 'cvSend'].forEach((id) => { $$(id).disabled = off; });
+  }
+  function pickRoom(id) { room = id; cvSet('pwh_cv_room', room); turns = []; since = 0; first = true; drawRooms(); if (room) poll(); else cvRender(); }
+  $$('cvRooms').onclick = async (e) => {
+    const d = e.target.closest('[data-del]');
+    if (d) { e.stopPropagation(); const x = roomList.find((y) => y.id === d.dataset.del); if (!confirm(`${T('Xóa phòng')} "${x ? x.name : d.dataset.del}" ${T('và toàn bộ hội thoại trong phòng (trên mọi máy)?')}`)) return; const r = await post('/api/conv/rooms/delete', { room: d.dataset.del }); roomList = r.list || []; if (d.dataset.del === room) pickRoom(roomList[0]?.id || ''); else drawRooms(); toast('🗑 ' + T('Đã xóa phòng')); return; }
+    const c = e.target.closest('[data-room]'); if (c && c.dataset.room !== room) pickRoom(c.dataset.room);
+  };
+  $$('cvNewRoom').onclick = () => {
+    const m = openModal({ title: '➕ ' + T('Tạo phòng hội thoại'), body: `<label class="fld"><span>${T('Tên phòng')}</span><input id="cvNewName" maxlength="40" placeholder="${T('VD: Họp với sếp, Khách Ấn Độ…')}"></label><p class="hint">${T('Người nói và ngôn ngữ lấy theo cài đặt hiện tại, đổi được sau.')}</p>`,
+      actions: [{ label: T('Hủy'), cls: 'ghost', onClick: (el2, close) => close() }, { label: T('Tạo mới'), cls: 'y', onClick: async (el2, close) => {
+        const name = el2.querySelector('#cvNewName').value.trim(); if (!name) { el2.querySelector('#cvNewName').focus(); return; }
+        const r = await post('/api/conv/rooms/create', { name, nameA: CV.nameA, nameB: CV.nameB, langA: CV.langA, langB: CV.langB });
+        if (r.error) return toast('⚠️ ' + r.error); roomList = r.list; close(); pickRoom(r.room); toast('✅ ' + T('Đã tạo phòng') + ' ' + name);
+      } }] });
+    const ni = m.el.querySelector('#cvNewName'); ni.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); m.el.querySelector('footer [data-i="1"]').click(); } }; setTimeout(() => ni.focus(), 50);
+  };
   async function cvSend(who, text) {
     text = String(text || '').trim(); if (!text) return;
+    if (!room) { cvMsg('Chưa có phòng, bấm ➕ Tạo phòng trước.'); return; }
     const tmp = { who: who || 'a', src: text, out: '', t: Date.now(), dev: DEV }; pending.push(tmp); cvRender(); cvMsg('');
     const r = await post('/api/conv/say', { room, who: who || '', text, device: DEV }).catch(() => ({ error: T('Mất kết nối tới máy chủ, thử lại nhé.') }));
     pending.splice(pending.indexOf(tmp), 1);
@@ -2044,13 +2076,12 @@ async function pageTranslate(el) {
   $$('cvLangA').onchange = (e) => { CV.langA = e.target.value; cvSettings(true); }; $$('cvLangB').onchange = (e) => { CV.langB = e.target.value; cvSettings(true); };
   $$('cvSwapP').onclick = () => { [CV.langA, CV.langB] = [CV.langB, CV.langA]; cvSettings(true); };
   $$('cvRole').onchange = (e) => { role = e.target.value; cvSet('pwh_cv_role', role); cvSettings(false); cvRender(); };
-  $$('cvRoom').onchange = (e) => switchRoom(e.target.value);
   $$('cvSpeak').onchange = (e) => { CV.speak = e.target.checked; cvSettings(false); if (!e.target.checked && window.speechSynthesis) speechSynthesis.cancel(); };
   $$('cvBig').onclick = () => { CV.big = !CV.big; cvSettings(false); cvRender(); };
   $$('cvCopy').onclick = async () => { const t = turns.filter((x) => x.out).map((x) => `[${hm(x.t)}] ${P(x.who).name}: ${x.src}\n   → ${x.out}`).join('\n\n'); try { await navigator.clipboard.writeText(t); $$('cvCopyTxt').textContent = T('Đã chép'); setTimeout(() => { $$('cvCopyTxt').textContent = T('Chép hội thoại'); }, 1500); } catch (e) { cvMsg('Không chép được, hãy bôi đen rồi chép tay.'); } };
   $$('cvClear').onclick = async () => { if (turns.length && !confirm(T('Xóa toàn bộ cuộc hội thoại trong phòng này (xóa trên mọi máy)?'))) return; await post('/api/conv/clear', { room }); turns = []; since = 0; cvRender(); };
   // chuyển giữa dịch văn bản và hội thoại
-  const trView = (v) => { el.querySelectorAll('.tr-top button').forEach((b) => b.classList.toggle('on', b.dataset.v === v)); $$('trConv').hidden = v !== 'conv'; el.querySelectorAll('.tr-box, .tr-box ~ .tr-hint, .tr-box ~ .card').forEach((x) => { x.hidden = v === 'conv'; }); try { localStorage.setItem('pwh_tr_view', v); } catch (e) { /* bỏ qua */ } if (v === 'conv') { first = true; since = 0; poll(); } };
+  const trView = (v) => { el.querySelectorAll('.tr-top button').forEach((b) => b.classList.toggle('on', b.dataset.v === v)); $$('trConv').hidden = v !== 'conv'; el.querySelectorAll('.tr-box, .tr-box ~ .tr-hint, .tr-box ~ .card').forEach((x) => { x.hidden = v === 'conv'; }); try { localStorage.setItem('pwh_tr_view', v); } catch (e) { /* bỏ qua */ } if (v === 'conv') { first = true; since = 0; roomsAt = 0; poll(); } };
   el.querySelector('.tr-top').onclick = (e) => { const b = e.target.closest('[data-v]'); if (b) trView(b.dataset.v); };
   if (window.speechSynthesis) speechSynthesis.getVoices();
   cvSettings(false); trView(localStorage.getItem('pwh_tr_view') === 'conv' ? 'conv' : 'text');
