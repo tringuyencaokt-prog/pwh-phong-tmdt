@@ -12,6 +12,7 @@ const http = require('http');
 const PORT = Number(process.env.MOCK_TG_PORT || 4700);
 const CHAT = { id: -1001234567, type: 'supergroup', title: 'CSKH Pet\'s Warehouse (thử)' };
 const USER = { id: 4242, first_name: 'Boss', last_name: 'Thử', username: 'boss_thu' };
+let FLAKY = 0; let MIGRATED = null; // thử lỗi mạng / nâng siêu nhóm
 const MSGS = new Map(); let mid = 100; let uid = 1; const Q = []; let waiters = [];
 const push = (u) => { u.update_id = uid++; Q.push(u); waiters.forEach((w) => w()); waiters = []; };
 const send = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)); };
@@ -29,11 +30,15 @@ http.createServer(async (req, res) => {
     const m = MSGS.get(Number(q.msg)); if (!m) return send(res, 404, { ok: false, description: 'không có tin' });
     push({ callback_query: { id: 'cq' + Date.now(), from: USER, message: m, data: q.data } }); return ok(res, true);
   }
+  if (u.pathname === '/mock/flaky') { FLAKY = Number(q.n || 1); return ok(res, FLAKY); }
+  if (u.pathname === '/mock/migrate') { MIGRATED = { from: CHAT.id }; CHAT.id = -1009999999; return ok(res, CHAT.id); }
   if (u.pathname === '/mock/msgs') return ok(res, [...MSGS.values()].map((m) => ({ id: m.message_id, text: m.text, buttons: (m.reply_markup?.inline_keyboard || []).flat().map((b) => b.callback_data), deleted: !!m.deleted })));
   const mm = u.pathname.match(/^\/bot([^/]+)\/(\w+)$/);
   if (!mm) return send(res, 404, { ok: false, description: 'Not Found' });
   if (mm[1] !== (process.env.MOCK_TG_TOKEN || 'test')) return send(res, 401, { ok: false, error_code: 401, description: 'Unauthorized' });
   const method = mm[2];
+  if (FLAKY > 0 && method !== 'getUpdates') { FLAKY--; req.socket.destroy(); return; }
+  if (MIGRATED && body.chat_id != null && String(body.chat_id) === String(MIGRATED.from)) return send(res, 400, { ok: false, error_code: 400, description: 'Bad Request: group chat was upgraded to a supergroup chat', parameters: { migrate_to_chat_id: CHAT.id } });
   switch (method) {
     case 'getMe': return ok(res, { id: 777, is_bot: true, first_name: 'PWH CSKH', username: 'pwh_cskh_test_bot' });
     case 'getUpdates': {
