@@ -76,6 +76,7 @@ http.createServer(async (req, res) => {
     return send(res, 200, { response: { order_list: page.map((o) => ({ order_sn: o.order_sn, order_status: o.order_status })), more: start + size < all.length, next_cursor: String(start + size) } });
   }
   if (p === '/api/v2/order/get_order_detail') { const sns = q.order_sn_list.split(','); if (sns.length > 50) return err(res, 'error_param', '>50'); const m = Object.fromEntries(orders().map((o) => [o.order_sn, SHIPPED.has(o.order_sn) && o.order_status === 'READY_TO_SHIP' ? { ...o, order_status: 'PROCESSED' } : o])); return send(res, 200, { response: { order_list: sns.map((s) => m[s]).filter(Boolean) } }); }
+  if (p === '/api/v2/returns/get_return_list') return send(res, 200, { response: { more: false, return: Number(q.page_no) ? [] : [{ return_sn: 'R1', order_sn: orders()[0]?.order_sn, status: 'ACCEPTED', refund_amount: 50000, create_time: Math.floor(Date.now() / 1000) - 86400, update_time: Math.floor(Date.now() / 1000), needs_logistics: true }] } });
   // ⚡ Shop Flash Sale
   if (p.startsWith('/api/v2/shop_flash_sale/')) {
     const fn = p.split('/').pop(); const nowS = Math.floor(Date.now() / 1000);

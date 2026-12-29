@@ -1074,6 +1074,7 @@ const PNL_ROWS = [
   ['ĐƠN HÀNG', [
     ['Đơn đã xác nhận', 'confirmed', 'n'],
     ['Đơn hủy', 'cancelled', 'npct', 1, 'cancelPct'],
+    ['Trong đó giao thất bại (hoàn về kho)', 'failed', 'n', 1],
     ['Đơn thành công', 'success', 'n', 1],
     ['Đơn hoàn/trả hàng', 'returned', 'n', 1],
     ['Giá trị TB/đơn (AOV)', 'aov', 'm', 1],
@@ -1081,7 +1082,8 @@ const PNL_ROWS = [
   ['DOANH THU', [
     ['Doanh thu trước hủy', 'gross', 'm'],
     ['− Đơn hủy', 'cancelRev', 'neg', 1],
-    ['− Hàng hoàn về kho', 'returnRev', 'neg', 1],
+    ['− Hàng hoàn về kho (giao thất bại)', 'failedRev', 'neg', 1],
+    ['− Trả hàng / Hoàn tiền', 'returnRev', 'neg', 1],
     ['− Voucher của shop', 'sellerVoucher', 'neg', 1],
     ['Doanh thu thuần', 'net', 'm', 0, null, 'strong'],
   ]],
@@ -1172,11 +1174,11 @@ async function pageProfit(el) {
       ['Tiền thực nhận', vnd(TT.realIn), `${T('Sàn chuyển')} ${vnd(TT.received)} + ${T('phiếu thu')} ${vnd(TT.ledgerIn)}`, ''],
     ];
     const fr = d.feeRates;
-    $('#pNote').innerHTML = `* ${T('Tháng hiện tại chưa trọn tháng.')} ${T('Phí sàn lấy thật trên từng đơn từ Shopee (hoa hồng, phí dịch vụ, phí thanh toán, voucher shop, tiền về); đơn chưa được Shopee quyết toán thì ước tính theo tỷ lệ thật trung bình')}: ${T('cố định')} ${pct(fr.com)}, ${T('dịch vụ')} ${pct(fr.svc)}, ${T('thanh toán')} ${pct(fr.txn)}, ${T('khác')} ${pct(fr.other)}${fr.real ? ` (${nf(fr.n)} ${T('đơn thật')})` : ` (${T('chưa đủ đơn thật, đang dùng mức mặc định')})`}. ${T('Chi phí vận hành lấy từ phiếu chi ở cuối trang: nhóm "Quảng cáo" là tiền nạp quảng cáo (app cũng tự ghi khi thấy số dư Shopee Ads tăng), nhóm "Mua gói" là các gói dịch vụ đã mua.')}`;
+    $('#pNote').innerHTML = `* ${T('Tháng hiện tại chưa trọn tháng.')} ${T('Phí sàn lấy thật trên từng đơn từ Shopee (hoa hồng, phí dịch vụ, phí thanh toán, voucher shop, tiền về); đơn chưa được Shopee quyết toán thì ước tính theo tỷ lệ thật trung bình')}: ${T('cố định')} ${pct(fr.com)}, ${T('dịch vụ')} ${pct(fr.svc)}, ${T('thanh toán')} ${pct(fr.txn)}, ${T('khác')} ${pct(fr.other)}${fr.real ? ` (${nf(fr.n)} ${T('đơn thật')})` : ` (${T('chưa đủ đơn thật, đang dùng mức mặc định')})`}. ${T('Chi phí vận hành lấy từ phiếu chi ở cuối trang: nhóm "Quảng cáo" là tiền nạp quảng cáo (app cũng tự ghi khi thấy số dư Shopee Ads tăng; tháng chưa có phiếu nạp thì tạm tính bằng tiền Shopee Ads đã tiêu, đánh dấu ~), nhóm "Mua gói" là các gói dịch vụ đã mua.')} ${T('Hàng hoàn về kho = đơn hủy do giao thất bại; Trả hàng / Hoàn tiền = số tiền Shopee hoàn cho khách sau khi đã giao (yêu cầu được chấp nhận).')}`;
     $('#pTiles').innerHTML = tiles.map(([t, v, sub, cls]) => `<div class="ptile ${cls}"><div class="t">${t}</div><div class="v num">${v}</div><div class="d">${sub}</div></div>`).join('');
     const cols = [...d.months, { ...TT, label: TT.label, isTotal: true }];
     $('#pTbl').innerHTML = `<table class="pnl"><thead><tr><th class="sticky">Chỉ số</th>${cols.map((c) => `<th class="r ${c.isTotal ? 'tot' : ''}">${c.label}${c.partial ? '*' : ''}</th>`).join('')}</tr></thead><tbody>
-      ${PNL_ROWS.map(([sec, rows]) => `<tr class="sec"><td class="sticky">${sec}</td><td colspan="${cols.length}"></td></tr>` + rows.map(([name, k, kind, indent, extraKey, cls]) => (k === 'fees' ? `<tr class="${cls || ''} fee-tot" title="${T('Bấm để xem / ẩn chi tiết phí sàn')}"><td class="sticky"><span class="fee-car">${feeOpen ? '▾' : '▸'}</span> ${name}</td>` : `<tr class="${cls || ''}${sec === 'PHÍ SÀN' && indent ? ' fee-d' : ''}" ${sec === 'PHÍ SÀN' && indent && !feeOpen ? 'hidden' : ''}><td class="sticky ${indent ? 'ind' : ''}">${name}</td>`) + `${cols.map((c) => `<td class="r num ${c.isTotal ? 'tot' : ''}">${pnlCell(c[k], kind, extraKey ? c[extraKey] : null)}</td>`).join('')}</tr>`).join('')).join('')}
+      ${PNL_ROWS.map(([sec, rows]) => `<tr class="sec"><td class="sticky">${sec}</td><td colspan="${cols.length}"></td></tr>` + rows.map(([name, k, kind, indent, extraKey, cls]) => (k === 'fees' ? `<tr class="${cls || ''} fee-tot" title="${T('Bấm để xem / ẩn chi tiết phí sàn')}"><td class="sticky"><span class="fee-car">${feeOpen ? '▾' : '▸'}</span> ${name}</td>` : `<tr class="${cls || ''}${sec === 'PHÍ SÀN' && indent ? ' fee-d' : ''}" ${sec === 'PHÍ SÀN' && indent && !feeOpen ? 'hidden' : ''}><td class="sticky ${indent ? 'ind' : ''}">${name}</td>`) + `${cols.map((c) => `<td class="r num ${c.isTotal ? 'tot' : ''}">${pnlCell(c[k], kind, extraKey ? c[extraKey] : null)}${k === 'ads' && c.adsEst ? ` <i class="pnl-est" title="${T('Chưa có phiếu nạp quảng cáo tháng này: tạm tính bằng tiền Shopee Ads đã tiêu. Thêm phiếu chi nhóm Quảng cáo để tính theo tiền nạp.')}">~</i>` : ''}</td>`).join('')}</tr>`).join('')).join('')}
       </tbody></table>`;
     $('#pTbl').querySelector('.fee-tot').onclick = () => { feeOpen = !feeOpen; try { localStorage.setItem('pwh_pnl_fee', feeOpen ? '1' : '0'); } catch (e) { /* bỏ qua */ } $('#pTbl').querySelectorAll('.fee-d').forEach((r) => { r.hidden = !feeOpen; }); $('#pTbl').querySelector('.fee-car').textContent = feeOpen ? '▾' : '▸'; };
     chart('cPnl', {
