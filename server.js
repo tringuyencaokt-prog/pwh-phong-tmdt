@@ -221,6 +221,7 @@ const server = http.createServer(async (req, res) => {
         return send(res, 404, { error: 'Không có' });
       } catch (e) { return send(res, 200, { error: e.message }); }
     }
+    if (p === '/api/diag/money') return send(res, 200, await require('./lib/diag').money(String(q.shop || '')).catch((e) => ({ error: e.message })));
     // ⚡ Flash Sale của shop
     if (p.startsWith('/api/fs/')) {
       try {
