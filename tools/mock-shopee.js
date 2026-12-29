@@ -6,7 +6,12 @@ const http = require('http');
 const crypto = require('crypto');
 const PID = 1001, KEY = 'testkey', SHOP = 123456;
 const SHIPPED = new Set();
-const EXTRA = []; const EXTRA_CASE = [];
+const EXTRA = [];
+// Flash Sale giả lập: khung giờ trong ngày (giờ VN) + vài Flash Sale đã chạy / đã đăng ký
+const FS_BANDS = [[0, 9], [9, 12], [12, 15], [15, 17], [17, 19], [19, 21], [21, 24]];
+const FSALES = (() => { const L = []; const n = Math.floor(Date.now() / 1000); const d0 = Math.floor((n + 7 * 3600) / 86400);
+  for (let k = -24; k <= 1; k++) { if (k !== 1 && (k + 30) % 3 !== 0) continue; [3, 5, 6].forEach((b, j) => { if (k < 0 && j > (Math.abs(k) % 3)) return; if (k === 1 && b !== 6) return; const d = (d0 + k) * 86400 - 7 * 3600; const [h1, h2] = FS_BANDS[b]; L.push({ id: 6000 + L.length, slot: (d0 + k) * 10 + b, status: 1, start: d + h1 * 3600, end: d + h2 * 3600, items: [{ item_id: 9003, status: 1, purchase_limit: 2, price: 33000, stock: 20, name: 'Súp thưởng Ciao Churu', orig: 39000 }], rem: 10 + (Math.abs(k * 7 + b) % 40), clk: 80 + (Math.abs(k * 13 + b * 5) % 200) }); }); }
+  return L; })(); const EXTRA_CASE = [];
 const EXTRA_CHAT = []; const MOCK_START = Date.now();
 const TOK = { access: 'AT-' + Date.now(), refresh: 'RT-' + Date.now() };
 const sign = (b) => crypto.createHmac('sha256', KEY).update(b).digest('hex');
@@ -71,9 +76,51 @@ http.createServer(async (req, res) => {
     return send(res, 200, { response: { order_list: page.map((o) => ({ order_sn: o.order_sn, order_status: o.order_status })), more: start + size < all.length, next_cursor: String(start + size) } });
   }
   if (p === '/api/v2/order/get_order_detail') { const sns = q.order_sn_list.split(','); if (sns.length > 50) return err(res, 'error_param', '>50'); const m = Object.fromEntries(orders().map((o) => [o.order_sn, SHIPPED.has(o.order_sn) && o.order_status === 'READY_TO_SHIP' ? { ...o, order_status: 'PROCESSED' } : o])); return send(res, 200, { response: { order_list: sns.map((s) => m[s]).filter(Boolean) } }); }
+  // ⚡ Shop Flash Sale
+  if (p.startsWith('/api/v2/shop_flash_sale/')) {
+    const fn = p.split('/').pop(); const nowS = Math.floor(Date.now() / 1000);
+    const typeOf = (f) => (f.end < nowS ? 3 : f.start <= nowS ? 2 : 1);
+    const pub = (f) => ({ flash_sale_id: f.id, timeslot_id: f.slot, status: f.status, start_time: f.start, end_time: f.end, enabled_item_count: f.items.filter((x) => x.status === 1).length, item_count: f.items.length, type: typeOf(f), remindme_count: f.rem || 0, click_count: f.clk || 0 });
+    if (fn === 'get_time_slot_id') {
+      const a = Number(q.start_time), b = Number(q.end_time); const out = [];
+      for (let d = Math.floor((a + 7 * 3600) / 86400) * 86400 - 7 * 3600; d < b; d += 86400) FS_BANDS.forEach(([h1, h2], k) => { const st = d + h1 * 3600; if (st > nowS && st >= a && st < b) out.push({ timeslot_id: Math.floor((d + 7 * 3600) / 86400) * 10 + k, start_time: st, end_time: d + h2 * 3600 }); });
+      return send(res, 200, { response: out });
+    }
+    if (fn === 'create_shop_flash_sale') {
+      const slot = Number(body.timeslot_id); if (FSALES.some((f) => f.slot === slot && f.status !== 0)) return err(res, 'shop_flash_sale_already_exist', 'exist');
+      const day = Math.floor(slot / 10) * 86400 - 7 * 3600; const [h1, h2] = FS_BANDS[slot % 10];
+      const f = { id: 7000 + FSALES.length, slot, status: 1, start: day + h1 * 3600, end: day + h2 * 3600, items: [] }; FSALES.push(f);
+      return send(res, 200, { response: { flash_sale_id: f.id, status: 1 } });
+    }
+    const f = FSALES.find((x) => x.id === Number(body.flash_sale_id || q.flash_sale_id));
+    if (fn === 'add_shop_flash_sale_items') {
+      if (!f) return err(res, 'error_param', 'no fs'); const failed = [];
+      for (const it of body.items || []) {
+        const src = ITEMS.find((i) => i.item_id === it.item_id); if (!src) { failed.push({ item_id: it.item_id, err_msg: 'item not found' }); continue; }
+        if (it.models) { const ok = []; for (const m of it.models) { const sm = src.models.find((x) => x.model_id === m.model_id); if (!sm || m.input_promo_price >= sm.price || m.stock > sm.stock) failed.push({ item_id: it.item_id, model_id: m.model_id, err_msg: !sm ? 'model not found' : m.stock > sm.stock ? 'stock exceeds' : 'price must be lower than current price' }); else ok.push({ ...m, name: sm.name, orig: sm.price }); } if (ok.length) f.items.push({ item_id: it.item_id, status: 1, purchase_limit: it.purchase_limit, models: ok, name: src.item_name }); }
+        else if (it.item_input_promo_price >= src.price) failed.push({ item_id: it.item_id, err_msg: 'price must be lower than current price' });
+        else f.items.push({ item_id: it.item_id, status: 1, purchase_limit: it.purchase_limit, price: it.item_input_promo_price, stock: it.item_stock, name: src.item_name, orig: src.price });
+      }
+      return send(res, 200, { response: { failed_items: failed } });
+    }
+    if (fn === 'get_shop_flash_sale_list') {
+      let L = FSALES.filter((x) => x.status !== 0); const t = Number(q.type || 0); if (t) L = L.filter((x) => typeOf(x) === t);
+      if (q.start_time) L = L.filter((x) => x.start >= Number(q.start_time)); if (q.end_time) L = L.filter((x) => x.start <= Number(q.end_time));
+      const off = Number(q.offset || 0), lim = Number(q.limit || 100);
+      return send(res, 200, { response: { total_count: L.length, flash_sale_list: L.slice(off, off + lim).map(pub) } });
+    }
+    if (fn === 'get_shop_flash_sale_items') {
+      if (!f) return err(res, 'error_param', 'no fs');
+      return send(res, 200, { response: { total_count: f.items.length, item_info: f.items.map((x) => ({ item_id: x.item_id, item_name: x.name, image: `https://cf.shopee.vn/file/mock-${x.item_id}`, status: x.status, purchase_limit: x.purchase_limit, input_promotion_price: x.price, original_price: x.orig, campaign_stock: x.stock })), models: f.items.flatMap((x) => (x.models || []).map((m) => ({ item_id: x.item_id, model_id: m.model_id, model_name: m.name, status: 1, input_promotion_price: m.input_promo_price, original_price: m.orig, campaign_stock: m.stock }))) } });
+    }
+    if (fn === 'update_shop_flash_sale') { if (!f) return err(res, 'error_param', 'no fs'); if (typeOf(f) !== 1 && body.status === 1 && f.status === 2) {} f.status = Number(body.status); return send(res, 200, { response: { flash_sale_id: f.id, status: f.status } }); }
+    if (fn === 'delete_shop_flash_sale') { if (!f) return err(res, 'error_param', 'no fs'); if (typeOf(f) !== 1) return err(res, 'shop_flash_sale_is_not_enabled_or_upcoming', 'only upcoming'); f.status = 0; return send(res, 200, { response: { flash_sale_id: f.id, status: 0 } }); }
+    if (fn === 'get_item_criteria') return send(res, 200, { response: { criteria: [{ criteria_id: 1, min_discount: 5, max_discount: 90, min_promo_stock: 1, max_promo_stock: 10000, need_lowest_price: true }] } });
+    return err(res, 'error_not_found', fn);
+  }
   if (p === '/api/v2/product/get_item_list') return send(res, 200, { response: { item: ITEMS.map((i) => ({ item_id: i.item_id, item_status: 'NORMAL' })), has_next_page: false, total_count: ITEMS.length } });
-  if (p === '/api/v2/product/get_item_base_info') return send(res, 200, { response: { item_list: q.item_id_list.split(',').map(Number).map((id) => ITEMS.find((i) => i.item_id === id)).filter(Boolean).map((i) => ({ item_id: i.item_id, item_name: i.item_name, item_sku: i.item_sku || '', image: { image_url_list: [`https://cf.shopee.vn/file/mock-${i.item_id}`] }, has_model: i.has_model, price_info: i.has_model ? undefined : [{ current_price: i.price }], stock_info_v2: i.has_model ? undefined : { summary_info: { total_available_stock: i.stock } } })) } });
-  if (p === '/api/v2/product/get_model_list') { const it = ITEMS.find((i) => i.item_id === Number(q.item_id)); return send(res, 200, { response: { tier_variation: [{ name: 'Loại', option_list: it.models.map((m) => ({ option: m.name })) }], model: it.models.map((m, k) => ({ model_id: m.model_id, model_sku: m.model_sku, tier_index: [k], price_info: [{ current_price: m.price }], stock_info_v2: { summary_info: { total_available_stock: m.stock } } })) } }); }
+  if (p === '/api/v2/product/get_item_base_info') return send(res, 200, { response: { item_list: q.item_id_list.split(',').map(Number).map((id) => ITEMS.find((i) => i.item_id === id)).filter(Boolean).map((i) => ({ item_id: i.item_id, item_name: i.item_name, item_sku: i.item_sku || '', image: { image_url_list: [`https://cf.shopee.vn/file/mock-${i.item_id}`] }, has_model: i.has_model, price_info: i.has_model ? undefined : [{ current_price: i.price, original_price: Math.round(i.price * 1.15 / 1000) * 1000 }], stock_info_v2: i.has_model ? undefined : { summary_info: { total_available_stock: i.stock } } })) } });
+  if (p === '/api/v2/product/get_model_list') { const it = ITEMS.find((i) => i.item_id === Number(q.item_id)); return send(res, 200, { response: { tier_variation: [{ name: 'Loại', option_list: it.models.map((m) => ({ option: m.name })) }], model: it.models.map((m, k) => ({ model_id: m.model_id, model_sku: m.model_sku, tier_index: [k], price_info: [{ current_price: m.price, original_price: Math.round(m.price * 1.15 / 1000) * 1000 }], stock_info_v2: { summary_info: { total_available_stock: m.stock } } })) } }); }
   if (p === '/api/v2/ads/get_all_cpc_ads_hourly_performance') {
     const [dd, mm, yy] = q.performance_date.split('-').map(Number); if (Date.now() - Date.UTC(yy, mm - 1, dd) > 31 * 864e5) return err(res, 'ads.performance.error_date_too_old', 'hourly chỉ 30 ngày');
     return send(res, 200, { response: Array.from({ length: 24 }, (_, h) => ({ hour: h, date: q.performance_date, expense: h >= 8 && h <= 22 ? 3000 + h * 200 + (dd % 5) * 300 : 0, broad_gmv: h >= 8 && h <= 22 ? 20000 + h * 1500 : 0, broad_order: h >= 8 && h <= 22 ? (h % 3 === 0 ? 1 : 0) : 0, clicks: 12, impression: 300 })) });

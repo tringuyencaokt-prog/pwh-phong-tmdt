@@ -667,3 +667,72 @@ tr.fee-diff td { background: #ffeded; }
 .tr-conv .tr-msg{margin:8px 16px 0}
 .tr-conv.big .cv-t{font-size:24px}.tr-conv.big .cv-o{font-size:16px}
 @media (max-width:640px){.cv-log{height:46vh}.cv-b{max-width:92%}.cv-p{min-width:100%}}
+
+/* ⚡ Flash Sale (menu Ads) */
+.ads-top { margin-bottom: 14px; }
+.fs-card { padding: 16px 18px; }
+.fs-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.fs-head h2 { margin: 0; }
+.fs-new { background: linear-gradient(135deg, #ff8a3d, #ee4d2d); color: #fff; border: 0; }
+.fs-new:disabled { opacity: .5; }
+.fs-mon { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.fs-mon b { min-width: 104px; text-align: center; }
+.fs-mon .bad, .fs-tbl .bad, .fs-foot .bad, .fs-warn .bad { color: #d4373f; font-weight: 600; }
+.fs-warn .w { color: #c27a00; font-weight: 600; }
+.fs-leg { font-size: 12px; color: #7a7799; display: inline-flex; align-items: center; gap: 6px; }
+.fs-leg i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; margin-left: 6px; }
+.fs-leg i.ok { background: #1fb36b; } .fs-leg i.no { background: #ef5b6b; }
+.fs-cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-bottom: 14px; }
+.fs-dow { text-align: center; font-size: 12px; color: #7a7799; font-weight: 600; padding: 2px 0; }
+.fs-day { min-height: 64px; border: 1px solid var(--line, #ece9f8); border-radius: 10px; background: #fff; text-align: left; padding: 6px 8px; font: inherit; cursor: pointer; display: flex; flex-direction: column; gap: 1px; color: #1f1b3a; }
+.fs-day.empty { border: 0; background: transparent; cursor: default; }
+.fs-day b { font-size: 13px; } .fs-day small { font-size: 11px; color: #7a7799; }
+.fs-day .g { color: #13894f; font-weight: 700; font-size: 12.5px; } .fs-day .r { color: #d4373f; font-weight: 700; font-size: 12.5px; }
+.fs-day.ok { background: #e8f8ef; border-color: #9fdcbb; } .fs-day.no { background: #fdeef0; border-color: #f4b3bb; }
+.fs-day.past:not(.ok) { opacity: .55; } .fs-day.today b { color: var(--purple, #6b5be6); }
+.fs-day.sel { outline: 2.5px solid var(--purple, #6b5be6); outline-offset: 1px; }
+.fs-tabs { margin-bottom: 12px; flex-wrap: wrap; }
+.fs-h3 { margin: 14px 0 8px; font-size: 15px; }
+.fs-row { display: flex; align-items: center; gap: 12px; border: 1px solid var(--line, #ece9f8); border-radius: 12px; padding: 11px 14px; margin-bottom: 8px; background: #fff; cursor: default; }
+label.fs-row { cursor: pointer; }
+.fs-tip { background: #fff8e6; border: 1px solid #f3dfa6; border-radius: 12px; padding: 10px 14px; margin-top: 12px; font-size: 13.5px; }
+.fs-ana tr.best td { background: #f3fbf6; }
+.fs-bar { position: relative; min-width: 120px; height: 20px; background: #f2f0fb; border-radius: 6px; overflow: hidden; }
+.fs-bar i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #ffb36b, #ee4d2d); border-radius: 6px; }
+.fs-bar span { position: relative; font-size: 12px; font-weight: 700; padding-left: 6px; line-height: 20px; }
+.fs-create { padding: 16px 18px 0; border: 2px solid #ffd2b8; }
+.fs-chead { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.fs-chead h2 { margin: 0; }
+.fs-wrap { gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+.fs-wrap label { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; font-weight: 600; }
+.fs-defs label:not(.row) { flex-direction: column; align-items: flex-start; gap: 4px; }
+.fs-in { display: inline-flex; align-items: center; border: 1.5px solid var(--line, #e0dcf7); border-radius: 10px; background: #fff; overflow: hidden; }
+.fs-in input { border: 0; outline: 0; font: inherit; padding: 8px 10px; width: 110px; background: transparent; }
+.fs-in.sm input { width: 62px; padding: 6px 8px; }
+.fs-in em { font-style: normal; font-size: 11.5px; color: #7a7799; padding: 0 8px; border-left: 1px solid var(--line, #ece9f8); white-space: nowrap; }
+.fs-num { width: 110px; font: inherit; padding: 7px 9px; border: 1.5px solid var(--line, #e0dcf7); border-radius: 10px; }
+.fs-num.sm { width: 70px; }
+.fs-note { background: #fff8e6; border: 1px solid #f3dfa6; border-radius: 12px; padding: 9px 12px; font-size: 13px; margin-bottom: 10px; line-height: 1.6; }
+.fs-slots { margin-bottom: 6px; }
+.fs-sday { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.fs-sday > b { min-width: 86px; font-size: 13px; }
+.fs-chip { display: inline-flex; align-items: center; gap: 6px; border: 1.5px solid var(--line, #e0dcf7); border-radius: 10px; padding: 6px 10px; font-size: 13px; cursor: pointer; background: #fff; }
+.fs-chip:has(input:checked) { border-color: #ee4d2d; background: #fff2ec; }
+.fs-chip.reg { border-style: dashed; color: #13894f; }
+.fs-prods { max-height: 70vh; overflow-y: auto; padding-right: 4px; }
+.fs-prod { border: 1px solid var(--line, #ece9f8); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; background: #fff; }
+.fs-ph { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.fs-ph img { width: 42px; height: 42px; border-radius: 8px; object-fit: cover; border: 1px solid var(--line, #ece9f8); }
+.fs-ph small { display: block; color: #7a7799; font-size: 12px; }
+.fs-n { width: 24px; height: 24px; border-radius: 50%; background: #f2f0fb; font-size: 12px; font-weight: 700; display: grid; place-items: center; flex: none; }
+.fs-tbl td, .fs-tbl th { vertical-align: middle; white-space: nowrap; }
+.fs-tbl tr.on td { background: #fff7f2; }
+.fs-tbl .sku { display: block; color: #9b97b8; font-size: 11px; }
+.fs-vs { display: block; color: #9b97b8; font-size: 11px; margin-top: 2px; }
+.fs-warn { font-size: 11.5px; margin-top: 2px; white-space: normal; max-width: 140px; }
+.fs-foot { position: sticky; bottom: 0; display: flex; align-items: center; gap: 10px; background: #fff; border-top: 1px solid var(--line, #ece9f8); padding: 12px 0 14px; margin-top: 6px; z-index: 2; flex-wrap: wrap; }
+.fs-res { border-radius: 10px; padding: 8px 12px; margin-bottom: 8px; background: #f3fbf6; }
+.fs-res.bad { background: #fdeef0; } .fs-res ul { margin: 6px 0 0 18px; font-size: 13px; }
+@media (max-width: 700px) { .fs-day { min-height: 54px; padding: 4px 5px; } .fs-day small { display: none; } .fs-cal { gap: 4px; } }
+.fs-row > .grow { flex: 1; min-width: 0; }
+.fs-base{font:inherit;font-size:12px;padding:3px 6px;border-radius:8px;border:1px solid var(--line,#e0dcf7);margin-left:4px}

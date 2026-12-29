@@ -813,7 +813,22 @@ async function pageOrders(el) {
 
 // ================= QUẢNG CÁO =================
 // ================= ADS THEO GIỜ =================
+// menu Ads: 2 phần — Quảng cáo theo giờ | ⚡ Flash Sale
 async function pageAds(el) {
+  const sub = { hourly: ['Quảng cáo theo giờ', 'Shopee Ads · chi phí mỗi đơn (CPS) theo từng giờ, giờ rẻ / giờ đắt'], fs: ['Flash Sale', 'Shopee Flash Sale của shop · lịch khung giờ, tạo hàng loạt, phân tích khung giờ'] };
+  el.innerHTML = `<div class="tr-top ads-top"><button type="button" data-v="hourly">⏰ Quảng cáo theo giờ</button><button type="button" data-v="fs">⚡ Flash Sale</button></div><div id="adsBody"></div>`;
+  const go = (v) => {
+    try { localStorage.setItem('pwh_ads_tab', v); } catch (e) { /* bỏ qua */ }
+    el.querySelectorAll('.ads-top button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
+    $('#title').textContent = T(sub[v][0]); $('#subtitle').textContent = T(sub[v][1]);
+    Object.values(S.charts).forEach((c) => c.destroy()); S.charts = {};
+    const body = el.querySelector('#adsBody'); body.innerHTML = '';
+    (v === 'fs' ? pageFlash : pageAdsHourly)(body);
+  };
+  el.querySelector('.ads-top').onclick = (e) => { const b = e.target.closest('[data-v]'); if (b) go(b.dataset.v); };
+  go(location.hash.includes('flash') || localStorage.getItem('pwh_ads_tab') === 'fs' ? 'fs' : 'hourly');
+}
+async function pageAdsHourly(el) {
   let st = {}; try { st = JSON.parse(localStorage.getItem('pwh_ads_f') || '{}'); } catch (e) { /* bỏ qua */ }
   const A = { shop: 'all', days: '14', today: '0', spike: 'auto', ...st };
   if (A.shop !== 'all' && !S.me.shops.some((s) => s.id === A.shop)) A.shop = 'all';

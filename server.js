@@ -20,6 +20,7 @@ const CS = require('./lib/cskh');
 const OP = require('./lib/orderops');
 const NT = require('./lib/notify');
 const LG = require('./lib/ledger');
+const FSL = require('./lib/flashsale');
 const { localize } = require('./lib/i18n');
 const store = require('./lib/store');
 const SP = require('./lib/shopee');
@@ -219,6 +220,29 @@ const server = http.createServer(async (req, res) => {
         }
         return send(res, 404, { error: 'Không có' });
       } catch (e) { return send(res, 200, { error: e.message }); }
+    }
+    // ⚡ Flash Sale của shop
+    if (p.startsWith('/api/fs/')) {
+      try {
+        if (req.method === 'GET') {
+          if (p === '/api/fs/calendar') return send(res, 200, await FSL.calendar({ shop: q.shop, month: q.month }));
+          if (p === '/api/fs/products') return send(res, 200, FSL.products(String(q.shop || ''), { refresh: q.refresh === '1' }));
+          if (p === '/api/fs/slots') return send(res, 200, { list: await FSL.slots(String(q.shop || ''), q.from, q.to || q.from) });
+          if (p === '/api/fs/list') { const out = []; for (const id of Object.keys(SP.shops()).filter((x) => !q.shop || q.shop === 'all' || x === q.shop)) out.push(...await FSL.listAll(id, { type: Number(q.type) || 0 })); return send(res, 200, { list: out.filter((f) => f.status !== 0) }); }
+          if (p === '/api/fs/items') return send(res, 200, { list: await FSL.items(String(q.shop || ''), q.id) });
+          if (p === '/api/fs/tpl') return send(res, 200, { list: FSL.tpls() });
+          if (p === '/api/fs/analysis') return send(res, 200, await FSL.analysis({ shop: q.shop, days: q.days }));
+          if (p === '/api/fs/criteria') return send(res, 200, await FSL.criteria(String(q.shop || '')));
+        } else if (req.method === 'POST') {
+          let body = {}; try { body = JSON.parse((await readBody(req, 3e6)) || '{}'); } catch { /* bỏ qua */ }
+          if (p === '/api/fs/create') return send(res, 200, await FSL.create(body, user));
+          if (p === '/api/fs/status') return send(res, 200, await FSL.setStatus(body));
+          if (p === '/api/fs/delete') return send(res, 200, await FSL.remove(body));
+          if (p === '/api/fs/tpl/save') return send(res, 200, FSL.saveTpl(body, user));
+          if (p === '/api/fs/tpl/delete') return send(res, 200, FSL.delTpl(String(body.id || '')));
+        }
+        return send(res, 404, { error: 'Không có' });
+      } catch (e) { return send(res, 200, { error: FSL.msg(e) }); }
     }
     if (p.startsWith('/api/ledger/') && req.method === 'POST') {
       let body = {}; try { body = JSON.parse((await readBody(req, 5e6)) || '{}'); } catch { /* bỏ qua */ }
