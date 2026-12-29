@@ -2020,6 +2020,7 @@ const QUICK = ['Dạ Pet\'s Warehouse chào bạn ạ 🐾 Shop có thể hỗ t
 const fmtTs = (ts) => { if (!ts) return ''; const d = new Date(ts); const iso = d.toISOString(); const today = S.me.today; return iso.slice(0, 10) === today ? iso.slice(11, 16) : `${iso.slice(8, 10)}/${iso.slice(5, 7)} ${iso.slice(11, 16)}`; };
 async function pageCskh(el) {
   const C = S.cskh = S.cskh || { tab: 'chat', shop: 'all', conv: null, rvFilter: 'todo' };
+  const AI_TAG = { replied: '🤖 AI Shopee đã trả lời · không cần phản hồi', cant: '⚠️ AI không trả lời được · kiểm tra Chờ phản hồi', handover: '🙋 Chat với Người bán · cần phản hồi', offwork: '🌙 Tin tự động ngoài giờ · cần phản hồi' };
   el.innerHTML = `<div class="stats" id="cStats"></div>
     <section class="card cs-card"><div class="card-head"><div class="tabs" id="csTabs"><button data-t="chat">💬 Tin nhắn</button><button data-t="review">⭐ Đánh giá</button><button data-t="kb">📚 Hỏi đáp mẫu</button></div>
       <div class="row" style="gap:8px"><select id="csShop"><option value="all">Tất cả shop</option>${S.me.shops.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select><button class="btn y sm" id="cAsk">🐶 Nhờ CSKH xử lý hết</button><a class="btn ghost sm" id="csTg" href="#/connect" title="Báo tin nhắn và đánh giá mới vào nhóm Telegram">📨 Telegram</a></div></div>
@@ -2044,6 +2045,14 @@ async function pageCskh(el) {
   function renderChat() {
     const body = $('#csBody');
     body.innerHTML = `${S.me.sample ? `<div class="banner">🧪 ${T('Đang dùng tin nhắn mẫu: tin bạn gửi chỉ hiện ở đây, không gửi cho khách thật.')}</div>` : ''}
+      <details class="cs-rule"><summary>📋 ${T('Cách xử lý theo trường hợp')} <small>(${T('bot Telegram và danh sách bên dưới tự phân loại theo bảng này')})</small></summary>
+        <table><thead><tr><th>${T('Trường hợp')}</th><th>${T('Cách xử lý')}</th><th>${T('App làm gì')}</th></tr></thead><tbody>
+        <tr><td>🤖 ${T('AI Shopee tự động gửi câu trả lời')}</td><td><b class="ok">${T('Không cần phản hồi riêng')}</b></td><td>${T('Không báo Telegram, không tính vào Chưa trả lời')}</td></tr>
+        <tr><td>⚠️ ${T('AI báo không thể trả lời, khách chưa nhắn tiếp')}</td><td><b class="w">${T('Kiểm tra trạng thái Chờ phản hồi')}</b></td><td>${T('Báo Telegram ⚠️, nhắc sau 30 phút, không tự gửi')}</td></tr>
+        <tr><td>🙋 ${T('Khách nhấn "Chat với Người bán" và gửi yêu cầu')}</td><td><b class="bad">${T('Cần phản hồi')}</b></td><td>${T('Báo Telegram 🙋 kèm các câu khách đã hỏi AI')}</td></tr>
+        <tr><td>💬 ${T('Khách gửi tin nhắn hoặc sticker trực tiếp')}</td><td><b class="bad">${T('Cần phản hồi')}</b></td><td>${T('Báo Telegram 💬, AI soạn sẵn câu trả lời')}</td></tr>
+        <tr><td>🌙 ${T('Chỉ có tin tự động (chào khách, ngoài giờ)')}</td><td>${T('Không tính là đã trả lời')}</td><td>${T('Vẫn hiện trong Chưa trả lời nếu khách đang chờ')}</td></tr>
+        </tbody></table></details>
       <div class="ch"><div class="ch-list"><div class="ch-tools"><input type="search" id="chQ" placeholder="Tìm khách…"><div class="tabs sm" id="chF"><button data-f="all" class="on">Tất cả</button><button data-f="todo">Chưa trả lời</button></div></div><div id="chConvs" class="ch-convs"><div class="loading">Đang tải…</div></div></div>
       <div class="ch-main" id="chMain"><div class="empty">👈 ${T('Chọn một cuộc trò chuyện để xem và trả lời')}</div></div></div>`;
     let convs = [], f = 'all', q = '';
@@ -2052,7 +2061,7 @@ async function pageCskh(el) {
     $('#chConvs').onclick = (e) => { const b = e.target.closest('[data-c]'); if (b) openConv(convs.find((c) => c.id === b.dataset.c)); };
     function drawList() {
       const L = convs.filter((c) => (f === 'all' || !c.lastFromShop) && (!q || String(c.name).toLowerCase().includes(q)));
-      $('#chConvs').innerHTML = L.length ? L.map((c) => `<button class="ch-conv ${C.conv?.id === c.id ? 'on' : ''}" data-c="${esc(c.id)}"><span class="ch-ava">${c.avatar ? `<img src="${esc(c.avatar)}" alt="">` : esc(String(c.name || '?').slice(0, 1).toUpperCase())}</span><span class="ch-mid"><b data-no-i18n>${esc(c.name)}</b><span class="ch-last" data-no-i18n>${c.lastFromShop ? `<i>${T('Bạn')}:</i> ` : ''}${esc(c.last || '')}</span></span><span class="ch-r"><small>${fmtTs(c.ts)}</small>${c.unread ? `<em>${c.unread}</em>` : !c.lastFromShop ? '<em class="w">!</em>' : ''}</span></button>`).join('') : `<div class="empty">${f === 'todo' ? T('Đã trả lời hết khách rồi 🎉') : T('Chưa có cuộc trò chuyện nào')}</div>`;
+      $('#chConvs').innerHTML = L.length ? L.map((c) => `<button class="ch-conv ${C.conv?.id === c.id ? 'on' : ''}" data-c="${esc(c.id)}"><span class="ch-ava">${c.avatar ? `<img src="${esc(c.avatar)}" alt="">` : esc(String(c.name || '?').slice(0, 1).toUpperCase())}</span><span class="ch-mid"><b data-no-i18n>${esc(c.name)}</b>${c.ai === 'replied' || c.ai === 'cant' ? '' : `<span class="ch-last" data-no-i18n>${c.lastFromShop && !c.ai ? `<i>${T('Bạn')}:</i> ` : ''}${esc(c.last || '')}</span>`}${AI_TAG[c.ai] ? `<span class="ch-ai ${c.ai}">${AI_TAG[c.ai]}</span>` : ''}</span><span class="ch-r"><small>${fmtTs(c.ts)}</small>${c.unread ? `<em>${c.unread}</em>` : !c.lastFromShop ? '<em class="w">!</em>' : ''}</span></button>`).join('') : `<div class="empty">${f === 'todo' ? T('Đã trả lời hết khách rồi 🎉') : T('Chưa có cuộc trò chuyện nào')}</div>`;
     }
     async function loadList(silent) {
       const r = await api('/api/cskh/chats?' + new URLSearchParams({ shop: C.shop })).catch((e) => ({ error: e.message, conversations: [] }));
@@ -2079,12 +2088,12 @@ async function pageCskh(el) {
       let msgs = [];
       const drawMsgs = () => {
         const box = $('#chMsgs'); if (!box) return;
-        box.innerHTML = msgs.length ? msgs.map((m) => `<div class="ch-msg ${m.fromShop ? 'me' : ''}"><div class="ch-bub" data-no-i18n>${m.image ? `<img src="${esc(m.image)}" alt="" loading="lazy">` : ''}${esc(m.text || (m.products?.length ? '' : m.sticker ? '[sticker]' : m.item ? `🛍️ ${m.item.name || '#' + m.item.id}` : m.order ? `📦 ${m.order}` : m.type && m.type !== 'text' ? `[${m.type}]` : ''))}${m.products?.length ? `<div class="ch-prods">${m.products.map((p) => `<a class="ch-prod" href="${esc(p.url)}" target="_blank" rel="noopener">${p.image ? `<img src="${esc(p.image)}" alt="" loading="lazy">` : '<span>🛍️</span>'}<div><b>${esc(p.name)}</b><small>${vnd(p.price)}${p.priceMax && p.priceMax !== p.price ? ' – ' + vnd(p.priceMax) : ''} · ${T('tồn')} ${nf(p.stock)}${p.models ? ` · ${p.models} ${T('phân loại')}` : ''}</small></div></a>`).join('')}</div>` : ''}</div><small>${fmtTs(m.ts)}</small></div>`).join('') : `<div class="empty">${T('Chưa có tin nhắn')}</div>`;
+        box.innerHTML = msgs.length ? msgs.map((m) => `<div class="ch-msg ${m.fromShop ? 'me' : ''} ${m.auto ? 'auto' : ''}">${m.auto ? `<small class="ch-tag">🤖 ${T('Tin tự động')}</small>` : m.bundle ? `<small class="ch-tag">🙋 ${T('Khách bấm Chat với Người bán')}</small>` : ''}<div class="ch-bub" data-no-i18n>${m.image ? `<img src="${esc(m.image)}" alt="" loading="lazy">` : ''}${esc(m.text || (m.products?.length ? '' : m.sticker ? '[sticker]' : m.item ? `🛍️ ${m.item.name || '#' + m.item.id}` : m.order ? `📦 ${m.order}` : m.type && m.type !== 'text' ? `[${m.type}]` : ''))}${m.products?.length ? `<div class="ch-prods">${m.products.map((p) => `<a class="ch-prod" href="${esc(p.url)}" target="_blank" rel="noopener">${p.image ? `<img src="${esc(p.image)}" alt="" loading="lazy">` : '<span>🛍️</span>'}<div><b>${esc(p.name)}</b><small>${vnd(p.price)}${p.priceMax && p.priceMax !== p.price ? ' – ' + vnd(p.priceMax) : ''} · ${T('tồn')} ${nf(p.stock)}${p.models ? ` · ${p.models} ${T('phân loại')}` : ''}</small></div></a>`).join('')}</div>` : ''}</div><small>${fmtTs(m.ts)}</small></div>`).join('') : `<div class="empty">${T('Chưa có tin nhắn')}</div>`;
         box.scrollTop = box.scrollHeight;
       };
       const r = await api('/api/cskh/messages?' + new URLSearchParams({ shop: c.shop, id: c.id, to_id: c.to_id })).catch((e) => ({ error: e.message }));
       if (r.error) { $('#chMsgs').innerHTML = `<div class="empty">⚠️ ${esc(r.error)}</div>`; return; }
-      msgs = r.messages || []; c.unread = 0; if (msgs.length) c.lastFromShop = msgs[msgs.length - 1].fromShop; drawList(); drawMsgs();
+      msgs = r.messages || []; c.unread = 0; { const real = msgs.filter((m) => !m.auto); if (c.ai !== 'replied' && c.ai !== 'cant' && real.length) c.lastFromShop = real[real.length - 1].fromShop; } drawList(); drawMsgs();
       const txt = $('#chTxt');
       $('#chQuick').onclick = (e) => { const b = e.target.closest('[data-q]'); if (b) { txt.value = QUICK[+b.dataset.q]; txt.focus(); } };
       $('#chAi').onclick = async () => {

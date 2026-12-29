@@ -630,3 +630,12 @@ tr.fee-diff td { background: #ffeded; }
 .kb-m{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .fld{display:flex;flex-direction:column;gap:6px;margin-bottom:12px;font-size:13px;font-weight:600}
 .fld textarea,.fld input{font:inherit;font-weight:400;padding:10px;border:1.5px solid var(--line,#e0dcf7);border-radius:10px;width:100%;box-sizing:border-box}
+
+/* CSKH: bảng cách xử lý + nhãn AI Shopee */
+.cs-rule{border:1px solid var(--line,#e6e3f7);border-radius:12px;padding:10px 14px;margin-bottom:12px;background:#fbfaff}
+.cs-rule summary{cursor:pointer;font-weight:700}.cs-rule summary small{font-weight:400;color:#7a7799}
+.cs-rule table{width:100%;border-collapse:collapse;margin-top:10px;font-size:13px}
+.cs-rule th,.cs-rule td{text-align:left;padding:8px 10px;border-top:1px solid var(--line,#ece9f8)}
+.cs-rule th{color:#7a7799;font-weight:600}.cs-rule .ok{color:#1a9b5b}.cs-rule .w{color:#c27a00}.cs-rule .bad{color:#d4373f}
+.ch-ai{display:block;font-size:11px;margin-top:3px;font-weight:600;color:#7a7799}.ch-ai.cant{color:#c27a00}.ch-ai.handover,.ch-ai.offwork{color:#d4373f}.ch-ai.replied{color:#1a9b5b}
+.ch-tag{display:block;font-size:11px;color:#7a7799;margin:0 4px 2px}.ch-msg.auto .ch-bub{opacity:.75;border-style:dashed}

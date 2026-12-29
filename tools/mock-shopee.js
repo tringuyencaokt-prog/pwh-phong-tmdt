@@ -6,7 +6,8 @@ const http = require('http');
 const crypto = require('crypto');
 const PID = 1001, KEY = 'testkey', SHOP = 123456;
 const SHIPPED = new Set();
-const EXTRA = []; const EXTRA_CHAT = []; const MOCK_START = Date.now();
+const EXTRA = []; const EXTRA_CASE = [];
+const EXTRA_CHAT = []; const MOCK_START = Date.now();
 const TOK = { access: 'AT-' + Date.now(), refresh: 'RT-' + Date.now() };
 const sign = (b) => crypto.createHmac('sha256', KEY).update(b).digest('hex');
 const ITEMS = [
@@ -42,6 +43,11 @@ http.createServer(async (req, res) => {
   let body = ''; for await (const c of req) body += c; body = body ? JSON.parse(body) : {};
   if (p === '/mock/push') {
     const nowS = Math.floor(Date.now() / 1000);
+    if (q.kind === 'case') { // giả lập các trường hợp Trợ lý AI Shopee: replied | cant | handover | offwork | direct | greet
+      const n = EXTRA_CASE.length; const c = String(q.c || 'direct'); const buyer = 980 + n;
+      const LT = { replied: ['rich_text', buyer, 2688, null], cant: ['faq_unsupported', buyer, 2688, null], handover: ['text', buyer, 4, { text: 'Shop tư vấn giúp em với' }], offwork: ['text', 88001, 16512, { text: 'Shop đang ngoài giờ làm việc, sẽ trả lời bạn sớm ạ' }], direct: ['sticker', buyer, 4, null], greet: ['text', buyer, 129, { text: 'Chào mừng bạn đến với shop' }] }[c] || ['text', buyer, 4, { text: 'Shop ơi' }];
+      EXTRA_CASE.unshift({ c, conv: { conversation_id: 9800 + n, to_id: buyer, to_name: 'khach_' + c, to_avatar: '', unread_count: 1, last_message_timestamp: Date.now() * 1e6, latest_message_type: LT[0], latest_message_content: LT[3], latest_message_from_id: LT[1], last_message_option: LT[2] } });
+    }
     if (q.kind === 'chat') EXTRA_CHAT.unshift({ conversation_id: 9900 + EXTRA_CHAT.length, to_id: 990 + EXTRA_CHAT.length, to_name: 'khach_moi_' + EXTRA_CHAT.length, to_avatar: '', unread_count: 1, last_message_timestamp: Date.now() * 1e6, latest_message_type: 'text', latest_message_content: { text: 'Shop ơi pate này mix vị được không ạ?' }, latest_message_from_id: 990 + EXTRA_CHAT.length });
     else EXTRA.push({ order_sn: 'NEW' + nowS, order_status: 'READY_TO_SHIP', create_time: nowS - 5, update_time: nowS, buyer_username: 'khach_moi', total_amount: 146020, shipping_carrier: 'SPX Express', payment_method: 'ShopeePay', cod: false, item_list: [{ item_id: 1, item_name: 'Pate Snappy Tom', item_sku: 'PATE-01', model_id: 0, model_name: '', model_sku: '', model_quantity_purchased: 2, model_original_price: 73010, model_discounted_price: 73010 }] });
     return send(res, 200, { ok: true, orders: EXTRA.length, chats: EXTRA_CHAT.length });
@@ -81,7 +87,18 @@ http.createServer(async (req, res) => {
   if (p === '/api/v2/product/reply_comment') return send(res, 200, { response: { result_list: body.comment_list.map((c) => ({ comment_id: c.comment_id })) } });
   if (p === '/api/v2/sellerchat/get_conversation_list') {
     if (process.env.MOCK_NO_CHAT) return err(res, 'error_permission', 'No permission to call this api.');
-    { const base = EXTRA_CHAT.concat(Array.from({ length: 8 }, (_, i) => ({ conversation_id: 7700 + i, to_id: 500 + i, to_name: 'khach_' + i, to_avatar: '', unread_count: i % 3 === 0 ? 2 : 0, last_message_timestamp: (MOCK_START - i * 3600e3) * 1e6, latest_message_type: 'text', latest_message_content: { text: i % 2 ? 'Shop ơi còn hàng không ạ?' : 'Cảm ơn shop' }, latest_message_from_id: i % 2 ? 500 + i : 88001 }))); return send(res, 200, { response: { conversations: q.type === 'unread' ? base.filter((c) => c.unread_count > 0) : base, page_result: { more: false } } }); }
+    { const base = EXTRA_CASE.map((x) => x.conv).concat(EXTRA_CHAT).concat(Array.from({ length: 8 }, (_, i) => ({ conversation_id: 7700 + i, to_id: 500 + i, to_name: 'khach_' + i, to_avatar: '', unread_count: i % 3 === 0 ? 2 : 0, last_message_timestamp: (MOCK_START - i * 3600e3) * 1e6, latest_message_type: 'text', latest_message_content: { text: i % 2 ? 'Shop ơi còn hàng không ạ?' : 'Cảm ơn shop' }, latest_message_from_id: i % 2 ? 500 + i : 88001 }))); return send(res, 200, { response: { conversations: q.type === 'unread' ? base.filter((c) => c.unread_count > 0) : base, page_result: { more: false } } }); }
+  }
+  if (p === '/api/v2/sellerchat/get_message' && Number(q.conversation_id) >= 9800 && Number(q.conversation_id) < 9900) {
+    const x = EXTRA_CASE.find((y) => y.conv.conversation_id === Number(q.conversation_id)); const buyer = x.conv.to_id; const t = Math.floor(Date.now() / 1000);
+    const M = (id, from, type, content, extra = {}) => ({ message_id: id, from_id: from, to_id: from === buyer ? 88001 : buyer, message_type: type, content, created_timestamp: t - 600 + Number(id.slice(1)) * 10, status: from === buyer ? 'user_chat' : 'normal', message_option: 0, source: from === buyer ? 'android' : 'openapi', ...extra });
+    const msgs = [M('c1', 88001, 'text', { text: 'Dạ shop chào bạn ạ' })];
+    if (x.c === 'replied') msgs.push(M('c2', buyer, 'text', { text: 'Shop có giao hỏa tốc không' }));
+    if (x.c === 'handover') msgs.push(M('c2', buyer, 'bundle_message', { messages: ['Cát Cature mùi nào ít bụi nhất?', 'Giao trong ngày được không?'], type: 1, shop_chat_bot_replied: false }, { status: 'normal', message_option: 2688, source: 'server' }), M('c3', buyer, 'text', { text: 'Shop tư vấn giúp em với' }));
+    if (x.c === 'offwork') msgs.push(M('c2', buyer, 'text', { text: 'Còn hàng túi 10L không shop?' }), M('c3', 88001, 'text', { text: 'Shop đang ngoài giờ làm việc, sẽ trả lời bạn sớm ạ' }, { status: 'offwork_autoreply', message_option: 16512, source: 'server' }));
+    if (x.c === 'direct') msgs.push(M('c2', buyer, 'sticker', { sticker_id: '1', sticker_package_id: '1', image_url: '' }));
+    if (x.c === 'greet') msgs.push(M('c2', buyer, 'text', { text: 'Chào mừng bạn đến với shop' }, { status: 'auto_reply', message_option: 129, source: 'server' }));
+    return send(res, 200, { response: { messages: msgs, page_result: {} } });
   }
   if (p === '/api/v2/sellerchat/get_message' && Number(q.conversation_id) >= 9900) {
     const buyer = 990 + (Number(q.conversation_id) - 9900); const t = Math.floor(Date.now() / 1000);
