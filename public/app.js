@@ -1595,10 +1595,20 @@ async function tgCard(box) {
       <button class="btn ghost sm" id="tgTest">📨 Gửi thử vào nhóm</button>
       <button class="btn ghost sm" id="tgOff">Ngắt kết nối</button>
     </div>
+    <div class="row" style="gap:18px;flex-wrap:wrap;align-items:center;margin-top:12px">
+      <label class="chk" style="color:var(--ink)">⏰ Nhắc lại sau <input type="number" id="tgRemind" min="0" max="1440" value="${st.remindMin}" style="width:64px"> phút chưa ai trả lời</label>
+      <label class="chk" style="color:var(--ink)"><input type="checkbox" id="tgAuto" ${st.autoSend ? 'checked' : ''}> 🤖 Tự gửi câu soạn sẵn sau <input type="number" id="tgAutoMin" min="5" max="1440" value="${st.autoMin}" style="width:64px"> phút</label>
+      <label class="chk" style="color:var(--ink)"><input type="checkbox" id="tgAutoRv" ${st.autoReviews ? 'checked' : ''}> Tự trả lời cả đánh giá</label>
+    </div>
     <p class="hint" style="margin:12px 0 0">Trong nhóm: <code>/trangthai</code> xem số tin đang chờ · <code>/danhgia</code> đưa 10 đánh giá chưa trả lời cũ vào nhóm · <code>/huongdan</code>. Máy chủ Render gói Free ngủ khi không ai mở app, lúc đó bot chưa báo được tin mới.</p>`;
   $('#tgRv').value = st.reviews;
   $('#tgChats').onchange = async (e) => { await post('/api/telegram/settings', { chats: e.target.checked }); toast('✅ Đã lưu'); };
   $('#tgRv').onchange = async (e) => { await post('/api/telegram/settings', { reviews: e.target.value }); toast('✅ Đã lưu'); };
+  const saveT = async (patch) => { await post('/api/telegram/settings', patch); toast('✅ Đã lưu'); };
+  $('#tgRemind').onchange = (e) => saveT({ remindMin: Number(e.target.value) });
+  $('#tgAutoMin').onchange = (e) => saveT({ autoMin: Number(e.target.value) });
+  $('#tgAuto').onchange = (e) => saveT({ autoSend: e.target.checked });
+  $('#tgAutoRv').onchange = (e) => saveT({ autoReviews: e.target.checked });
   $('#tgTest').onclick = async () => { const r = await post('/api/telegram/test', {}); toast(r.error ? '⚠️ ' + r.error : '📨 Đã gửi tin thử vào nhóm'); };
   $('#tgOff').onclick = async () => { if (!confirm('Ngắt kết nối nhóm Telegram? Bot sẽ ngừng báo tin.')) return; await post('/api/telegram/unlink', {}); tgCard(box); };
 }
