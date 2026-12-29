@@ -190,13 +190,18 @@ const server = http.createServer(async (req, res) => {
         // tin nhắn thật của khách giữ nguyên chữ; tin mẫu thì dịch theo ngôn ngữ đang chọn
         if (req.method === 'GET' && p === '/api/cskh/chats') { const out = await CS.chats({ shop: q.shop || 'all', next: q.next || '' }); return send(res, 200, out.live ? out : localize(out, lang)); }
         if (req.method === 'GET' && p === '/api/cskh/shapes') return send(res, 200, CS.shapes());
+        if (req.method === 'GET' && p === '/api/cskh/kb') return send(res, 200, CS.KB.list());
         if (req.method === 'GET' && p === '/api/cskh/messages') { const out = await CS.messages({ shop: q.shop, id: q.id, to_id: q.to_id }); return send(res, 200, out.live ? out : localize(out, lang)); }
         if (req.method === 'POST') {
-          let body = {}; try { body = JSON.parse((await readBody(req)) || '{}'); } catch { /* bỏ qua */ }
+          let body = {}; try { body = JSON.parse((await readBody(req, 3e6)) || '{}'); } catch { /* bỏ qua */ }
           if (p === '/api/cskh/send') return send(res, 200, await CS.send(body));
           if (p === '/api/cskh/review-reply') return send(res, 200, await CS.replyReview(body));
           if (p === '/api/cskh/review-refresh') return send(res, 200, await CS.refreshReviews());
           if (p === '/api/cskh/draft') return send(res, 200, await CS.draft({ ...body, lang }));
+          if (p === '/api/cskh/kb/save') return send(res, 200, CS.KB.upsert(body, user));
+          if (p === '/api/cskh/kb/delete') return send(res, 200, CS.KB.remove(String(body.id || '')));
+          if (p === '/api/cskh/kb/import') return send(res, 200, CS.KB.importRows(body.rows, user));
+          if (p === '/api/cskh/kb/test') return send(res, 200, { matches: CS.KB.match(String(body.text || ''), { top: 5, min: 0.25 }).map((x) => ({ id: x.id, q: x.q, a: x.a, score: Math.round(x.score * 100) })) });
         }
         return send(res, 404, { error: 'Không có' });
       } catch (e) { return send(res, 200, { error: e.message, code: e.code || null }); }

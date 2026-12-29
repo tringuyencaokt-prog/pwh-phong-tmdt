@@ -2021,7 +2021,7 @@ const fmtTs = (ts) => { if (!ts) return ''; const d = new Date(ts); const iso = 
 async function pageCskh(el) {
   const C = S.cskh = S.cskh || { tab: 'chat', shop: 'all', conv: null, rvFilter: 'todo' };
   el.innerHTML = `<div class="stats" id="cStats"></div>
-    <section class="card cs-card"><div class="card-head"><div class="tabs" id="csTabs"><button data-t="chat">💬 Tin nhắn</button><button data-t="review">⭐ Đánh giá</button></div>
+    <section class="card cs-card"><div class="card-head"><div class="tabs" id="csTabs"><button data-t="chat">💬 Tin nhắn</button><button data-t="review">⭐ Đánh giá</button><button data-t="kb">📚 Hỏi đáp mẫu</button></div>
       <div class="row" style="gap:8px"><select id="csShop"><option value="all">Tất cả shop</option>${S.me.shops.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select><button class="btn y sm" id="cAsk">🐶 Nhờ CSKH xử lý hết</button><a class="btn ghost sm" id="csTg" href="#/connect" title="Báo tin nhắn và đánh giá mới vào nhóm Telegram">📨 Telegram</a></div></div>
       <div id="csBody"></div></section>`;
   $('#csShop').value = C.shop;
@@ -2038,7 +2038,7 @@ async function pageCskh(el) {
   function render() {
     stop();
     document.querySelectorAll('#csTabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === C.tab));
-    if (C.tab === 'chat') renderChat(); else renderReviews();
+    if (C.tab === 'chat') renderChat(); else if (C.tab === 'kb') renderKb(); else renderReviews();
   }
   // ---------- tin nhắn ----------
   function renderChat() {
@@ -2111,6 +2111,82 @@ async function pageCskh(el) {
     timer = setInterval(() => { if (!document.getElementById('chConvs')) { stop(); return; } loadList(true); }, 25000);
   }
   // ---------- đánh giá ----------
+  // ---------- 📚 hỏi đáp mẫu (shop tự điền, AI học theo) ----------
+  function renderKb() {
+    const body = $('#csBody');
+    let data = { list: [] }; let f = 'on'; let q = '';
+    body.innerHTML = `<p class="hint" style="margin:0 0 12px">Điền những câu khách hay hỏi và câu trả lời chuẩn của shop (giao hàng, đổi trả, cách dùng sản phẩm, khuyến mãi…). <b>AI soạn trả lời trên web và Telegram sẽ dựa theo đây.</b> Câu nhân viên sửa tay rồi gửi trên Telegram được đưa vào <b>Đề xuất</b> để duyệt.</p>
+      <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center">
+        <button class="btn y sm" id="kbAdd">➕ Thêm câu hỏi</button>
+        <label class="btn ghost sm" style="cursor:pointer">⬆ Nhập Excel<input type="file" id="kbFile" accept=".xlsx,.xls,.csv" hidden></label>
+        <button class="btn ghost sm" id="kbExp">⬇ Xuất Excel</button>
+        <input type="search" id="kbQ" placeholder="Tìm câu hỏi…" style="flex:1;min-width:180px">
+      </div>
+      <div style="background:var(--purple-ll,#f6f4ff);border-radius:12px;padding:12px 14px;margin-bottom:12px"><b>🧪 Thử hỏi:</b>
+        <div class="row" style="gap:8px;margin-top:8px"><input id="kbTry" placeholder="Gõ thử một câu khách hay hỏi…" style="flex:1"><button class="btn ghost sm" id="kbTryBtn">Tìm câu mẫu khớp</button></div><div id="kbTryOut" class="hint" style="margin:8px 0 0"></div></div>
+      <div class="tabs sm" id="kbF" style="margin-bottom:10px"></div>
+      <div id="kbList"><div class="loading">Đang tải…</div></div>`;
+    const draw = () => {
+      const on = data.list.filter((x) => x.status !== 'suggest'), sg = data.list.filter((x) => x.status === 'suggest');
+      $('#kbF').innerHTML = `<button data-f="on" class="${f === 'on' ? 'on' : ''}">Đang dùng (${on.length})</button><button data-f="suggest" class="${f === 'suggest' ? 'on' : ''}">Đề xuất chờ duyệt (${sg.length})</button>`;
+      const L = (f === 'on' ? on : sg).filter((x) => !q || (x.q + ' ' + x.a + ' ' + (x.tags || '')).toLowerCase().includes(q));
+      $('#kbList').innerHTML = L.length ? L.map((x) => `<div class="kb-it" data-id="${esc(x.id)}">
+          <div class="kb-q">❓ <span data-no-i18n>${esc(x.q)}</span>${x.tags ? ` <span class="tag n" data-no-i18n>${esc(x.tags)}</span>` : ''}</div>
+          <div class="kb-a" data-no-i18n>${esc(x.a)}</div>
+          <div class="kb-m"><span class="hint" style="margin:0">${x.by ? esc(x.by) + ' · ' : ''}${new Date(x.at).toLocaleDateString(LOC)}${x.uses ? ` · AI đã dùng ${nf(x.uses)} lần` : ''}</span>
+            <span class="row" style="gap:6px">${x.status === 'suggest' ? '<button class="btn y sm" data-ok>✓ Duyệt</button>' : ''}<button class="btn ghost sm" data-ed>Sửa</button><button class="btn ghost sm" data-del>Xóa</button></span></div></div>`).join('')
+        : `<div class="empty">${f === 'on' ? 'Chưa có câu hỏi mẫu nào. Bấm <b>➕ Thêm câu hỏi</b> hoặc nhập từ Excel (cột A: câu hỏi, cột B: câu trả lời, cột C: nhóm).' : 'Chưa có đề xuất. Khi nhân viên sửa câu trả lời rồi gửi trên Telegram, câu đó hiện ở đây để duyệt.'}</div>`;
+    };
+    const load = async () => { data = await api('/api/cskh/kb'); draw(); };
+    const edit = (x = {}) => {
+      const m = openModal({ title: x.id ? '✏️ Sửa câu hỏi mẫu' : '➕ Thêm câu hỏi mẫu', wide: true, body: `
+        <label class="fld"><span>Khách hỏi (có thể ghi nhiều cách hỏi, cách nhau dấu /)</span><textarea id="kq" rows="2" placeholder="VD: Shop có giao hỏa tốc không? / ship nhanh trong ngày được không">${esc(x.q || '')}</textarea></label>
+        <label class="fld"><span>Shop trả lời</span><textarea id="ka" rows="5" placeholder="Câu trả lời chuẩn của shop…">${esc(x.a || '')}</textarea></label>
+        <label class="fld"><span>Nhóm (không bắt buộc)</span><input id="kt" value="${esc(x.tags || '')}" placeholder="VD: giao hàng, đổi trả, cát vệ sinh"></label>`,
+        actions: [{ label: 'Hủy', cls: 'ghost', onClick: (el, close) => close() }, { label: x.status === 'suggest' ? '✓ Lưu và duyệt' : 'Lưu', cls: 'y', onClick: async (el, close) => {
+          const r = await post('/api/cskh/kb/save', { id: x.id, q: el.querySelector('#kq').value, a: el.querySelector('#ka').value, tags: el.querySelector('#kt').value, status: 'on' });
+          if (r.error) { toast('⚠️ ' + r.error); return; } data = r; close(); draw(); toast('✅ Đã lưu'); } }] });
+      setTimeout(() => m.el.querySelector('#kq')?.focus(), 50);
+    };
+    $('#kbAdd').onclick = () => edit();
+    $('#kbQ').oninput = (e) => { q = e.target.value.toLowerCase(); draw(); };
+    $('#kbF').onclick = (e) => { const b = e.target.closest('[data-f]'); if (b) { f = b.dataset.f; draw(); } };
+    $('#kbList').onclick = async (e) => {
+      const it = e.target.closest('.kb-it'); if (!it) return; const x = data.list.find((y) => y.id === it.dataset.id); if (!x) return;
+      if (e.target.closest('[data-ed]')) edit(x);
+      if (e.target.closest('[data-ok]')) { data = await post('/api/cskh/kb/save', { ...x, status: 'on' }); draw(); toast('✅ Đã duyệt, AI sẽ dùng câu này'); }
+      if (e.target.closest('[data-del]')) { if (!confirm('Xóa câu hỏi mẫu này?')) return; data = await post('/api/cskh/kb/delete', { id: x.id }); draw(); }
+    };
+    const tryIt = async () => {
+      const t = $('#kbTry').value.trim(); if (!t) return;
+      const r = await post('/api/cskh/kb/test', { text: t });
+      $('#kbTryOut').innerHTML = r.matches?.length ? r.matches.map((m) => `<div style="margin-top:4px"><b>${m.score}%</b> · <span data-no-i18n>${esc(m.q)}</span> → <i data-no-i18n>${esc(m.a.slice(0, 120))}${m.a.length > 120 ? '…' : ''}</i></div>`).join('') + '<div style="margin-top:6px">Từ 40% trở lên là AI dùng câu mẫu đó khi soạn trả lời.</div>' : 'Chưa có câu mẫu nào khớp. Nên thêm câu này vào Hỏi đáp mẫu.';
+    };
+    $('#kbTryBtn').onclick = tryIt; $('#kbTry').onkeydown = (e) => { if (e.key === 'Enter') tryIt(); };
+    $('#kbExp').onclick = async () => {
+      const XLSX = await loadSheetJS();
+      const aoa = [['Câu hỏi', 'Câu trả lời', 'Nhóm', 'Trạng thái', 'Số lần AI dùng']].concat(data.list.map((x) => [x.q, x.a, x.tags || '', x.status === 'suggest' ? 'Đề xuất' : 'Đang dùng', x.uses || 0]));
+      const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = [50, 80, 18, 12, 14].map((w) => ({ wch: w }));
+      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Hoi dap CSKH'); XLSX.writeFile(wb, 'hoi-dap-cskh.xlsx');
+    };
+    $('#kbFile').onchange = async (e) => {
+      const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+      const XLSX = await loadSheetJS();
+      const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+      const A = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: false, defval: '', blankrows: false });
+      const nh = (v) => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+      let ci = { q: 0, a: 1, t: 2 }, start = 0;
+      const h = (A[0] || []).map(nh);
+      const fq = h.findIndex((x) => /hoi|question|cau khach/.test(x) && !/tra loi|dap/.test(x)), fa = h.findIndex((x) => /tra loi|dap|answer/.test(x)), ft = h.findIndex((x) => /nhom|tag|chu de/.test(x));
+      if (fq >= 0 && fa >= 0) { ci = { q: fq, a: fa, t: ft }; start = 1; }
+      const rows = A.slice(start).map((r) => ({ q: r[ci.q], a: r[ci.a], tags: ci.t >= 0 ? r[ci.t] : '' })).filter((r) => String(r.q || '').trim() && String(r.a || '').trim());
+      if (!rows.length) { toast('⚠️ Không thấy dòng nào có cả câu hỏi và câu trả lời'); return; }
+      const r = await post('/api/cskh/kb/import', { rows });
+      if (r.error) { toast('⚠️ ' + r.error); return; }
+      data = r; f = 'on'; draw(); toast(`✅ Đã nhập ${nf(r.added)} câu${r.dup ? `, bỏ ${nf(r.dup)} câu trùng` : ''}`);
+    };
+    load();
+  }
   function renderReviews() {
     const body = $('#csBody');
     const L0 = () => cc.reviews.filter((r) => C.shop === 'all' || r.shop === C.shop);
