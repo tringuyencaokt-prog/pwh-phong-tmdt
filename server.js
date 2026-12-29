@@ -229,7 +229,8 @@ const server = http.createServer(async (req, res) => {
           if (p === '/api/fs/products') return send(res, 200, FSL.products(String(q.shop || ''), { refresh: q.refresh === '1' }));
           if (p === '/api/fs/slots') return send(res, 200, { list: await FSL.slots(String(q.shop || ''), q.from, q.to || q.from) });
           if (p === '/api/fs/list') { const out = []; for (const id of Object.keys(SP.shops()).filter((x) => !q.shop || q.shop === 'all' || x === q.shop)) out.push(...await FSL.listAll(id, { type: Number(q.type) || 0 })); return send(res, 200, { list: out.filter((f) => f.status !== 0) }); }
-          if (p === '/api/fs/items') { const list = await FSL.items(String(q.shop || ''), q.id); return send(res, 200, { list, keys: FSL.items.keys }); }
+          if (p === '/api/fs/items') return send(res, 200, { list: await FSL.items(String(q.shop || ''), q.id) });
+          if (p === '/api/fs/advice') return send(res, 200, await FSL.advice(String(q.shop || '')));
           if (p === '/api/fs/tpl') return send(res, 200, { list: FSL.tpls() });
           if (p === '/api/fs/analysis') return send(res, 200, await FSL.analysis({ shop: q.shop, days: q.days }));
           if (p === '/api/fs/criteria') return send(res, 200, await FSL.criteria(String(q.shop || '')));

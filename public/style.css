@@ -736,3 +736,8 @@ label.fs-row { cursor: pointer; }
 @media (max-width: 700px) { .fs-day { min-height: 54px; padding: 4px 5px; } .fs-day small { display: none; } .fs-cal { gap: 4px; } }
 .fs-row > .grow { flex: 1; min-width: 0; }
 .fs-base{font:inherit;font-size:12px;padding:3px 6px;border-radius:8px;border:1px solid var(--line,#e0dcf7);margin-left:4px}
+.fs-pf { display: block; font-size: 11px; margin-top: 2px; white-space: nowrap; }
+.fs-pf .ok { color: #13894f; font-weight: 600; } .fs-pf .w { color: #c27a00; font-weight: 600; } .fs-pf .bad { color: #d4373f; font-weight: 600; }
+.fs-adv { border: 1.5px dashed #f0a01c; background: #fff8e6; color: #8a5a00; font: inherit; font-weight: 700; font-size: 13px; padding: 5px 9px; border-radius: 9px; cursor: pointer; }
+.fs-adv:hover { background: #ffefc7; } .fs-adv.loss { border-color: #ef5b6b; background: #fdeef0; color: #b3261e; }
+.fs-why { display: block; font-size: 10.5px; color: #8a86a8; max-width: 150px; white-space: normal; line-height: 1.3; margin-top: 2px; }
