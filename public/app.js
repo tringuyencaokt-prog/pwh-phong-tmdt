@@ -1686,7 +1686,7 @@ async function pageConnect(el) {
 // ---------- 🌐 Dịch thuật ----------
 const TR_KEY = 'pwh-dich-history', TR_LIMIT = 50000, TR_CHUNK = 2500;
 const TR_LBL = { auto: ['Văn bản gốc', 'Bản dịch'], vi: ['Mọi ngôn ngữ', 'Tiếng Việt'], en: ['Tiếng Việt', 'Tiếng Anh'], zh: ['Tiếng Việt', 'Tiếng Trung'] };
-const TR_SPEECH = [['vi-VN', '🇻🇳 Tiếng Việt'], ['en-US', '🇬🇧 English'], ['zh-CN', '🇨🇳 中文'], ['ja-JP', '🇯🇵 日本語'], ['ko-KR', '🇰🇷 한국어'], ['th-TH', '🇹🇭 ไทย']];
+const TR_SPEECH = [['vi-VN', '🇻🇳 Tiếng Việt'], ['en-US', '🇬🇧 English'], ['zh-CN', '🇨🇳 中文'], ['ja-JP', '🇯🇵 日本語'], ['ko-KR', '🇰🇷 한국어'], ['th-TH', '🇹🇭 ไทย'], ['hi-IN', '🇮🇳 हिन्दी (Hindi)'], ['en-IN', '🇮🇳 English (India)']];
 function trSplit(text) {
   const parts = []; let cur = '';
   const push = (s) => { if (cur && cur.length + s.length + 1 > TR_CHUNK) { parts.push(cur); cur = ''; } cur = cur ? cur + '\n' + s : s; };
@@ -1927,7 +1927,7 @@ async function pageTranslate(el) {
   $$('trClrHist').onclick = () => { try { localStorage.removeItem(TR_KEY); } catch (e) { /* bỏ qua */ } render(); };
 
   // ---------- 💬 hội thoại song ngữ ----------
-  const CV_EN = { 'vi-VN': 'Vietnamese', 'en-US': 'English', 'zh-CN': 'Chinese (Simplified)', 'ja-JP': 'Japanese', 'ko-KR': 'Korean', 'th-TH': 'Thai' };
+  const CV_EN = { 'vi-VN': 'Vietnamese', 'en-US': 'English', 'zh-CN': 'Chinese (Simplified)', 'ja-JP': 'Japanese', 'ko-KR': 'Korean', 'th-TH': 'Thai', 'hi-IN': 'Hindi', 'en-IN': 'English' };
   const CV_SHORT = Object.fromEntries(TR_SPEECH.map(([v, t]) => [v, t.replace(/^\S+\s/, '')]));
   const cvGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
   const cvSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* đầy bộ nhớ */ } };
@@ -1955,8 +1955,8 @@ async function pageTranslate(el) {
   }
   const VI_RE = /[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/i;
   function guessWho(text) {
-    const hasVi = VI_RE.test(text); const cjk = /[\u3040-\u30ff\u4e00-\u9fff]/.test(text), ko = /[\uac00-\ud7af]/.test(text), th = /[\u0e00-\u0e7f]/.test(text);
-    const fit = (code) => (code === 'vi-VN' ? hasVi : code === 'zh-CN' || code === 'ja-JP' ? cjk : code === 'ko-KR' ? ko : code === 'th-TH' ? th : code === 'en-US' ? /[a-z]/i.test(text) && !hasVi && !cjk && !ko && !th : false);
+    const hasVi = VI_RE.test(text); const hi = /[\u0900-\u097f]/.test(text); const cjk = /[\u3040-\u30ff\u4e00-\u9fff]/.test(text), ko = /[\uac00-\ud7af]/.test(text), th = /[\u0e00-\u0e7f]/.test(text);
+    const fit = (code) => (code === 'vi-VN' ? hasVi : code === 'zh-CN' || code === 'ja-JP' ? cjk : code === 'ko-KR' ? ko : code === 'th-TH' ? th : code === 'hi-IN' ? hi : code === 'en-US' || code === 'en-IN' ? /[a-z]/i.test(text) && !hasVi && !cjk && !ko && !th && !hi : false);
     const a = fit(CV.langA), b = fit(CV.langB);
     return a && !b ? 'a' : b && !a ? 'b' : '';
   }
