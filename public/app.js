@@ -1844,15 +1844,33 @@ function meowAt(ctx, t, pitch = 1, dur = 0.55) {
   osc.connect(f2); f2.connect(g2); g2.connect(env);
   [osc, vib].forEach((o) => { o.start(t); o.stop(t + dur + 0.05); });
 }
-// đơn mới: "meow meow" · tin nhắn mới: "meow" ngắn, cao giọng
-function quack(kind = 'order') {
+// Tiếng mèo thật (public/sounds/meow.mp3). Tải 1 lần; lỗi thì dùng tiếng tổng hợp ở trên.
+DUCK.buf = null; DUCK.loading = null;
+function meowBuf(ctx) {
+  if (DUCK.buf || DUCK.loading) return DUCK.loading;
+  DUCK.loading = fetch('/sounds/meow.mp3').then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+    .then((a) => new Promise((ok, no) => ctx.decodeAudioData(a, ok, no)))
+    .then((b) => { DUCK.buf = b; return b; })
+    .catch(() => { DUCK.loading = null; return null; });
+  return DUCK.loading;
+}
+function playMeow(ctx, t, rate = 1, vol = 1) {
+  const src = ctx.createBufferSource(); src.buffer = DUCK.buf; src.playbackRate.value = rate;
+  const g = ctx.createGain(); g.gain.value = vol; src.connect(g); g.connect(ctx.destination);
+  src.start(t);
+  return DUCK.buf.duration / rate;
+}
+// đơn mới: tiếng mèo thật · tin nhắn mới: cùng tiếng đó, cao giọng hơn một chút
+async function quack(kind = 'order') {
   const ctx = duckCtx(); if (!ctx) return;
+  if (!DUCK.buf) await meowBuf(ctx);
   const t = ctx.currentTime + 0.03;
+  if (DUCK.buf) { if (kind === 'order') playMeow(ctx, t, 1); else playMeow(ctx, t, 1.18, 0.9); return; }
   if (kind === 'order') { meowAt(ctx, t, 1, 0.5); meowAt(ctx, t + 0.62, 0.92, 0.6); }
   else meowAt(ctx, t, 1.25, 0.42);
 }
 // trình duyệt chỉ cho phát âm thanh sau khi người dùng bấm vào trang ít nhất 1 lần
-['pointerdown', 'keydown'].forEach((ev) => window.addEventListener(ev, () => { if (duckOn()) duckCtx(); }, { once: true, capture: true }));
+['pointerdown', 'keydown'].forEach((ev) => window.addEventListener(ev, () => { if (duckOn()) { const c = duckCtx(); if (c) meowBuf(c); } }, { once: true, capture: true }));
 function setBadge(n) {
   DUCK.badge = n;
   document.title = (n ? `(${n}) 🐱 ` : '') + DUCK.baseTitle;
