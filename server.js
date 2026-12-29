@@ -231,8 +231,8 @@ const server = http.createServer(async (req, res) => {
     }
     // nhật ký lỗi micro từ trình duyệt (chỉ mã lỗi + loại trình duyệt, không có nội dung) để biết điện thoại nào nói không được
     if (p === '/api/mic-log') {
-      const L = global.__micLog || (global.__micLog = []);
-      if (req.method === 'POST') { let b = {}; try { b = JSON.parse((await readBody(req, 4e3)) || '{}'); } catch (e) { /* bỏ qua */ } L.unshift({ at: new Date().toISOString(), error: String(b.error || '').slice(0, 40), gum: String(b.gum || '').slice(0, 200), browser: String(b.browser || '').slice(0, 40), ua: String(req.headers['user-agent'] || '').slice(0, 220) }); L.length = Math.min(L.length, 30); return send(res, 200, { ok: true }); }
+      const L = store.get('mic:log', []); // lưu lại để không mất khi Render khởi động lại
+      if (req.method === 'POST') { let b = {}; try { b = JSON.parse((await readBody(req, 4e3)) || '{}'); } catch (e) { /* bỏ qua */ } L.unshift({ at: new Date().toISOString(), error: String(b.error || '').slice(0, 40), gum: String(b.gum || '').slice(0, 200), browser: String(b.browser || '').slice(0, 40), ua: String(req.headers['user-agent'] || '').slice(0, 220) }); L.length = Math.min(L.length, 30); store.set('mic:log', L); return send(res, 200, { ok: true }); }
       return send(res, 200, { list: L });
     }
     if (p === '/api/translate' && req.method === 'POST') {
