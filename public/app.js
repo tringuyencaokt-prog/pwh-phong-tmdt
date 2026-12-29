@@ -1098,13 +1098,10 @@ const PNL_ROWS = [
     ['Tổng phí sàn', 'fees', 'negpct', 0, 'feePct', 'strong'],
     ['Đơn tính theo phí thật', 'feeRealPct', 'pct', 1],
   ]],
-  ['QUẢNG CÁO', [
-    ['Quảng cáo (phiếu chi nhóm Quảng cáo)', 'ads', 'negpct', 0, 'adsPct'],
-    ['Shopee Ads ghi nhận (tham khảo, không trừ)', 'adsRef', 'ref', 1],
-    ['Doanh thu / quảng cáo', 'roas', 'x', 1],
-  ]],
   ['CHI PHÍ VẬN HÀNH', [
-    ['Phiếu chi (trừ quảng cáo)', 'otherOpex', 'neg', 1],
+    ['Quảng cáo (theo số tiền nạp của shop)', 'ads', 'negpct', 0, 'adsPct'],
+    ['Mua gói', 'pack', 'neg', 1],
+    ['Phiếu chi khác', 'otherOpex', 'neg', 1],
     ['Tổng chi phí vận hành', 'opex', 'neg', 0, null, 'strong'],
   ]],
   ['LÃI RÒNG', [
@@ -1170,13 +1167,12 @@ async function pageProfit(el) {
       [`Doanh thu thuần ${d.year}`, vnd(TT.net), `${nf(TT.success)} đơn · AOV ${vnd(TT.aov)}`, ''],
       ['Lãi gộp', vnd(TT.grossProfit), `Biên lãi gộp ${pct(TT.grossMargin)}`, ''],
       ['Phí sàn', vnd(TT.fees), `${pct(TT.feePct)} doanh thu · ${pct(TT.feeRealPct)} ${T('đơn theo phí thật')}`, ''],
-      ['Quảng cáo', vnd(TT.ads), TT.ads ? `${pct(TT.adsPct)} doanh thu · ${T('nhập tay')}` : `${T('Chưa nhập')} · Shopee Ads ${vnd(TT.adsRef)}`, TT.ads ? '' : 'warn'],
-      ['Chi phí vận hành', vnd(TT.opex), TT.opex ? T('Từ phiếu chi') : T('Chưa nhập phiếu chi'), TT.opex ? '' : 'warn'],
+      ['Chi phí vận hành', vnd(TT.opex), TT.opex ? `${T('Quảng cáo (tiền nạp)')} ${vnd(TT.ads)} · ${T('mua gói')} ${vnd(TT.pack)} · ${T('khác')} ${vnd(TT.otherOpex)}` : T('Chưa nhập phiếu chi'), TT.opex ? '' : 'warn'],
       ['Lãi ròng ước tính', vnd(TT.netProfit), `Biên lãi ròng ${pct(TT.netMargin)}`, TT.netProfit >= 0 ? 'good' : 'bad'],
       ['Tiền thực nhận', vnd(TT.realIn), `${T('Sàn chuyển')} ${vnd(TT.received)} + ${T('phiếu thu')} ${vnd(TT.ledgerIn)}`, ''],
     ];
     const fr = d.feeRates;
-    $('#pNote').innerHTML = `* ${T('Tháng hiện tại chưa trọn tháng.')} ${T('Phí sàn lấy thật trên từng đơn từ Shopee (hoa hồng, phí dịch vụ, phí thanh toán, voucher shop, tiền về); đơn chưa được Shopee quyết toán thì ước tính theo tỷ lệ thật trung bình')}: ${T('cố định')} ${pct(fr.com)}, ${T('dịch vụ')} ${pct(fr.svc)}, ${T('thanh toán')} ${pct(fr.txn)}, ${T('khác')} ${pct(fr.other)}${fr.real ? ` (${nf(fr.n)} ${T('đơn thật')})` : ` (${T('chưa đủ đơn thật, đang dùng mức mặc định')})`}. ${T('Quảng cáo và chi phí vận hành lấy từ phiếu chi ở cuối trang.')}`;
+    $('#pNote').innerHTML = `* ${T('Tháng hiện tại chưa trọn tháng.')} ${T('Phí sàn lấy thật trên từng đơn từ Shopee (hoa hồng, phí dịch vụ, phí thanh toán, voucher shop, tiền về); đơn chưa được Shopee quyết toán thì ước tính theo tỷ lệ thật trung bình')}: ${T('cố định')} ${pct(fr.com)}, ${T('dịch vụ')} ${pct(fr.svc)}, ${T('thanh toán')} ${pct(fr.txn)}, ${T('khác')} ${pct(fr.other)}${fr.real ? ` (${nf(fr.n)} ${T('đơn thật')})` : ` (${T('chưa đủ đơn thật, đang dùng mức mặc định')})`}. ${T('Chi phí vận hành lấy từ phiếu chi ở cuối trang: nhóm "Quảng cáo" là tiền nạp quảng cáo (app cũng tự ghi khi thấy số dư Shopee Ads tăng), nhóm "Mua gói" là các gói dịch vụ đã mua.')}`;
     $('#pTiles').innerHTML = tiles.map(([t, v, sub, cls]) => `<div class="ptile ${cls}"><div class="t">${t}</div><div class="v num">${v}</div><div class="d">${sub}</div></div>`).join('');
     const cols = [...d.months, { ...TT, label: TT.label, isTotal: true }];
     $('#pTbl').innerHTML = `<table class="pnl"><thead><tr><th class="sticky">Chỉ số</th>${cols.map((c) => `<th class="r ${c.isTotal ? 'tot' : ''}">${c.label}${c.partial ? '*' : ''}</th>`).join('')}</tr></thead><tbody>
@@ -1239,7 +1235,7 @@ function ledgerSection(host, onChange) {
   let last = null, editing = null;
   host.innerHTML = `<div class="card-head led-head"><div class="grow"><h2>🧾 Phiếu thu / phiếu chi</h2></div><span class="led-tot" id="lgTot"></span>
       <button class="btn sm" id="lgThu">+ Phiếu thu</button><button class="btn sm" id="lgChi">+ Phiếu chi</button><button class="btn ghost sm" id="lgXThu">⬇ Excel thu</button><button class="btn ghost sm" id="lgXChi">⬇ Excel chi</button><button class="btn ghost sm" id="lgImp">⬆ Nhập Excel</button><input type="file" id="lgFile" accept=".xlsx,.xls,.csv" hidden></div>
-    <p class="hint">Phiếu chi tính vào <b>Chi phí vận hành</b>, phiếu chi nhóm <b>"Quảng cáo"</b> tính vào <b>Quảng cáo</b>, phiếu thu tính vào <b>Tiền thực nhận</b> của bảng lãi lỗ (theo tháng của ngày ghi). Chọn shop để tính riêng cho shop đó; để "Khoản chung" thì tính vào mọi lần xem.</p>
+    <p class="hint">Phiếu chi tính vào <b>Chi phí vận hành</b>: nhóm <b>"Quảng cáo"</b> = tiền nạp quảng cáo (app tự ghi phiếu khi thấy số dư Shopee Ads tăng, kiểm tra lại số tiền), nhóm <b>"Mua gói"</b> = gói dịch vụ, còn lại vào Phiếu chi khác. Phiếu thu tính vào <b>Tiền thực nhận</b> của bảng lãi lỗ (theo tháng của ngày ghi). Chọn shop để tính riêng cho shop đó; để "Khoản chung" thì tính vào mọi lần xem.</p>
     <form class="led-form" id="lgForm" hidden autocomplete="off">
       <label>Loại<select name="type"><option value="thu">Phiếu thu</option><option value="chi">Phiếu chi</option></select></label>
       <label>Shop<select name="shop"><option value="">Khoản chung</option>${shops.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select></label>
