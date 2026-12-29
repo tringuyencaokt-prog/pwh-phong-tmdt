@@ -763,3 +763,6 @@ label.fs-row { cursor: pointer; }
 .cv-rdel { border: 0; background: transparent; color: #b3261e; font-size: 16px; line-height: 1; cursor: pointer; padding: 2px 6px; border-radius: 50%; }
 .cv-rdel:hover { background: #fdeef0; }
 .cv-mic:disabled { opacity: .45; cursor: not-allowed; }
+.cv-lock { margin: auto; text-align: center; display: flex; flex-direction: column; gap: 10px; align-items: center; padding: 30px 10px; }
+.cv-lock input { font: inherit; padding: 9px 12px; border: 1.5px solid var(--line, #e0dcf7); border-radius: 10px; width: 220px; }
+.cv-lock .bad { color: #d4373f; }

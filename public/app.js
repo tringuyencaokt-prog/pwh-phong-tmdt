@@ -1744,7 +1744,7 @@ async function pageTranslate(el) {
   el.innerHTML = `
   <div class="tr-top" role="tablist"><button type="button" data-v="text" class="on">📝 Dịch văn bản</button><button type="button" data-v="conv">💬 Hội thoại song ngữ</button></div>
   <div class="card tr-conv" id="trConv" hidden>
-    <div class="cv-rooms"><span class="cv-rl">🔗 ${T('Phòng')}</span><div id="cvRooms" class="cv-rlist"></div><button class="btn ghost sm" id="cvNewRoom" type="button">➕ ${T('Tạo phòng')}</button></div>
+    <div class="cv-rooms"><span class="cv-rl">🔗 ${T('Phòng')}</span><div id="cvRooms" class="cv-rlist"></div><button class="btn ghost sm" id="cvNewRoom" type="button">➕ ${T('Tạo phòng')}</button><button class="btn ghost sm" id="cvPwBtn" type="button" title="${T('Đặt / đổi / bỏ mật khẩu cho phòng đang mở')}">🔑 ${T('Mật khẩu phòng')}</button></div>
     <div class="cv-room"><span>📱 ${T('Máy này của')}</span><select id="cvRole" class="tr-sel"><option value="both">${T('Cả hai (1 máy)')}</option><option value="a"></option><option value="b"></option></select><span class="cv-sync" id="cvSync"></span></div>
     <div class="cv-set">
       <div class="cv-p a"><span class="cv-dot"></span><input id="cvNameA" maxlength="20" aria-label="Tên người 1" data-no-i18n><select id="cvLangA" class="tr-sel" aria-label="Ngôn ngữ người 1">${TR_SPEECH.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></div>
@@ -1958,7 +1958,8 @@ async function pageTranslate(el) {
   const cvSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* đầy bộ nhớ */ } };
   const CV = { nameA: 'Tôi', nameB: 'Sếp', langA: 'vi-VN', langB: 'en-US', speak: true, big: false, ...cvGet('pwh_cv_set', {}) };
   const DEV = cvGet('pwh_cv_dev', null) || (() => { const d = Math.random().toString(36).slice(2, 10); cvSet('pwh_cv_dev', d); return d; })();
-  let room = cvGet('pwh_cv_room', ''), role = cvGet('pwh_cv_role', 'both'); let roomList = [], roomsAt = 0;
+  let room = cvGet('pwh_cv_room', ''), role = cvGet('pwh_cv_role', 'both'); let roomList = [], roomsAt = 0, locked = false; const keys = cvGet('pwh_cv_keys', {});
+  const key = () => keys[room] || ''; const saveKeys = () => cvSet('pwh_cv_keys', keys);
   let turns = [], cvRec = null, cvWho = null, ver = 0, since = 0, first = true; const spoken = new Set(); const pending = [];
   const cvMsg = (t) => { const m = $$('cvMsg'); m.textContent = t ? T(t) : ''; m.classList.toggle('on', !!t); };
   const P = (w) => ({ name: (w === 'b' ? CV.nameB : CV.nameA) || (w === 'b' ? 'B' : 'A'), lang: w === 'b' ? CV.langB : CV.langA });
@@ -1971,10 +1972,11 @@ async function pageTranslate(el) {
     // máy của 1 người: nút micro của người đó đứng trước
     $$('cvMicA').style.order = role === 'b' ? 2 : 1; $$('cvMicB').style.order = role === 'b' ? 1 : 2;
     $$('trConv').classList.toggle('big', !!CV.big); cvSet('pwh_cv_set', { speak: CV.speak, big: CV.big, nameA: CV.nameA, nameB: CV.nameB, langA: CV.langA, langB: CV.langB });
-    if (push && room && roomList.some((x) => x.id === room)) post('/api/conv/settings', { room, nameA: CV.nameA, nameB: CV.nameB, langA: CV.langA, langB: CV.langB }).catch(() => {});
+    if (push && room && !locked && roomList.some((x) => x.id === room)) post('/api/conv/settings', { room, key: key(), nameA: CV.nameA, nameB: CV.nameB, langA: CV.langA, langB: CV.langB }).catch(() => {});
   }
   const hm = (t) => new Date(t).toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit' });
   function cvRender() {
+    if (locked) return;
     const box = $$('cvLog'); const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
     const L = [...turns, ...pending];
     box.innerHTML = L.length ? L.map((x) => `<div class="cv-b ${mine(x.who) ? 'a' : 'b'} ${x.who === 'b' ? 'pb' : 'pa'}"><small><b data-no-i18n>${esc(P(x.who).name)}</b> · ${hm(x.t)}${x.dev && x.dev !== DEV ? ' · 📱' : ''}</small><div class="cv-o" data-no-i18n>${esc(x.src)}</div><div class="cv-t" data-no-i18n>${x.err ? `<span class="cv-err">⚠️ ${esc(x.err)}</span>` : x.out ? esc(x.out) : '<span class="cv-wait">…</span>'}</div>${x.out ? `<button class="cv-say" type="button" data-id="${x.id}" title="${T('Đọc to')}" aria-label="${T('Đọc to')}">🔊</button>` : x.err && x.id ? `<button class="cv-say" type="button" data-retry="${x.id}">↻</button>` : ''}</div>`).join('')
@@ -1992,7 +1994,9 @@ async function pageTranslate(el) {
     if ($$('trConv').hidden || document.hidden) return;
     if (Date.now() - roomsAt > 8000) await loadRooms();
     if (!room) { $$('cvSync').textContent = ''; turns = []; cvRender(); return; }
-    const r = await api(`/api/conv?room=${encodeURIComponent(room)}&since=${since}`).catch(() => null);
+    const r = await api(`/api/conv?room=${encodeURIComponent(room)}&since=${since}`, { headers: { 'x-room-key': encodeURIComponent(key()) } }).catch(() => null);
+    if (r && r.locked) { if (!locked) { locked = true; showLock(r.name, !!key()); } return; }
+    if (locked) { locked = false; drawRooms(); }
     if (r && r.exists === false) { toast('⚠️ ' + T('Phòng này đã bị xóa')); await loadRooms(); pickRoom(roomList[0]?.id || ''); return; }
     if (!r || r.error) { $$('cvSync').textContent = '⚠️ ' + T('mất kết nối'); return; }
     $$('cvSync').textContent = '🟢 ' + T('đồng bộ');
@@ -2015,22 +2019,43 @@ async function pageTranslate(el) {
   }
   function drawRooms() {
     const now = Date.now();
-    $$('cvRooms').innerHTML = roomList.length ? roomList.map((x) => `<span class="cv-rchip ${x.id === room ? 'on' : ''}" data-room="${esc(x.id)}" title="${T('Bấm để vào phòng')}">${now - x.last < 15 * 60e3 ? '🟢' : '⚪'} <b data-no-i18n>${esc(x.name)}</b><small>${x.n} ${T('câu')}${x.last ? ' · ' + hm(x.last) : ''}</small><button type="button" class="cv-rdel" data-del="${esc(x.id)}" title="${T('Xóa phòng')}" aria-label="${T('Xóa phòng')}">×</button></span>`).join('')
+    $$('cvRooms').innerHTML = roomList.length ? roomList.map((x) => `<span class="cv-rchip ${x.id === room ? 'on' : ''}" data-room="${esc(x.id)}" title="${T('Bấm để vào phòng')}">${now - x.last < 15 * 60e3 ? '🟢' : '⚪'} ${x.locked ? '🔒 ' : ''}<b data-no-i18n>${esc(x.name)}</b><small>${x.n} ${T('câu')}${x.last ? ' · ' + hm(x.last) : ''}</small><button type="button" class="cv-rdel" data-del="${esc(x.id)}" title="${T('Xóa phòng')}" aria-label="${T('Xóa phòng')}">×</button></span>`).join('')
       : `<span class="hint" style="margin:0">${T('Chưa có phòng nào, bấm ➕ Tạo phòng để bắt đầu.')}</span>`;
-    const off = !room; ['cvMicA', 'cvMicB', 'cvSend'].forEach((id) => { $$(id).disabled = off; });
+    const off = !room || locked; ['cvMicA', 'cvMicB', 'cvSend'].forEach((id) => { $$(id).disabled = off; });
   }
-  function pickRoom(id) { room = id; cvSet('pwh_cv_room', room); turns = []; since = 0; first = true; drawRooms(); if (room) poll(); else cvRender(); }
+  function showLock(name, wrong) {
+    drawRooms(); $$('cvSync').textContent = '🔒';
+    $$('cvLog').innerHTML = `<div class="cv-lock"><div style="font-size:30px">🔒</div><b>${T('Phòng')} "<span data-no-i18n>${esc(name || room)}</span>" ${T('có mật khẩu')}</b><div class="row" style="gap:8px;justify-content:center"><input type="password" id="cvPwIn" placeholder="${T('Nhập mật khẩu phòng')}" autocomplete="off"><button class="btn y sm" id="cvPwGo" type="button">${T('Vào phòng')}</button></div><small class="bad" id="cvPwMsg">${wrong ? T('Sai mật khẩu, nhập lại nhé.') : ''}</small></div>`;
+    const go = () => { const v = $$('cvPwIn').value; if (!v) return; keys[room] = v; saveKeys(); first = true; since = 0; poll(); setTimeout(() => { if (locked) { const m2 = $$('cvPwMsg'); if (m2) m2.textContent = T('Sai mật khẩu, nhập lại nhé.'); } }, 900); };
+    $$('cvPwGo').onclick = go; $$('cvPwIn').onkeydown = (e) => { if (e.key === 'Enter') go(); }; setTimeout(() => $$('cvPwIn')?.focus(), 50);
+  }
+  // hỏi mật khẩu bằng hộp thoại (xóa phòng có khóa mà máy này chưa nhập mật khẩu)
+  const askPw = (title) => new Promise((ok) => { const m = openModal({ title, body: `<label class="fld"><span>${T('Mật khẩu phòng')}</span><input type="password" id="cvAskPw" autocomplete="off"></label>`, actions: [{ label: T('Hủy'), cls: 'ghost', onClick: (e2, close) => { close(); ok(null); } }, { label: T('Xác nhận'), cls: 'y', onClick: (e2, close) => { const v = e2.querySelector('#cvAskPw').value; close(); ok(v); } }] }); setTimeout(() => m.el.querySelector('#cvAskPw').focus(), 50); });
+  function pickRoom(id) { room = id; locked = false; cvSet('pwh_cv_room', room); turns = []; since = 0; first = true; drawRooms(); if (room) poll(); else cvRender(); }
   $$('cvRooms').onclick = async (e) => {
     const d = e.target.closest('[data-del]');
-    if (d) { e.stopPropagation(); const x = roomList.find((y) => y.id === d.dataset.del); if (!confirm(`${T('Xóa phòng')} "${x ? x.name : d.dataset.del}" ${T('và toàn bộ hội thoại trong phòng (trên mọi máy)?')}`)) return; const r = await post('/api/conv/rooms/delete', { room: d.dataset.del }); roomList = r.list || []; if (d.dataset.del === room) pickRoom(roomList[0]?.id || ''); else drawRooms(); toast('🗑 ' + T('Đã xóa phòng')); return; }
+    if (d) { e.stopPropagation(); const x = roomList.find((y) => y.id === d.dataset.del); if (!confirm(`${T('Xóa phòng')} "${x ? x.name : d.dataset.del}" ${T('và toàn bộ hội thoại trong phòng (trên mọi máy)?')}`)) return; let k2 = keys[d.dataset.del] || ''; if (x && x.locked && !k2) { k2 = await askPw('🔒 ' + T('Nhập mật khẩu để xóa phòng')); if (k2 == null) return; }
+      const r = await post('/api/conv/rooms/delete', { room: d.dataset.del, key: k2 }); if (r.locked) { toast('⚠️ ' + T('Sai mật khẩu, chưa xóa phòng')); return; } delete keys[d.dataset.del]; saveKeys(); roomList = r.list || []; if (d.dataset.del === room) pickRoom(roomList[0]?.id || ''); else drawRooms(); toast('🗑 ' + T('Đã xóa phòng')); return; }
     const c = e.target.closest('[data-room]'); if (c && c.dataset.room !== room) pickRoom(c.dataset.room);
   };
+  $$('cvPwBtn').onclick = () => {
+    if (!room || locked) return toast(T('Vào phòng trước (nhập đúng mật khẩu nếu phòng có khóa)'));
+    const x = roomList.find((y) => y.id === room);
+    openModal({ title: '🔑 ' + T('Mật khẩu phòng') + ' ' + (x ? x.name : room), body: `<p>${x && x.locked ? T('Phòng đang có mật khẩu. Nhập mật khẩu mới để đổi, hoặc để trống rồi bấm Lưu để bỏ mật khẩu.') : T('Phòng chưa có mật khẩu. Nhập mật khẩu (tối thiểu 4 ký tự) để khóa phòng.')}</p><label class="fld"><span>${T('Mật khẩu mới')}</span><input type="password" id="cvSetPw" autocomplete="new-password"></label>`,
+      actions: [{ label: T('Hủy'), cls: 'ghost', onClick: (e2, close) => close() }, { label: T('Lưu'), cls: 'y', onClick: async (e2, close) => {
+        const pw = e2.querySelector('#cvSetPw').value;
+        const r = await post('/api/conv/rooms/password', { room, key: key(), password: pw });
+        if (r.error) return toast('⚠️ ' + r.error); if (pw) keys[room] = pw; else delete keys[room]; saveKeys(); roomList = r.list || roomList; drawRooms(); close();
+        toast(pw ? '🔒 ' + T('Đã đặt mật khẩu, máy khác cần nhập mật khẩu này để vào') : '🔓 ' + T('Đã bỏ mật khẩu phòng'));
+      } }] });
+  };
   $$('cvNewRoom').onclick = () => {
-    const m = openModal({ title: '➕ ' + T('Tạo phòng hội thoại'), body: `<label class="fld"><span>${T('Tên phòng')}</span><input id="cvNewName" maxlength="40" placeholder="${T('VD: Họp với sếp, Khách Ấn Độ…')}"></label><p class="hint">${T('Người nói và ngôn ngữ lấy theo cài đặt hiện tại, đổi được sau.')}</p>`,
+    const m = openModal({ title: '➕ ' + T('Tạo phòng hội thoại'), body: `<label class="fld"><span>${T('Tên phòng')}</span><input id="cvNewName" maxlength="40" placeholder="${T('VD: Họp với sếp, Khách Ấn Độ…')}"></label><label class="fld"><span>🔒 ${T('Mật khẩu (không bắt buộc, tối thiểu 4 ký tự)')}</span><input type="password" id="cvNewPw" autocomplete="new-password" placeholder="${T('Để trống nếu không cần')}"></label><p class="hint">${T('Người nói và ngôn ngữ lấy theo cài đặt hiện tại, đổi được sau. Có mật khẩu thì máy khác phải nhập đúng mới vào được phòng.')}</p>`,
       actions: [{ label: T('Hủy'), cls: 'ghost', onClick: (el2, close) => close() }, { label: T('Tạo mới'), cls: 'y', onClick: async (el2, close) => {
         const name = el2.querySelector('#cvNewName').value.trim(); if (!name) { el2.querySelector('#cvNewName').focus(); return; }
-        const r = await post('/api/conv/rooms/create', { name, nameA: CV.nameA, nameB: CV.nameB, langA: CV.langA, langB: CV.langB });
-        if (r.error) return toast('⚠️ ' + r.error); roomList = r.list; close(); pickRoom(r.room); toast('✅ ' + T('Đã tạo phòng') + ' ' + name);
+        const pw = el2.querySelector('#cvNewPw').value;
+        const r = await post('/api/conv/rooms/create', { name, password: pw, nameA: CV.nameA, nameB: CV.nameB, langA: CV.langA, langB: CV.langB });
+        if (r.error) return toast('⚠️ ' + r.error); if (pw) { keys[r.room] = pw; saveKeys(); } roomList = r.list; close(); pickRoom(r.room); toast('✅ ' + T('Đã tạo phòng') + ' ' + name);
       } }] });
     const ni = m.el.querySelector('#cvNewName'); ni.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); m.el.querySelector('footer [data-i="1"]').click(); } }; setTimeout(() => ni.focus(), 50);
   };
@@ -2038,7 +2063,7 @@ async function pageTranslate(el) {
     text = String(text || '').trim(); if (!text) return;
     if (!room) { cvMsg('Chưa có phòng, bấm ➕ Tạo phòng trước.'); return; }
     const tmp = { who: who || 'a', src: text, out: '', t: Date.now(), dev: DEV }; pending.push(tmp); cvRender(); cvMsg('');
-    const r = await post('/api/conv/say', { room, who: who || '', text, device: DEV }).catch(() => ({ error: T('Mất kết nối tới máy chủ, thử lại nhé.') }));
+    const r = await post('/api/conv/say', { room, key: key(), who: who || '', text, device: DEV }).catch(() => ({ error: T('Mất kết nối tới máy chủ, thử lại nhé.') }));
     pending.splice(pending.indexOf(tmp), 1);
     if (r.error) { cvMsg(r.error); cvRender(); return; }
     const x = r.turn; spoken.add(x.id); const i = turns.findIndex((y) => y.id === x.id); if (i >= 0) turns[i] = x; else turns.push(x);
@@ -2069,7 +2094,7 @@ async function pageTranslate(el) {
   $$('cvSend').onclick = typed; $$('cvTxt').onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); typed(); } };
   $$('cvLog').onclick = async (e) => {
     const b = e.target.closest('[data-id]'); if (b) { const x = turns.find((y) => y.id === b.dataset.id); if (x) say(x.out, P(x.who === 'b' ? 'a' : 'b').lang); }
-    const rb = e.target.closest('[data-retry]'); if (rb) { const r = await post('/api/conv/retry', { room, id: rb.dataset.retry }); if (r.error) cvMsg(r.error); poll(); }
+    const rb = e.target.closest('[data-retry]'); if (rb) { const r = await post('/api/conv/retry', { room, key: key(), id: rb.dataset.retry }); if (r.error) cvMsg(r.error); poll(); }
   };
   let nameT = null;
   ['cvNameA', 'cvNameB'].forEach((id) => { $$(id).oninput = (e) => { CV[id === 'cvNameA' ? 'nameA' : 'nameB'] = e.target.value.trim(); clearTimeout(nameT); nameT = setTimeout(() => cvSettings(true), 600); cvRender(); }; });
@@ -2079,7 +2104,7 @@ async function pageTranslate(el) {
   $$('cvSpeak').onchange = (e) => { CV.speak = e.target.checked; cvSettings(false); if (!e.target.checked && window.speechSynthesis) speechSynthesis.cancel(); };
   $$('cvBig').onclick = () => { CV.big = !CV.big; cvSettings(false); cvRender(); };
   $$('cvCopy').onclick = async () => { const t = turns.filter((x) => x.out).map((x) => `[${hm(x.t)}] ${P(x.who).name}: ${x.src}\n   → ${x.out}`).join('\n\n'); try { await navigator.clipboard.writeText(t); $$('cvCopyTxt').textContent = T('Đã chép'); setTimeout(() => { $$('cvCopyTxt').textContent = T('Chép hội thoại'); }, 1500); } catch (e) { cvMsg('Không chép được, hãy bôi đen rồi chép tay.'); } };
-  $$('cvClear').onclick = async () => { if (turns.length && !confirm(T('Xóa toàn bộ cuộc hội thoại trong phòng này (xóa trên mọi máy)?'))) return; await post('/api/conv/clear', { room }); turns = []; since = 0; cvRender(); };
+  $$('cvClear').onclick = async () => { if (turns.length && !confirm(T('Xóa toàn bộ cuộc hội thoại trong phòng này (xóa trên mọi máy)?'))) return; await post('/api/conv/clear', { room, key: key() }); turns = []; since = 0; cvRender(); };
   // chuyển giữa dịch văn bản và hội thoại
   const trView = (v) => { el.querySelectorAll('.tr-top button').forEach((b) => b.classList.toggle('on', b.dataset.v === v)); $$('trConv').hidden = v !== 'conv'; el.querySelectorAll('.tr-box, .tr-box ~ .tr-hint, .tr-box ~ .card').forEach((x) => { x.hidden = v === 'conv'; }); try { localStorage.setItem('pwh_tr_view', v); } catch (e) { /* bỏ qua */ } if (v === 'conv') { first = true; since = 0; roomsAt = 0; poll(); } };
   el.querySelector('.tr-top').onclick = (e) => { const b = e.target.closest('[data-v]'); if (b) trView(b.dataset.v); };

@@ -264,7 +264,7 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/api/conv')) {
       try {
         const CV = require('./lib/conv');
-        if (req.method === 'GET' && p === '/api/conv') return send(res, 200, CV.load(q));
+        if (req.method === 'GET' && p === '/api/conv') return send(res, 200, CV.load({ ...q, key: req.headers['x-room-key'] ? decodeURIComponent(String(req.headers['x-room-key'])) : '' }));
         if (req.method === 'GET' && p === '/api/conv/rooms') return send(res, 200, CV.rooms());
         if (req.method === 'POST') {
           let body = {}; try { body = JSON.parse((await readBody(req, 2e4)) || '{}'); } catch { /* bỏ qua */ }
@@ -274,6 +274,7 @@ const server = http.createServer(async (req, res) => {
           if (p === '/api/conv/clear') return send(res, 200, CV.clear(body));
           if (p === '/api/conv/rooms/create') return send(res, 200, CV.create(body));
           if (p === '/api/conv/rooms/delete') return send(res, 200, CV.remove(body));
+          if (p === '/api/conv/rooms/password') return send(res, 200, CV.password(body));
         }
         return send(res, 404, { error: 'Không có' });
       } catch (e) { return send(res, 200, { error: e.message }); }
