@@ -260,6 +260,21 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'POST') { let b = {}; try { b = JSON.parse((await readBody(req, 4e3)) || '{}'); } catch (e) { /* bỏ qua */ } L.unshift({ at: new Date().toISOString(), error: String(b.error || '').slice(0, 40), gum: String(b.gum || '').slice(0, 200), browser: String(b.browser || '').slice(0, 40), ua: String(req.headers['user-agent'] || '').slice(0, 220) }); L.length = Math.min(L.length, 30); store.set('mic:log', L); return send(res, 200, { ok: true }); }
       return send(res, 200, { list: L });
     }
+    // 💬 hội thoại song ngữ dùng chung nhiều thiết bị
+    if (p.startsWith('/api/conv')) {
+      try {
+        const CV = require('./lib/conv');
+        if (req.method === 'GET' && p === '/api/conv') return send(res, 200, CV.load(q));
+        if (req.method === 'POST') {
+          let body = {}; try { body = JSON.parse((await readBody(req, 2e4)) || '{}'); } catch { /* bỏ qua */ }
+          if (p === '/api/conv/say') return send(res, 200, await CV.say(body));
+          if (p === '/api/conv/retry') return send(res, 200, await CV.retry(body));
+          if (p === '/api/conv/settings') return send(res, 200, CV.settings(body));
+          if (p === '/api/conv/clear') return send(res, 200, CV.clear(body));
+        }
+        return send(res, 404, { error: 'Không có' });
+      } catch (e) { return send(res, 200, { error: e.message }); }
+    }
     if (p === '/api/translate' && req.method === 'POST') {
       let body = {}; try { body = JSON.parse((await readBody(req, 8e6)) || '{}'); } catch (e) { return send(res, 413, { error: 'Ảnh hoặc văn bản quá lớn.' }); }
       return send(res, 200, await TR.translate(body));

@@ -749,3 +749,8 @@ label.fs-row { cursor: pointer; }
 .fs-tbl tr.sel td { box-shadow: inset 0 0 0 9999px rgba(107, 91, 230, .06); }
 .fs-need .bad{color:#d4373f} .fs-need small.bad{display:block;font-size:11px;font-weight:700} .fs-tbl tr.over td.fs-need{background:#fdeef0}
 .pnl-est{color:#c27a00;font-style:normal;font-weight:700;cursor:help}
+.cv-room { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 10px 16px 0; font-size: 13px; font-weight: 600; color: #4b4770; }
+.cv-room input { width: 120px; font: inherit; padding: 7px 10px; border: 1.5px solid var(--line, #e0dcf7); border-radius: 10px; }
+.cv-sync { font-weight: 500; color: #7a7799; font-size: 12px; margin-left: auto; }
+.cv-b.pb { background: #fff4dc; } .cv-b.pa { background: #ece9ff; }
+.cv-mics { display: flex; } .cv-mics .cv-mic { flex: 1; }

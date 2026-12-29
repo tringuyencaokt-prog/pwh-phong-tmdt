@@ -1734,6 +1734,7 @@ async function pageTranslate(el) {
   el.innerHTML = `
   <div class="tr-top" role="tablist"><button type="button" data-v="text" class="on">📝 Dịch văn bản</button><button type="button" data-v="conv">💬 Hội thoại song ngữ</button></div>
   <div class="card tr-conv" id="trConv" hidden>
+    <div class="cv-room"><span>🔗 ${T('Phòng')}</span><input id="cvRoom" maxlength="24" data-no-i18n title="${T('2 máy nhập cùng tên phòng là thấy chung cuộc hội thoại')}"><span>📱 ${T('Máy này của')}</span><select id="cvRole" class="tr-sel"><option value="both">${T('Cả hai (1 máy)')}</option><option value="a"></option><option value="b"></option></select><span class="cv-sync" id="cvSync"></span></div>
     <div class="cv-set">
       <div class="cv-p a"><span class="cv-dot"></span><input id="cvNameA" maxlength="20" aria-label="Tên người 1" data-no-i18n><select id="cvLangA" class="tr-sel" aria-label="Ngôn ngữ người 1">${TR_SPEECH.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></div>
       <button class="tr-ic" id="cvSwapP" type="button" title="Đổi ngôn ngữ 2 bên" aria-label="Đổi ngôn ngữ 2 bên">⇄</button>
@@ -1744,7 +1745,7 @@ async function pageTranslate(el) {
     <div class="cv-mics"><button class="cv-mic a" id="cvMicA" type="button" aria-pressed="false">🎙️ <b id="cvMicAName" data-no-i18n></b><small id="cvMicALang"></small></button><button class="cv-mic b" id="cvMicB" type="button" aria-pressed="false">🎙️ <b id="cvMicBName" data-no-i18n></b><small id="cvMicBLang"></small></button></div>
     <div class="cv-in"><input id="cvTxt" data-no-i18n placeholder="${T('Hoặc gõ câu (tiếng nào trong 2 tiếng cũng được), Enter để dịch…')}" aria-label="Gõ câu cần dịch"><button class="btn" id="cvSend" type="button">Dịch</button></div>
     <div class="cv-tools"><label><input type="checkbox" id="cvSpeak"> 🔊 <span>Tự đọc to bản dịch</span></label><button class="tr-ic" id="cvBig" type="button">🔍 <span>Chữ to</span></button><button class="tr-ic" id="cvCopy" type="button">📋 <span id="cvCopyTxt">Chép hội thoại</span></button><button class="tr-ic" id="cvClear" type="button">🗑 <span>Xóa</span></button></div>
-    <p class="tr-hint" style="margin:8px 16px 14px">Bấm nút của người đang nói, nói 1 câu, ngừng là tự dịch sang tiếng của người kia (và đọc to nếu bật 🔊). Gõ chữ thì app tự nhận ra là tiếng nào.</p>
+    <p class="tr-hint" style="margin:8px 16px 14px">Bấm nút của người đang nói, nói 1 câu, ngừng là tự dịch sang tiếng của người kia (và đọc to nếu bật 🔊). Gõ chữ thì app tự nhận ra là tiếng nào. <b>2 máy</b> (VD: bạn cầm điện thoại, sếp dùng laptop): mở trang này trên cả 2 máy, nhập <b>cùng tên phòng</b>, mỗi máy chọn "Máy này của" người cầm máy, câu ai nói cũng hiện trên cả 2 máy và máy chỉ đọc to câu của người kia.</p>
   </div>
   <div class="card tr-box">
     <div class="tr-modes" role="radiogroup" aria-label="Chiều dịch">
@@ -1939,52 +1940,68 @@ async function pageTranslate(el) {
   };
   $$('trClrHist').onclick = () => { try { localStorage.removeItem(TR_KEY); } catch (e) { /* bỏ qua */ } render(); };
 
-  // ---------- 💬 hội thoại song ngữ ----------
+  // ---------- 💬 hội thoại song ngữ (dùng chung nhiều máy qua máy chủ) ----------
   const CV_EN = { 'vi-VN': 'Vietnamese', 'en-US': 'English', 'zh-CN': 'Chinese (Simplified)', 'ja-JP': 'Japanese', 'ko-KR': 'Korean', 'th-TH': 'Thai', 'hi-IN': 'Hindi', 'en-IN': 'English' };
   const CV_SHORT = Object.fromEntries(TR_SPEECH.map(([v, t]) => [v, t.replace(/^\S+\s/, '')]));
   const cvGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
   const cvSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* đầy bộ nhớ */ } };
-  const CV = cvGet('pwh_cv_set', { nameA: 'Tôi', nameB: 'Sếp', langA: 'vi-VN', langB: 'en-US', speak: true, big: false });
-  let turns = cvGet('pwh_cv_log', []); let cvRec = null, cvWho = null;
+  const CV = { nameA: 'Tôi', nameB: 'Sếp', langA: 'vi-VN', langB: 'en-US', speak: true, big: false, ...cvGet('pwh_cv_set', {}) };
+  const DEV = cvGet('pwh_cv_dev', null) || (() => { const d = Math.random().toString(36).slice(2, 10); cvSet('pwh_cv_dev', d); return d; })();
+  let room = cvGet('pwh_cv_room', 'chung'), role = cvGet('pwh_cv_role', 'both');
+  let turns = [], cvRec = null, cvWho = null, ver = 0, since = 0, first = true; const spoken = new Set(); const pending = [];
   const cvMsg = (t) => { const m = $$('cvMsg'); m.textContent = t ? T(t) : ''; m.classList.toggle('on', !!t); };
   const P = (w) => ({ name: (w === 'b' ? CV.nameB : CV.nameA) || (w === 'b' ? 'B' : 'A'), lang: w === 'b' ? CV.langB : CV.langA });
-  function cvSettings() {
-    $$('cvNameA').value = CV.nameA; $$('cvNameB').value = CV.nameB; $$('cvLangA').value = CV.langA; $$('cvLangB').value = CV.langB; $$('cvSpeak').checked = CV.speak !== false;
+  const mine = (w) => (role === 'both' ? w !== 'b' : w === role); // câu hiện bên phải
+  function cvSettings(push) {
+    $$('cvRoom').value = room; $$('cvNameA').value = CV.nameA; $$('cvNameB').value = CV.nameB; $$('cvLangA').value = CV.langA; $$('cvLangB').value = CV.langB; $$('cvSpeak').checked = CV.speak !== false;
+    const ro = $$('cvRole'); ro.options[1].textContent = P('a').name; ro.options[2].textContent = P('b').name; ro.value = role;
     $$('cvMicAName').textContent = P('a').name + ' ' + T('nói'); $$('cvMicBName').textContent = P('b').name + ' ' + T('nói');
     $$('cvMicALang').textContent = CV_SHORT[CV.langA]; $$('cvMicBLang').textContent = CV_SHORT[CV.langB];
-    $$('trConv').classList.toggle('big', !!CV.big); cvSet('pwh_cv_set', CV);
+    // máy của 1 người: nút micro của người đó đứng trước
+    $$('cvMicA').style.order = role === 'b' ? 2 : 1; $$('cvMicB').style.order = role === 'b' ? 1 : 2;
+    $$('trConv').classList.toggle('big', !!CV.big); cvSet('pwh_cv_set', { speak: CV.speak, big: CV.big, nameA: CV.nameA, nameB: CV.nameB, langA: CV.langA, langB: CV.langB });
+    if (push) post('/api/conv/settings', { room, nameA: CV.nameA, nameB: CV.nameB, langA: CV.langA, langB: CV.langB }).catch(() => {});
   }
   const hm = (t) => new Date(t).toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit' });
   function cvRender() {
-    const box = $$('cvLog');
-    box.innerHTML = turns.length ? turns.map((x, i) => `<div class="cv-b ${x.who === 'b' ? 'b' : 'a'}"><small><b data-no-i18n>${esc(P(x.who).name)}</b> · ${hm(x.t)}</small><div class="cv-o" data-no-i18n>${esc(x.src)}</div><div class="cv-t" data-no-i18n>${x.err ? `<span class="cv-err">⚠️ ${esc(x.err)}</span>` : x.out ? esc(x.out) : '<span class="cv-wait">…</span>'}</div>${x.out ? `<button class="cv-say" type="button" data-i="${i}" title="${T('Đọc to')}" aria-label="${T('Đọc to')}">🔊</button>` : x.err ? `<button class="cv-say" type="button" data-retry="${i}">↻</button>` : ''}</div>`).join('')
+    const box = $$('cvLog'); const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+    const L = [...turns, ...pending];
+    box.innerHTML = L.length ? L.map((x) => `<div class="cv-b ${mine(x.who) ? 'a' : 'b'} ${x.who === 'b' ? 'pb' : 'pa'}"><small><b data-no-i18n>${esc(P(x.who).name)}</b> · ${hm(x.t)}${x.dev && x.dev !== DEV ? ' · 📱' : ''}</small><div class="cv-o" data-no-i18n>${esc(x.src)}</div><div class="cv-t" data-no-i18n>${x.err ? `<span class="cv-err">⚠️ ${esc(x.err)}</span>` : x.out ? esc(x.out) : '<span class="cv-wait">…</span>'}</div>${x.out ? `<button class="cv-say" type="button" data-id="${x.id}" title="${T('Đọc to')}" aria-label="${T('Đọc to')}">🔊</button>` : x.err && x.id ? `<button class="cv-say" type="button" data-retry="${x.id}">↻</button>` : ''}</div>`).join('')
       : `<div class="empty">${T('Chưa có câu nào. Bấm nút micro của người đang nói, hoặc gõ câu bên dưới.')}</div>`;
-    box.scrollTop = box.scrollHeight;
+    if (atEnd || first) box.scrollTop = box.scrollHeight;
   }
-  const cvSave = () => cvSet('pwh_cv_log', turns.slice(-100).filter((x) => x.out));
   function say(text, lang) {
     if (!window.speechSynthesis || !text) return;
     try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = lang; const v = speechSynthesis.getVoices().find((x) => x.lang && x.lang.replace('_', '-').toLowerCase().startsWith(lang.slice(0, 2).toLowerCase())); if (v) u.voice = v; u.rate = 0.95; speechSynthesis.speak(u); } catch (e) { /* bỏ qua */ }
   }
-  const VI_RE = /[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/i;
-  function guessWho(text) {
-    const hasVi = VI_RE.test(text); const hi = /[\u0900-\u097f]/.test(text); const cjk = /[\u3040-\u30ff\u4e00-\u9fff]/.test(text), ko = /[\uac00-\ud7af]/.test(text), th = /[\u0e00-\u0e7f]/.test(text);
-    const fit = (code) => (code === 'vi-VN' ? hasVi : code === 'zh-CN' || code === 'ja-JP' ? cjk : code === 'ko-KR' ? ko : code === 'th-TH' ? th : code === 'hi-IN' ? hi : code === 'en-US' || code === 'en-IN' ? /[a-z]/i.test(text) && !hasVi && !cjk && !ko && !th && !hi : false);
-    const a = fit(CV.langA), b = fit(CV.langB);
-    return a && !b ? 'a' : b && !a ? 'b' : '';
+  // đọc to: máy "cả hai" đọc mọi câu; máy của 1 người chỉ đọc câu của người kia (đã dịch sang tiếng của mình)
+  const shouldSpeak = (x) => CV.speak !== false && x.out && (role === 'both' || x.who !== role);
+  async function poll() {
+    if (!el.isConnected) { clearInterval(timer); return; }
+    if ($$('trConv').hidden || document.hidden) return;
+    const r = await api(`/api/conv?room=${encodeURIComponent(room)}&since=${since}`).catch(() => null);
+    if (!r || r.error) { $$('cvSync').textContent = '⚠️ ' + T('mất kết nối'); return; }
+    $$('cvSync').textContent = '🟢 ' + T('đồng bộ');
+    if (r.fresh) { cvSettings(true); } else if (r.set && JSON.stringify(r.set) !== JSON.stringify({ nameA: CV.nameA, nameB: CV.nameB, langA: CV.langA, langB: CV.langB }) && document.activeElement?.id?.slice(0, 4) !== 'cvNa') { Object.assign(CV, r.set); cvSettings(false); }
+    if (first) { turns = r.turns; turns.forEach((x) => { if (x.out) spoken.add(x.id); }); }
+    else if (r.turns.length) { r.turns.forEach((x) => { const i = turns.findIndex((y) => y.id === x.id); if (i >= 0) turns[i] = x; else turns.push(x); }); }
+    if (!first && r.total < turns.length) turns = turns.slice(-r.total); // phòng vừa bị xóa
+    if (r.total === 0) turns = [];
+    r.turns.forEach((x) => { if (x.out && !spoken.has(x.id)) { spoken.add(x.id); if (!first && shouldSpeak(x)) say(x.out, P(x.who === 'b' ? 'a' : 'b').lang); } });
+    since = Math.max(since, ...turns.map((x) => x.u || x.t), 0); ver = r.v;
+    cvRender(); first = false;
   }
-  async function cvSend(who, text, idx) {
+  const timer = setInterval(poll, 2500);
+  function switchRoom(v) { room = String(v || 'chung').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 24) || 'chung'; cvSet('pwh_cv_room', room); turns = []; since = 0; first = true; $$('cvRoom').value = room; poll(); }
+  async function cvSend(who, text) {
     text = String(text || '').trim(); if (!text) return;
-    let x = idx != null ? turns[idx] : null;
-    if (!x) { x = { who: who || guessWho(text) || 'a', src: text, out: '', t: Date.now(), guess: !who && !guessWho(text) }; turns.push(x); }
-    x.err = ''; x.out = ''; cvRender(); cvMsg('');
-    const ctx = turns.filter((y) => y !== x && y.out).slice(-6).map((y) => ({ who: y.who, text: y.src }));
-    const body = { text, ui: 'en', pair: { a: { name: P('a').name, lang: CV_EN[CV.langA] }, b: { name: P('b').name, lang: CV_EN[CV.langB] } }, speaker: x.guess ? '' : x.who, context: ctx };
-    const r = await fetch('/api/translate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then((y) => y.json()).catch(() => ({ error: T('Mất kết nối tới máy chủ, thử lại nhé.') }));
-    if (r.error) { x.err = r.error; cvRender(); return; }
-    if (x.guess && r.from) { const f = r.from.toLowerCase(); const k = (c) => CV_EN[c].toLowerCase().split(' ')[0]; if (f.includes(k(CV.langB)) && !f.includes(k(CV.langA))) x.who = 'b'; else x.who = 'a'; x.guess = false; }
-    x.out = r.text; cvRender(); cvSave();
-    if (CV.speak !== false) say(x.out, P(x.who === 'b' ? 'a' : 'b').lang);
+    const tmp = { who: who || 'a', src: text, out: '', t: Date.now(), dev: DEV }; pending.push(tmp); cvRender(); cvMsg('');
+    const r = await post('/api/conv/say', { room, who: who || '', text, device: DEV }).catch(() => ({ error: T('Mất kết nối tới máy chủ, thử lại nhé.') }));
+    pending.splice(pending.indexOf(tmp), 1);
+    if (r.error) { cvMsg(r.error); cvRender(); return; }
+    const x = r.turn; spoken.add(x.id); const i = turns.findIndex((y) => y.id === x.id); if (i >= 0) turns[i] = x; else turns.push(x);
+    since = Math.max(since, x.u || x.t); cvRender();
+    if (shouldSpeak(x)) say(x.out, P(x.who === 'b' ? 'a' : 'b').lang);
   }
   function cvListen(who) {
     if (cvRec) { const same = cvWho === who; try { cvRec.stop(); } catch (e) { /* bỏ qua */ } if (same) return; }
@@ -1992,34 +2009,41 @@ async function pageTranslate(el) {
     if (window.speechSynthesis) speechSynthesis.cancel();
     const btn = $$(who === 'b' ? 'cvMicB' : 'cvMicA'); let heard = '', started = false;
     const r = cvRec = new SR(); cvWho = who; r.lang = P(who).lang; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
-    const live = { who, src: '…', out: '', t: Date.now(), live: true }; turns.push(live); cvRender(); cvMsg('');
+    const live = { who, src: '…', out: '', t: Date.now(), dev: DEV }; pending.push(live); cvRender(); cvMsg('');
     const wd = setTimeout(() => { if (!started) { micLog('không bắt đầu nghe', 'conv'); cvMsg(`Điện thoại không mở được nhận giọng nói (${BROWSER}).` + KB_TIP); try { r.abort(); } catch (e) { /* bỏ qua */ } } }, 4000);
     r.onstart = () => { started = true; clearTimeout(wd); btn.setAttribute('aria-pressed', 'true'); btn.classList.add('on'); };
     r.onresult = (e) => { let t = ''; for (let k = 0; k < e.results.length; k++) t += e.results[k][0].transcript; heard = t.trim(); live.src = heard || '…'; cvRender(); };
     r.onerror = async (e) => { clearTimeout(wd); const c = e.error; if (c === 'not-allowed' || c === 'service-not-allowed') cvMsg(await why(c)); else if (c === 'no-speech') cvMsg('Chưa nghe thấy gì, bấm lại rồi nói ngay nhé.'); else if (c !== 'aborted') { cvMsg('Không mở được micro: ' + c + '.' + KB_TIP); micLog(c, 'conv'); } };
     r.onend = () => {
       clearTimeout(wd); btn.setAttribute('aria-pressed', 'false'); btn.classList.remove('on'); if (cvRec === r) { cvRec = null; cvWho = null; }
-      const i = turns.indexOf(live); if (i >= 0) turns.splice(i, 1);
+      const i = pending.indexOf(live); if (i >= 0) pending.splice(i, 1);
       if (heard) cvSend(who, heard); else cvRender();
     };
     try { r.start(); } catch (e) { clearTimeout(wd); cvMsg('Không mở được micro: ' + e.message + KB_TIP); }
   }
   $$('cvMicA').onclick = () => cvListen('a'); $$('cvMicB').onclick = () => cvListen('b');
-  const typed = () => { const v = $$('cvTxt').value; $$('cvTxt').value = ''; cvSend('', v); };
+  // gõ chữ: máy của 1 người thì câu gõ là của người đó; máy "cả hai" thì để máy chủ tự nhận theo ngôn ngữ
+  const typed = () => { const v = $$('cvTxt').value; $$('cvTxt').value = ''; cvSend(role === 'both' ? '' : role, v); };
   $$('cvSend').onclick = typed; $$('cvTxt').onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); typed(); } };
-  $$('cvLog').onclick = (e) => { const b = e.target.closest('[data-i]'); if (b) { const x = turns[+b.dataset.i]; say(x.out, P(x.who === 'b' ? 'a' : 'b').lang); } const rb = e.target.closest('[data-retry]'); if (rb) { const x = turns[+rb.dataset.retry]; cvSend(x.who, x.src, +rb.dataset.retry); } };
-  ['cvNameA', 'cvNameB'].forEach((id) => { $$(id).oninput = (e) => { CV[id === 'cvNameA' ? 'nameA' : 'nameB'] = e.target.value.trim(); cvSettings(); cvRender(); }; });
-  $$('cvLangA').onchange = (e) => { CV.langA = e.target.value; cvSettings(); }; $$('cvLangB').onchange = (e) => { CV.langB = e.target.value; cvSettings(); };
-  $$('cvSwapP').onclick = () => { [CV.langA, CV.langB] = [CV.langB, CV.langA]; cvSettings(); };
-  $$('cvSpeak').onchange = (e) => { CV.speak = e.target.checked; cvSettings(); if (!e.target.checked && window.speechSynthesis) speechSynthesis.cancel(); };
-  $$('cvBig').onclick = () => { CV.big = !CV.big; cvSettings(); cvRender(); };
+  $$('cvLog').onclick = async (e) => {
+    const b = e.target.closest('[data-id]'); if (b) { const x = turns.find((y) => y.id === b.dataset.id); if (x) say(x.out, P(x.who === 'b' ? 'a' : 'b').lang); }
+    const rb = e.target.closest('[data-retry]'); if (rb) { const r = await post('/api/conv/retry', { room, id: rb.dataset.retry }); if (r.error) cvMsg(r.error); poll(); }
+  };
+  let nameT = null;
+  ['cvNameA', 'cvNameB'].forEach((id) => { $$(id).oninput = (e) => { CV[id === 'cvNameA' ? 'nameA' : 'nameB'] = e.target.value.trim(); clearTimeout(nameT); nameT = setTimeout(() => cvSettings(true), 600); cvRender(); }; });
+  $$('cvLangA').onchange = (e) => { CV.langA = e.target.value; cvSettings(true); }; $$('cvLangB').onchange = (e) => { CV.langB = e.target.value; cvSettings(true); };
+  $$('cvSwapP').onclick = () => { [CV.langA, CV.langB] = [CV.langB, CV.langA]; cvSettings(true); };
+  $$('cvRole').onchange = (e) => { role = e.target.value; cvSet('pwh_cv_role', role); cvSettings(false); cvRender(); };
+  $$('cvRoom').onchange = (e) => switchRoom(e.target.value);
+  $$('cvSpeak').onchange = (e) => { CV.speak = e.target.checked; cvSettings(false); if (!e.target.checked && window.speechSynthesis) speechSynthesis.cancel(); };
+  $$('cvBig').onclick = () => { CV.big = !CV.big; cvSettings(false); cvRender(); };
   $$('cvCopy').onclick = async () => { const t = turns.filter((x) => x.out).map((x) => `[${hm(x.t)}] ${P(x.who).name}: ${x.src}\n   → ${x.out}`).join('\n\n'); try { await navigator.clipboard.writeText(t); $$('cvCopyTxt').textContent = T('Đã chép'); setTimeout(() => { $$('cvCopyTxt').textContent = T('Chép hội thoại'); }, 1500); } catch (e) { cvMsg('Không chép được, hãy bôi đen rồi chép tay.'); } };
-  $$('cvClear').onclick = () => { if (turns.length && !confirm(T('Xóa toàn bộ cuộc hội thoại?'))) return; turns = []; cvSave(); cvRender(); };
+  $$('cvClear').onclick = async () => { if (turns.length && !confirm(T('Xóa toàn bộ cuộc hội thoại trong phòng này (xóa trên mọi máy)?'))) return; await post('/api/conv/clear', { room }); turns = []; since = 0; cvRender(); };
   // chuyển giữa dịch văn bản và hội thoại
-  const trView = (v) => { el.querySelectorAll('.tr-top button').forEach((b) => b.classList.toggle('on', b.dataset.v === v)); $$('trConv').hidden = v !== 'conv'; el.querySelectorAll('.tr-box, .tr-box ~ .tr-hint, .tr-box ~ .card').forEach((x) => { x.hidden = v === 'conv'; }); try { localStorage.setItem('pwh_tr_view', v); } catch (e) { /* bỏ qua */ } if (v === 'conv') cvRender(); };
+  const trView = (v) => { el.querySelectorAll('.tr-top button').forEach((b) => b.classList.toggle('on', b.dataset.v === v)); $$('trConv').hidden = v !== 'conv'; el.querySelectorAll('.tr-box, .tr-box ~ .tr-hint, .tr-box ~ .card').forEach((x) => { x.hidden = v === 'conv'; }); try { localStorage.setItem('pwh_tr_view', v); } catch (e) { /* bỏ qua */ } if (v === 'conv') { first = true; since = 0; poll(); } };
   el.querySelector('.tr-top').onclick = (e) => { const b = e.target.closest('[data-v]'); if (b) trView(b.dataset.v); };
   if (window.speechSynthesis) speechSynthesis.getVoices();
-  cvSettings(); trView(localStorage.getItem('pwh_tr_view') === 'conv' ? 'conv' : 'text');
+  cvSettings(false); trView(localStorage.getItem('pwh_tr_view') === 'conv' ? 'conv' : 'text');
   labels(); count(); render(); reset();
 }
 
