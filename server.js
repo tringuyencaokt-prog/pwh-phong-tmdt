@@ -189,6 +189,7 @@ const server = http.createServer(async (req, res) => {
       try {
         // tin nhắn thật của khách giữ nguyên chữ; tin mẫu thì dịch theo ngôn ngữ đang chọn
         if (req.method === 'GET' && p === '/api/cskh/chats') { const out = await CS.chats({ shop: q.shop || 'all', next: q.next || '' }); return send(res, 200, out.live ? out : localize(out, lang)); }
+        if (req.method === 'GET' && p === '/api/cskh/shapes') return send(res, 200, CS.shapes());
         if (req.method === 'GET' && p === '/api/cskh/messages') { const out = await CS.messages({ shop: q.shop, id: q.id, to_id: q.to_id }); return send(res, 200, out.live ? out : localize(out, lang)); }
         if (req.method === 'POST') {
           let body = {}; try { body = JSON.parse((await readBody(req)) || '{}'); } catch { /* bỏ qua */ }

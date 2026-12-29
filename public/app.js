@@ -2067,7 +2067,7 @@ async function pageCskh(el) {
       let msgs = [];
       const drawMsgs = () => {
         const box = $('#chMsgs'); if (!box) return;
-        box.innerHTML = msgs.length ? msgs.map((m) => `<div class="ch-msg ${m.fromShop ? 'me' : ''}"><div class="ch-bub" data-no-i18n>${m.image ? `<img src="${esc(m.image)}" alt="" loading="lazy">` : ''}${esc(m.text || (m.sticker ? '[sticker]' : m.item ? `🛍️ ${m.item.name || '#' + m.item.id}` : m.order ? `📦 ${m.order}` : m.type && m.type !== 'text' ? `[${m.type}]` : ''))}</div><small>${fmtTs(m.ts)}</small></div>`).join('') : `<div class="empty">${T('Chưa có tin nhắn')}</div>`;
+        box.innerHTML = msgs.length ? msgs.map((m) => `<div class="ch-msg ${m.fromShop ? 'me' : ''}"><div class="ch-bub" data-no-i18n>${m.image ? `<img src="${esc(m.image)}" alt="" loading="lazy">` : ''}${esc(m.text || (m.products?.length ? '' : m.sticker ? '[sticker]' : m.item ? `🛍️ ${m.item.name || '#' + m.item.id}` : m.order ? `📦 ${m.order}` : m.type && m.type !== 'text' ? `[${m.type}]` : ''))}${m.products?.length ? `<div class="ch-prods">${m.products.map((p) => `<a class="ch-prod" href="${esc(p.url)}" target="_blank" rel="noopener">${p.image ? `<img src="${esc(p.image)}" alt="" loading="lazy">` : '<span>🛍️</span>'}<div><b>${esc(p.name)}</b><small>${vnd(p.price)}${p.priceMax && p.priceMax !== p.price ? ' – ' + vnd(p.priceMax) : ''} · ${T('tồn')} ${nf(p.stock)}${p.models ? ` · ${p.models} ${T('phân loại')}` : ''}</small></div></a>`).join('')}</div>` : ''}</div><small>${fmtTs(m.ts)}</small></div>`).join('') : `<div class="empty">${T('Chưa có tin nhắn')}</div>`;
         box.scrollTop = box.scrollHeight;
       };
       const r = await api('/api/cskh/messages?' + new URLSearchParams({ shop: c.shop, id: c.id, to_id: c.to_id })).catch((e) => ({ error: e.message }));
@@ -2078,7 +2078,7 @@ async function pageCskh(el) {
       $('#chAi').onclick = async () => {
         const btn = $('#chAi'); btn.disabled = true; btn.textContent = T('Đang soạn…');
         const lastBuyer = [...msgs].reverse().find((m) => !m.fromShop);
-        const d = await api('/api/cskh/draft', { method: 'POST', body: JSON.stringify({ kind: 'chat', text: lastBuyer?.text || c.last || '', history: msgs.map((m) => ({ fromShop: m.fromShop, text: m.text })) }) }).catch((e) => ({ error: e.message }));
+        const d = await api('/api/cskh/draft', { method: 'POST', body: JSON.stringify({ kind: 'chat', text: lastBuyer?.text || c.last || '', history: msgs.map((m) => ({ fromShop: m.fromShop, text: m.text, items: m.items, type: m.type })), products: [...new Map(msgs.slice(-8).flatMap((m) => m.products || []).map((p) => [p.id, p])).values()].slice(0, 4) }) }).catch((e) => ({ error: e.message }));
         btn.disabled = false; btn.textContent = '🐶 ' + T('Gợi ý trả lời');
         if (d.text) { txt.value = d.text; txt.focus(); } else toast(d.error || T('Chưa soạn được'));
       };
