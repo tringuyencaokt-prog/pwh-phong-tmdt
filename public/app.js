@@ -1174,7 +1174,7 @@ async function pageProfit(el) {
       ['Tiền thực nhận', vnd(TT.realIn), `${T('Sàn chuyển')} ${vnd(TT.received)} + ${T('phiếu thu')} ${vnd(TT.ledgerIn)}`, ''],
     ];
     const fr = d.feeRates;
-    $('#pNote').innerHTML = `* ${T('Tháng hiện tại chưa trọn tháng.')} ${T('Phí sàn lấy thật trên từng đơn từ Shopee (hoa hồng, phí dịch vụ, phí thanh toán, voucher shop, tiền về); đơn chưa được Shopee quyết toán thì ước tính theo tỷ lệ thật trung bình')}: ${T('cố định')} ${pct(fr.com)}, ${T('dịch vụ')} ${pct(fr.svc)}, ${T('thanh toán')} ${pct(fr.txn)}, ${T('khác')} ${pct(fr.other)}${fr.real ? ` (${nf(fr.n)} ${T('đơn thật')})` : ` (${T('chưa đủ đơn thật, đang dùng mức mặc định')})`}. ${T('Chi phí vận hành lấy từ phiếu chi ở cuối trang: nhóm "Quảng cáo" là tiền nạp quảng cáo (app cũng tự ghi khi thấy số dư Shopee Ads tăng; tháng chưa có phiếu nạp thì tạm tính bằng tiền Shopee Ads đã tiêu, đánh dấu ~), nhóm "Mua gói" là các gói dịch vụ đã mua.')} ${T('Hàng hoàn về kho = đơn hủy do giao thất bại; Trả hàng / Hoàn tiền = số tiền Shopee hoàn cho khách sau khi đã giao (yêu cầu được chấp nhận).')}`;
+    $('#pNote').innerHTML = `* ${T('Tháng hiện tại chưa trọn tháng.')} ${T('Phí sàn lấy thật trên từng đơn từ Shopee (hoa hồng, phí dịch vụ, phí thanh toán, voucher shop, tiền về); đơn chưa được Shopee quyết toán thì ước tính theo tỷ lệ thật trung bình')}: ${T('cố định')} ${pct(fr.com)}, ${T('dịch vụ')} ${pct(fr.svc)}, ${T('thanh toán')} ${pct(fr.txn)}, ${T('khác')} ${pct(fr.other)}${fr.real ? ` (${nf(fr.n)} ${T('đơn thật')})` : ` (${T('chưa đủ đơn thật, đang dùng mức mặc định')})`}. ${T('Chi phí vận hành lấy từ phiếu chi ở cuối trang (thêm tay hoặc nhập file Excel): nhóm "Quảng cáo" là tiền nạp quảng cáo, nhóm "Mua gói" là các gói dịch vụ đã mua.')} ${T('Hàng hoàn về kho = đơn hủy do giao thất bại; Trả hàng / Hoàn tiền = số tiền Shopee hoàn cho khách sau khi đã giao (yêu cầu được chấp nhận).')}`;
     $('#pTiles').innerHTML = tiles.map(([t, v, sub, cls]) => `<div class="ptile ${cls}"><div class="t">${t}</div><div class="v num">${v}</div><div class="d">${sub}</div></div>`).join('');
     const cols = [...d.months, { ...TT, label: TT.label, isTotal: true }];
     $('#pTbl').innerHTML = `<table class="pnl"><thead><tr><th class="sticky">Chỉ số</th>${cols.map((c) => `<th class="r ${c.isTotal ? 'tot' : ''}">${c.label}${c.partial ? '*' : ''}</th>`).join('')}</tr></thead><tbody>
@@ -1236,8 +1236,8 @@ function ledgerSection(host, onChange) {
   const F = { type: '', month: new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 7), q: '' };
   let last = null, editing = null;
   host.innerHTML = `<div class="card-head led-head"><div class="grow"><h2>🧾 Phiếu thu / phiếu chi</h2></div><span class="led-tot" id="lgTot"></span>
-      <button class="btn sm" id="lgThu">+ Phiếu thu</button><button class="btn sm" id="lgChi">+ Phiếu chi</button><button class="btn ghost sm" id="lgXThu">⬇ Excel thu</button><button class="btn ghost sm" id="lgXChi">⬇ Excel chi</button><button class="btn ghost sm" id="lgImp">⬆ Nhập Excel</button><input type="file" id="lgFile" accept=".xlsx,.xls,.csv" hidden></div>
-    <p class="hint">Phiếu chi tính vào <b>Chi phí vận hành</b>: nhóm <b>"Quảng cáo"</b> = tiền nạp quảng cáo (app tự ghi phiếu khi thấy số dư Shopee Ads tăng, kiểm tra lại số tiền), nhóm <b>"Mua gói"</b> = gói dịch vụ, còn lại vào Phiếu chi khác. Phiếu thu tính vào <b>Tiền thực nhận</b> của bảng lãi lỗ (theo tháng của ngày ghi). Chọn shop để tính riêng cho shop đó; để "Khoản chung" thì tính vào mọi lần xem.</p>
+      <button class="btn sm" id="lgThu">+ Phiếu thu</button><button class="btn sm" id="lgChi">+ Phiếu chi</button><button class="btn ghost sm" id="lgXThu">⬇ Excel thu</button><button class="btn ghost sm" id="lgXChi">⬇ Excel chi</button><button class="btn ghost sm" id="lgTpl">⬇ File mẫu</button><button class="btn ghost sm" id="lgImp">⬆ Nhập Excel</button><input type="file" id="lgFile" accept=".xlsx,.xls,.csv" hidden></div>
+    <p class="hint">Phiếu chi tính vào <b>Chi phí vận hành</b> của bảng lãi lỗ: nhóm <b>"Quảng cáo"</b> = tiền nạp quảng cáo, nhóm <b>"Mua gói"</b> = gói dịch vụ, còn lại vào Phiếu chi khác. Chỉ tính các phiếu bạn thêm tay hoặc <b>⬆ Nhập Excel</b> (bấm <b>⬇ File mẫu</b> để lấy file có sẵn cột). Phiếu thu tính vào <b>Tiền thực nhận</b> của bảng lãi lỗ (theo tháng của ngày ghi). Chọn shop để tính riêng cho shop đó; để "Khoản chung" thì tính vào mọi lần xem.</p>
     <form class="led-form" id="lgForm" hidden autocomplete="off">
       <label>Loại<select name="type"><option value="thu">Phiếu thu</option><option value="chi">Phiếu chi</option></select></label>
       <label>Shop<select name="shop"><option value="">Khoản chung</option>${shops.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select></label>
@@ -1301,6 +1301,16 @@ function ledgerSection(host, onChange) {
   }
   host.querySelector('#lgXThu').onclick = () => exportX('thu').catch((e) => toast('⚠️ ' + e.message));
   host.querySelector('#lgXChi').onclick = () => exportX('chi').catch((e) => toast('⚠️ ' + e.message));
+  host.querySelector('#lgTpl').onclick = async () => {
+    const XLSX = await loadSheetJS(); const today = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10).split('-').reverse().join('/');
+    const aoa = [COLS.map((c) => c[0]),
+      ['Phiếu chi', 'Khoản chung', today, 'Quảng cáo', 'Nạp tiền quảng cáo Shopee', 2000000, '', 'Shopee Ads', '', ''],
+      ['Phiếu chi', 'Khoản chung', today, 'Mua gói', 'Gói Freeship Xtra / Voucher Xtra', 500000, '', 'Shopee', '', ''],
+      ['Phiếu chi', 'Khoản chung', today, 'Lương nhân viên', 'Lương tháng', 8000000, '', '', '', ''],
+      ['Phiếu thu', 'Khoản chung', today, 'Bán lẻ tại cửa hàng', 'Thu bán lẻ', 1500000, '', '', '', '']];
+    const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = [10, 22, 12, 18, 40, 14, 20, 22, 14, 30].map((w) => ({ wch: w }));
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Phieu thu chi'); XLSX.writeFile(wb, 'mau-phieu-thu-chi.xlsx');
+  };
   host.querySelector('#lgImp').onclick = () => host.querySelector('#lgFile').click();
   host.querySelector('#lgFile').onchange = async (e) => {
     const file = e.target.files[0]; e.target.value = ''; if (!file) return;
