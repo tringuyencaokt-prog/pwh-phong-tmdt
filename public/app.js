@@ -2078,7 +2078,7 @@ async function pageCskh(el) {
       $('#chAi').onclick = async () => {
         const btn = $('#chAi'); btn.disabled = true; btn.textContent = T('Đang soạn…');
         const lastBuyer = [...msgs].reverse().find((m) => !m.fromShop);
-        const d = await api('/api/cskh/draft', { method: 'POST', body: JSON.stringify({ kind: 'chat', text: lastBuyer?.text || c.last || '', history: msgs.map((m) => ({ fromShop: m.fromShop, text: m.text, items: m.items, type: m.type })), products: [...new Map(msgs.slice(-8).flatMap((m) => m.products || []).map((p) => [p.id, p])).values()].slice(0, 4) }) }).catch((e) => ({ error: e.message }));
+        const d = await api('/api/cskh/draft', { method: 'POST', body: JSON.stringify({ kind: 'chat', text: lastBuyer ? (lastBuyer.text || '') : (c.last || ''), history: msgs.map((m) => ({ fromShop: m.fromShop, text: m.text, items: m.items, type: m.type })), products: [...new Map(msgs.slice(-8).flatMap((m) => m.products || []).map((p) => [p.id, p])).values()].slice(0, 4) }) }).catch((e) => ({ error: e.message }));
         btn.disabled = false; btn.textContent = '🐶 ' + T('Gợi ý trả lời');
         if (d.text) { txt.value = d.text; txt.focus(); } else toast(d.error || T('Chưa soạn được'));
       };

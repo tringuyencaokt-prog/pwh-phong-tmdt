@@ -85,6 +85,13 @@ http.createServer(async (req, res) => {
   }
   if (p === '/api/v2/sellerchat/get_message' && Number(q.conversation_id) >= 9900) {
     const buyer = 990 + (Number(q.conversation_id) - 9900); const t = Math.floor(Date.now() / 1000);
+    if ((Number(q.conversation_id) - 9900) % 2 === 0) { // khách chỉ gửi thẻ sản phẩm (đang xem 1 phân loại), không nhắn chữ
+      const it = ITEMS.find((i) => i.has_model) || ITEMS[0]; const md = (it.models || [])[1] || (it.models || [])[0];
+      return send(res, 200, { response: { messages: [
+        { message_id: 'b1', from_id: 88001, to_id: buyer, message_type: 'text', content: { text: 'Dạ shop chào bạn ạ' }, created_timestamp: t - 7200 },
+        { message_id: 'b2', from_id: buyer, to_id: 88001, message_type: 'item_list', content: { shop_id: SHOP, item_label: '', chat_product_infos: [{ item_id: it.item_id, shop_id: SHOP, name: it.item_name, model_id: md ? md.model_id : 0, model_name: md ? md.name : '', quantity: 1 }] }, created_timestamp: t - 30 },
+      ], page_result: {} } });
+    }
     return send(res, 200, { response: { messages: [
       { message_id: 'a1', from_id: 88001, to_id: buyer, message_type: 'text', content: { text: 'Dạ shop chào bạn ạ' }, created_timestamp: t - 7200 },
       { message_id: 'a2', from_id: buyer, to_id: 88001, message_type: 'text', content: { text: 'So sánh giúp tôi các sản phẩm này.' }, created_timestamp: t - 60 },
