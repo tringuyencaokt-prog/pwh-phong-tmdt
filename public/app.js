@@ -1990,7 +1990,7 @@ async function pageTranslate(el) {
   // đọc to: máy "cả hai" đọc mọi câu; máy của 1 người chỉ đọc câu của người kia (đã dịch sang tiếng của mình)
   const shouldSpeak = (x) => CV.speak !== false && x.out && (role === 'both' || x.who !== role);
   async function poll() {
-    if (!el.isConnected) { clearInterval(timer); return; }
+    if (!el.isConnected || !$$('trConv')) { clearInterval(timer); return; } // đã rời trang Dịch
     if ($$('trConv').hidden || document.hidden) return;
     if (Date.now() - roomsAt > 8000) await loadRooms();
     if (!room) { $$('cvSync').textContent = ''; turns = []; cvRender(); return; }
