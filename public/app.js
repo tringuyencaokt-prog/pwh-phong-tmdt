@@ -1139,7 +1139,7 @@ const PNL_ROWS = [
     ['Tiền sàn đã chuyển', 'received', 'm', 1],
     ['+ Phiếu thu', 'ledgerIn', 'm', 1],
     ['Tiền thực nhận', 'realIn', 'm', 0, null, 'strong'],
-    ['Tiền sàn còn chờ về', 'pending', 'm', 1],
+    ['Tiền sàn còn chờ về (đơn chưa quyết toán)', 'pending', 'm', 1],
   ]],
 ];
 function pnlCell(v, kind, extra) {
