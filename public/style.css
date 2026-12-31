@@ -777,3 +777,8 @@ table.t .kh-sub:hover td{background:#faf9ff}
 .kparts .kp-can{color:var(--muted);margin-top:2px}
 .kparts-cell{font-size:12px;line-height:1.5}
 .kparts-cell .kp-line{white-space:nowrap}
+.kh-tg{border:1px solid var(--line);background:#fff;color:var(--purple-d);border-radius:999px;font-size:11px;padding:1px 8px;margin-left:4px;cursor:pointer;user-select:none}
+.kh-tg:hover{background:var(--purple-ll)}
+#khTbl td{user-select:text}
+.kcode{cursor:copy;border-radius:4px}
+.kcode:hover{background:var(--purple-ll);outline:1px dashed var(--purple-l)}
