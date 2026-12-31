@@ -162,9 +162,10 @@ async function pageStockCheck(el) {
     if (s.error) { toast('⚠️ ' + s.error); return list(); }
     const F = { q: '', only: 'diff' };
     el.innerHTML = `<section class="card"><div class="card-head"><div class="grow"><h2>🧮 ${T('Phiếu kiểm kho')} ${esc(s.code)} ${s.status === 'done' ? `<span class="tag g">${T('Hoàn thành')}</span>` : `<span class="tag y">${T('Nháp')}</span>`}</h2>
-        <p class="hint" style="margin:0">${T('Tạo')}: ${kkWhen(s.at)}${s.doneAt ? ` · ${T('Hoàn thành')}: ${kkWhen(s.doneAt)}` : ''}${s.by ? ` · ${esc(s.by)}` : ''}${s.kho ? ` · ${T('đã ghi tồn thực tế vào Kho tổng')}` : ''}${s.note ? ` · <span data-no-i18n>${esc(s.note)}</span>` : ''}</p></div>
-        <div class="row" style="gap:6px"><button class="btn ghost sm" id="kkBack" type="button">← ${T('Danh sách phiếu')}</button><button class="btn ghost sm" id="kkExp" type="button">⬇ ${T('Xuất Excel')}</button>${s.status === 'draft' ? `<button class="btn ghost sm" id="kkDel" type="button">🗑 ${T('Xóa nháp')}</button><button class="btn sm" id="kkEdit" type="button">✏️ ${T('Tiếp tục kiểm')}</button>` : ''}</div></div>
+        <p class="hint" style="margin:0">${T('Tạo')}: ${kkWhen(s.at)}${s.doneAt ? ` · ${T('Hoàn thành')}: ${kkWhen(s.doneAt)}` : ''}${s.by ? ` · ${esc(s.by)}` : ''}${s.kho ? ` · ${T('đã ghi tồn thực tế vào Kho tổng')}` : ''}${s.note ? ` · <span data-no-i18n>${esc(s.note)}</span>` : ''}</p>${s.push ? `<p class="hint" style="margin:2px 0 0">⬆ ${T('Đã cập nhật tồn lên Shopee lúc')} ${kkWhen(s.push.at)}${s.push.by ? ` (${esc(s.push.by)})` : ''}: <b class="up">${nf(s.push.ok)}</b> ${T('mã thành công')}${s.push.fail ? `, <b class="down">${nf(s.push.fail)}</b> ${T('lỗi')}` : ''}${s.push.combo ? ` · ${T('có cả combo')}` : ''}</p>` : ''}</div>
+        <div class="row" style="gap:6px"><button class="btn ghost sm" id="kkBack" type="button">← ${T('Danh sách phiếu')}</button><button class="btn ghost sm" id="kkExp" type="button">⬇ ${T('Xuất Excel')}</button>${s.status === 'done' ? `<button class="btn sm" id="kkPush" type="button">⬆ ${T('Cập nhật tồn thực tế lên Shopee')}</button>` : ''}${s.status === 'draft' ? `<button class="btn ghost sm" id="kkDel" type="button">🗑 ${T('Xóa nháp')}</button><button class="btn sm" id="kkEdit" type="button">✏️ ${T('Tiếp tục kiểm')}</button>` : ''}</div></div>
       <div class="stats">${[['📋', 'SP đã kiểm', nf(s.items.length)], ['📦', 'SL thực tế', nf(s.sum.real)], ['⬆️', 'SL lệch tăng', `+ ${nf(s.sum.upQty)} (${nf(s.sum.up)} ${T('mã')})`], ['⬇️', 'SL lệch giảm', `− ${nf(s.sum.downQty)} (${nf(s.sum.down)} ${T('mã')})`], ['💰', 'Giá trị lệch (giá nhập)', vnd(s.sum.value)]].map(([i, t, v]) => `<div class="stat"><div class="ic">${i}</div><div><div class="t">${T(t)}</div><div class="v num">${v}</div></div></div>`).join('')}</div>
+      <div id="kkPushBox"></div>
       <div class="row" style="gap:8px;margin:8px 0"><input type="search" id="kkS" placeholder="${T('Tìm mã, tên…')}" style="min-width:260px" /><div class="seg" id="kkOnly"><button type="button" data-o="diff">${T('Có lệch')}</button><button type="button" data-o="up">${T('Lệch tăng')}</button><button type="button" data-o="down">${T('Lệch giảm')}</button><button type="button" data-o="all">${T('Tất cả')}</button></div></div>
       <div class="tbl-wrap" id="kkTbl"></div></section>`;
     const draw = () => {
@@ -182,6 +183,44 @@ async function pageStockCheck(el) {
     $('#kkExp').onclick = () => kkBook([[...KK_HEAD, 'Tồn sổ sách (Shopee + giữ hàng)', 'Lệch', 'Giá trị lệch'], ...s.items.map((x) => [x.sku, x.name, x.cost ?? 0, Math.max(0, x.shopee || 0), x.hold, x.real, x.book, x.diff, (x.cost || 0) * x.diff])], `Kiem_kho_${s.code}.xlsx`).catch((er) => toast('⚠️ ' + er.message));
     if ($('#kkDel')) $('#kkDel').onclick = async () => { if (!confirm(T('Xóa phiếu nháp này?'))) return; const r = await post('/api/kho/stk/delete', { id: s.id }); if (r.error) return toast('⚠️ ' + r.error); toast(T('Đã xóa phiếu nháp')); S.tab = 'draft'; list(); };
     if ($('#kkEdit')) $('#kkEdit').onclick = () => edit(s);
+    if ($('#kkPush')) $('#kkPush').onclick = () => pushPanel(s, $('#kkPushBox'));
+  }
+  // ---------- cập nhật tồn thực tế lên Shopee ----------
+  async function pushPanel(s, box) {
+    const P = { combo: false, all: false, data: null };
+    const load = async () => { box.innerHTML = `<div class="loading">${T('Đang tính tồn mới…')}</div>`; P.data = await api(`/api/kho/stk/plan?id=${encodeURIComponent(s.id)}&combo=${P.combo ? 1 : 0}`); draw(); };
+    const draw = () => {
+      const d = P.data; if (d.error) { box.innerHTML = `<div class="kk-errbox">⚠️ ${esc(d.error)}</div>`; return; }
+      const L = d.rows.filter((x) => P.all || (x.onShopee && x.next !== x.cur));
+      box.innerHTML = `<div class="kk-push"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap"><div><h3 style="margin:0 0 4px">⬆ ${T('Cập nhật tồn thực tế lên Shopee')}</h3>
+          <p class="hint" style="margin:0">${T('Tồn Shopee mới')} = <b>${T('Thực tế')} − ${T('Giữ hàng lúc kiểm')} − ${T('SL đã bán từ lúc kiểm')}</b> (${T('không dưới 0')}). ${T('Mã không có trên Shopee được bỏ qua.')}</p></div>
+          <button class="btn ghost sm" id="kpClose" type="button">✕ ${T('Đóng')}</button></div>
+        <div class="row" style="gap:14px;margin:8px 0;flex-wrap:wrap;font-size:13px"><label class="row" style="gap:5px"><input type="checkbox" id="kpCombo" ${P.combo ? 'checked' : ''}/> ${T('Cập nhật luôn tồn các combo chứa các SKU này (= số combo làm được từ SKU lẻ)')}</label><label class="row" style="gap:5px"><input type="checkbox" id="kpAll" ${P.all ? 'checked' : ''}/> ${T('Hiện cả mã không đổi / không có trên Shopee')}</label></div>
+        <p style="margin:4px 0 8px"><b>${nf(d.change)}</b> ${T('mã sẽ đổi tồn trên Shopee')} · ${nf(d.same)} ${T('mã đã khớp')} · ${nf(d.notOnShopee)} ${T('mã không có trên Shopee')}</p>
+        <div class="tbl-wrap" style="max-height:420px;overflow:auto"><table class="t"><thead><tr><th>${T('Mã')}</th><th class="r">${T('Thực tế')}</th><th class="r">${T('Giữ hàng')}</th><th class="r">${T('Bán từ lúc kiểm')}</th><th class="r">${T('Tồn Shopee hiện tại')}</th><th class="r">${T('Tồn Shopee mới')}</th><th class="r">${T('Thay đổi')}</th></tr></thead><tbody>${L.slice(0, 800).map((x) => `<tr><td class="pn"><span data-no-i18n>${esc(x.name || '')}</span><div class="sku">${x.kind === 'combo' ? `<span class="kbadge">${T('Combo')}</span> ` : ''}<span class="kcode">${esc(x.sku)}</span>${x.parts ? ` · <span class="muted">${esc(x.parts)}</span>` : ''}</div></td><td class="r num">${x.kind === 'le' ? nf(x.real) : '–'}</td><td class="r num">${x.kind === 'le' ? nf(x.hold) : '–'}</td><td class="r num">${x.kind === 'le' ? nf(x.sold) : '–'}</td><td class="r num">${x.cur == null ? `<span class="muted">${T('không có')}</span>` : nf(x.cur)}</td><td class="r num"><b>${x.onShopee ? nf(x.next) : '–'}</b></td><td class="r num">${x.onShopee ? kkDiff(x.next - x.cur) : `<span class="muted">${T('bỏ qua')}</span>`}</td></tr>`).join('')}</tbody></table></div>
+        <div class="row" style="justify-content:flex-end;gap:8px;margin-top:10px"><span class="hint" id="kpState"></span><button class="btn" id="kpGo" type="button" ${d.change ? '' : 'disabled'}>⬆ ${T('Cập nhật')} ${nf(d.change)} ${T('mã lên Shopee')}</button></div></div>`;
+      $('#kpClose').onclick = () => { box.innerHTML = ''; };
+      $('#kpCombo').onchange = (e) => { P.combo = e.target.checked; load(); };
+      $('#kpAll').onchange = (e) => { P.all = e.target.checked; draw(); };
+      $('#kpGo').onclick = go;
+    };
+    async function go() {
+      const d = P.data;
+      if (!confirm(`${T('Sửa tồn kho THẬT trên Shopee cho')} ${nf(d.change)} ${T('mã')}${P.combo ? ' ' + T('(gồm cả combo)') : ''}?\n${T('Khách sẽ thấy và mua theo số tồn mới ngay.')}`)) return;
+      const r = await post('/api/kho/stk/push', { id: s.id, combo: P.combo });
+      if (r.error) return toast('⚠️ ' + r.error);
+      $('#kpGo').disabled = true;
+      const tick = async () => {
+        const x = await api('/api/kho/stk/push').catch(() => ({ busy: true }));
+        if (!document.body.contains(box)) return;
+        if (x.busy) { $('#kpState').textContent = `⏳ ${T('Đang cập nhật')} ${nf(x.done || 0)}/${nf(x.total || d.change)}…`; setTimeout(tick, 2000); return; }
+        toast(x.fail.length ? `⚠️ ${nf(x.ok)} ${T('mã thành công')}, ${nf(x.fail.length)} ${T('lỗi')}` : `✅ ${T('Đã cập nhật')} ${nf(x.ok)} ${T('mã lên Shopee')}`);
+        box.innerHTML = `<div class="kk-push"><h3 style="margin:0 0 6px">${x.fail.length ? '⚠️' : '✅'} ${T('Kết quả cập nhật tồn lên Shopee')}</h3><p style="margin:0"><b class="up">${nf(x.ok)}</b> ${T('mã thành công')}${x.fail.length ? `, <b class="down">${nf(x.fail.length)}</b> ${T('mã lỗi')}` : ''}.</p>${x.fail.length ? `<ul class="hint" style="margin:6px 0 0 18px">${x.fail.slice(0, 30).map((f) => `<li><b>${esc(f.sku)}</b>: <span data-no-i18n>${esc(f.msg)}</span></li>`).join('')}</ul>` : ''}<div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn ghost sm" id="kpClose" type="button">${T('Đóng')}</button></div></div>`;
+        $('#kpClose').onclick = () => detail(s.id);
+      };
+      setTimeout(tick, 1500);
+    }
+    await load();
   }
   await list();
 }

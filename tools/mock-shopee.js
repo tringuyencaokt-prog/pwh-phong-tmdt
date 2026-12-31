@@ -119,6 +119,12 @@ http.createServer(async (req, res) => {
     if (fn === 'get_item_criteria') return send(res, 200, { response: { criteria: [{ criteria_id: 1, min_discount: 5, max_discount: 90, min_promo_stock: 1, max_promo_stock: 10000, need_lowest_price: true }] } });
     return err(res, 'error_not_found', fn);
   }
+  if (p === '/api/v2/product/update_stock') { // cập nhật tồn kho (giả lập)
+    const it = ITEMS.find((i) => i.item_id === Number(body.item_id)); if (!it) return err(res, 'product.error_item_not_found', 'item not found');
+    const ok = [], bad = [];
+    for (const s of body.stock_list || []) { const v = Number(s.seller_stock?.[0]?.stock); const m = it.has_model ? it.models.find((x) => x.model_id === Number(s.model_id)) : (Number(s.model_id) === 0 ? it : null); if (!m) { bad.push({ model_id: s.model_id, failed_reason: 'model not found' }); continue; } if (!Number.isInteger(v) || v < 0) { bad.push({ model_id: s.model_id, failed_reason: 'invalid stock' }); continue; } m.stock = v; ok.push({ model_id: s.model_id, location_id: 'VNZ', stock: v }); }
+    return send(res, 200, { response: { success_list: ok, failure_list: bad } });
+  }
   if (p === '/api/v2/product/get_item_list') return send(res, 200, { response: { item: ITEMS.map((i) => ({ item_id: i.item_id, item_status: 'NORMAL' })), has_next_page: false, total_count: ITEMS.length } });
   if (p === '/api/v2/product/get_item_base_info') return send(res, 200, { response: { item_list: q.item_id_list.split(',').map(Number).map((id) => ITEMS.find((i) => i.item_id === id)).filter(Boolean).map((i) => ({ item_id: i.item_id, item_name: i.item_name, item_sku: i.item_sku || '', image: { image_url_list: [`https://cf.shopee.vn/file/mock-${i.item_id}`] }, has_model: i.has_model, price_info: i.has_model ? undefined : [{ current_price: i.price, original_price: Math.round(i.price * 1.15 / 1000) * 1000 }], stock_info_v2: i.has_model ? undefined : { summary_info: { total_available_stock: i.stock } } })) } });
   if (p === '/api/v2/product/get_model_list') { const it = ITEMS.find((i) => i.item_id === Number(q.item_id)); return send(res, 200, { response: { tier_variation: [{ name: 'Loại', option_list: it.models.map((m) => ({ option: m.name })) }], model: it.models.map((m, k) => ({ model_id: m.model_id, model_sku: m.model_sku, tier_index: [k], price_info: [{ current_price: m.price, original_price: Math.round(m.price * 1.15 / 1000) * 1000 }], stock_info_v2: { summary_info: { total_available_stock: m.stock } } })) } }); }

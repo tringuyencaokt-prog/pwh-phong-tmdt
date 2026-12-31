@@ -230,6 +230,8 @@ const server = http.createServer(async (req, res) => {
         if (req.method === 'GET' && p === '/api/kho/stk') return send(res, 200, STK.list());
         if (req.method === 'GET' && p === '/api/kho/stk/sheet') return send(res, 200, STK.sheet());
         if (req.method === 'GET' && p === '/api/kho/stk/get') return send(res, 200, STK.get(String(q.id || '')));
+        if (req.method === 'GET' && p === '/api/kho/stk/plan') return send(res, 200, STK.plan(String(q.id || ''), { combo: q.combo === '1' }));
+        if (req.method === 'GET' && p === '/api/kho/stk/push') return send(res, 200, SP.pushRun());
         if (req.method === 'GET' && p === '/api/kho/sync-shopee') return send(res, 200, SP.stockRun());
         if (req.method === 'POST') {
           let body = {}; try { body = JSON.parse((await readBody(req, 8e6)) || '{}'); } catch { return send(res, 200, { error: 'File quá lớn hoặc lỗi dữ liệu.' }); }
@@ -238,6 +240,7 @@ const server = http.createServer(async (req, res) => {
           if (p === '/api/kho/stk/check') return send(res, 200, STK.build(body.items));
           if (p === '/api/kho/stk/save') return send(res, 200, STK.save(body, user));
           if (p === '/api/kho/stk/delete') return send(res, 200, STK.remove(String(body.id || '')));
+          if (p === '/api/kho/stk/push') return send(res, 200, D.isLive() ? STK.push(String(body.id || ''), { combo: !!body.combo }, user) : { error: 'Chưa nối Shopee.' });
           if (p === '/api/kho/sync-shopee') return send(res, 200, D.isLive() ? SP.syncStockAll() : { error: 'Chưa nối Shopee.' });
         }
         return send(res, 404, { error: 'Không có' });

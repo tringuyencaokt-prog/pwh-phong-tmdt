@@ -798,3 +798,4 @@ tr.kk-bad .kk-in{border-color:var(--red);color:var(--red)}
 .kk-errbox ul{margin:6px 0 0 18px;padding:0}
 .kk-foot{display:grid;gap:8px;margin-top:12px}
 .kk-foot textarea{width:100%;box-sizing:border-box;font:inherit;padding:8px;border:1px solid var(--line);border-radius:10px}
+.kk-push{border:1.5px solid var(--purple-l);background:#fcfbff;border-radius:14px;padding:12px 14px;margin:10px 0}
