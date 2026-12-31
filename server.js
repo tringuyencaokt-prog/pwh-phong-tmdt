@@ -233,6 +233,7 @@ const server = http.createServer(async (req, res) => {
         const EX = require('./lib/express'); let body = {}; try { body = JSON.parse((await readBody(req, 2e5)) || '{}'); } catch { body = {}; }
         if (p === '/api/express/cfg') return send(res, 200, EX.saveCfg(body));
         if (p === '/api/express/toggle') return send(res, 200, await EX.toggle(body, user));
+        if (p === '/api/express/all') return send(res, 200, await EX.toggleAll(body, user));
         return send(res, 404, { error: 'Không có' });
       } catch (e) { return send(res, 200, { error: e.message }); }
     }

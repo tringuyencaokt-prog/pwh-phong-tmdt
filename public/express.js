@@ -33,6 +33,9 @@ async function pageExpress(el) {
       <section class="card ex-head">
         <div class="card-head"><div class="grow"><h2>⚡ ${T('Hỏa tốc')}</h2><p class="hint" style="margin:0">${T('Bật / tắt kênh giao Hỏa tốc của shop trên Shopee, bấm tay hoặc tự động theo khung giờ (giờ Việt Nam). Ngoài khung giờ kênh tự tắt để tránh nhận đơn hỏa tốc khi kho không kịp xử lý.')}</p></div>
           <button class="btn ghost sm" id="exRef" type="button">↻ ${T('Lấy lại từ Shopee')}</button></div>
+        ${(() => { const E = V.shops.flatMap((s) => s.channels.filter((c) => c.express && !(c.blocked && !c.enabled))); const on = E.filter((c) => c.enabled).length; const all = E.length && on === E.length;
+          return `<div class="ex-auto ex-master" style="margin-bottom:10px"><div class="row" style="gap:10px;align-items:center">${exSw(all, `id="exMaster" ${E.length ? '' : 'disabled'}`)}<div><b>${T('Hỏa tốc toàn shop')}</b> ${all ? `<span class="tag g">${T('ĐANG BẬT')}</span>` : on ? `<span class="tag y">${T('Bật một phần')}</span>` : `<span class="tag k">${T('ĐANG TẮT')}</span>`}<div class="hint" style="margin:0">${T('Bật = bật hết tất cả kênh Hỏa tốc · Tắt = tắt hết tất cả kênh Hỏa tốc')} · ${nf(on)}/${nf(E.length)} ${T('kênh đang bật')}</div></div></div>
+            <div class="row" style="gap:6px"><button class="btn sm" id="exAllOn" type="button" ${E.length && !all ? '' : 'disabled'}>⚡ ${T('Bật tất cả')}</button><button class="btn ghost sm" id="exAllOff" type="button" ${on ? '' : 'disabled'}>⏸ ${T('Tắt tất cả')}</button></div></div>`; })()}
         <div class="ex-auto">
           <div class="row" style="gap:10px;align-items:center">${exSw(C.auto, 'id="exAuto"')}<div><b>${T('Tự động bật/tắt theo khung giờ')}</b><div class="hint" style="margin:0">${C.auto ? (SL.length ? (anySel ? `${now.inWindow ? `🟢 ${T('Đang trong khung giờ → Hỏa tốc BẬT')}` : `⚪ ${T('Ngoài khung giờ → Hỏa tốc TẮT')}`}${next ? ' · ' + next : ''}` : `⚠️ ${T('Chưa chọn kênh nào để chạy theo khung giờ (tick ô "Theo khung giờ" bên dưới)')}`) : `⚠️ ${T('Chưa có khung giờ nào')}`) : T('Đang tắt: kênh chỉ đổi khi bạn bấm tay')}${C.holdUntil && C.holdUntil > Date.now() ? ` · ✋ ${T('Bạn vừa bấm tay, tự động chạy lại từ')} ${exWhen(C.holdUntil)}` : ''}</div></div></div>
           ${V.live ? '' : `<span class="tag y">${T('Dữ liệu mẫu: chưa nối Shopee')}</span>`}
@@ -61,6 +64,16 @@ async function pageExpress(el) {
   function bind() {
     $('#exRef').onclick = () => load(true).catch((e) => toast('⚠️ ' + e.message));
     $('#exAll').onchange = (e) => { showAll = e.target.checked; draw(); };
+    const master = async (on) => {
+      const n = V.shops.reduce((a, s) => a + s.channels.filter((c) => c.express && c.enabled !== on && !(on && c.blocked)).length, 0); if (!n) return;
+      if (!confirm(`${on ? T('BẬT TẤT CẢ') : T('TẮT TẤT CẢ')} ${nf(n)} ${T('kênh Hỏa tốc trên Shopee ngay bây giờ?')}${V.cfg.auto ? '\n' + T('Tự động theo khung giờ sẽ giữ nguyên trạng thái này tới mốc giờ kế tiếp.') : ''}`)) return;
+      ['#exMaster', '#exAllOn', '#exAllOff'].forEach((q) => { const b = $(q); if (b) b.disabled = true; });
+      toast(T('Đang cập nhật Shopee…'));
+      const r = await post('/api/express/all', { enabled: on }); if (r.error) { toast('⚠️ ' + r.error); return load(); }
+      toast(`${on ? '⚡ ' + T('Đã BẬT') : '⏸ ' + T('Đã TẮT')} ${nf(r.changed)} ${T('kênh')}${r.failed ? ` · ⚠️ ${nf(r.failed)} ${T('kênh lỗi')}` : ''}${r.skipped ? ` · ${nf(r.skipped)} ${T('kênh Shopee không cho bật')}` : ''}`); load();
+    };
+    { const m = $('#exMaster'); if (m) m.onclick = () => master(!m.classList.contains('on')); }
+    { const a = $('#exAllOn'), b = $('#exAllOff'); if (a) a.onclick = () => master(true); if (b) b.onclick = () => master(false); }
     $('#exAuto').onclick = async () => {
       const on = !V.cfg.auto;
       if (on && !SL.length) return toast('⚠️ ' + T('Thêm ít nhất 1 khung giờ trước'));
