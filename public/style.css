@@ -868,3 +868,5 @@ tr.kk-bad .kk-in{border-color:var(--red);color:var(--red)}
 .cost-cell:hover{background:var(--purple-ll)}
 .cs-eff{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:8px 0;background:#fcfbff;display:grid;gap:4px}
 .cs-eff input[type=date]{padding:3px 6px;border:1px solid var(--line);border-radius:6px;font:inherit}
+#pTbl tr.pnl-orig td{color:var(--muted)}
+#pTbl tr.pnl-orig td.sticky{font-style:italic}
