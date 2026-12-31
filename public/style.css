@@ -828,3 +828,8 @@ tr.kk-bad .kk-in{border-color:var(--red);color:var(--red)}
 .kk-sortchip.x{color:var(--muted)}
 .tag.b { background: #e3efff; color: #1d4ed8; }
 .tag.t { background: #dcf5f2; color: #0f766e; }
+/* Lợi nhuận: cố định dòng tháng (trên) + cột Chỉ số (trái) khi kéo */
+#pTbl.pnl-wrap { max-height: calc(100vh - 150px); overflow: auto; scroll-margin-top: 70px; }
+#pTbl table.pnl thead th { position: sticky; top: 0; z-index: 3; box-shadow: 0 1px 0 var(--line); }
+#pTbl table.pnl thead th.sticky { left: 0; z-index: 4; }
+#pTbl table.pnl td.sticky { z-index: 2; box-shadow: 1px 0 0 var(--line); }
