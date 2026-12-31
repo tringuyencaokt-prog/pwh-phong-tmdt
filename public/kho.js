@@ -4,10 +4,16 @@
 const KHO_HEAD_LE = ['MÃ SẢN PHẨM', 'TÊN SẢN PHẨM', 'ĐƠN VỊ TÍNH', 'THUẾ GTGT', 'GIÁ NHẬP', 'GIÁ BÁN BUÔN', 'GIÁ BÁN LẺ', 'BARCODE', 'TỒN KHO', 'LINK ẢNH', 'MÔ TẢ', 'TÊN XUẤT HĐĐT'];
 const KHO_HEAD_CB = ['MÃ COMBO', 'TÊN COMBO', 'MÃ SP CON TRONG COMBO', 'GIÁ BÁN BUÔN', 'GIÁ BÁN LẺ', 'SỐ LƯỢNG SP CON TRONG COMBO', 'Giá nhập'];
 
-// File giá công ty (cột SHOPEE SKU + "Individual SKUs of the combo" + "SL Sku lẻ") → đổi sang mẫu combo. Lấy sheet có nhiều combo nhất.
+// File giá công ty (cột SHOPEE SKU + "Individual SKUs of the combo" + "SL Sku lẻ") → { combo: mẫu combo, le: mẫu SKU lẻ }. Lấy sheet có nhiều combo nhất.
+// Quy tắc đọc:
+//  • Dòng có SHOPEE SKU + SKU lẻ = combo 1 thành phần. Các dòng ngay dưới (SHOPEE SKU trống) chỉ tính là thành phần thêm
+//    khi mọi ô trước cột SHOPEE SKU đều trống (VD "Mix 5 vị"); có tên vị / "Combo 12"… là sản phẩm khác chưa có mã → bỏ qua.
+//  • Dòng có SHOPEE SKU nhưng trống SKU lẻ, ngay dưới là các dòng SKU lẻ → combo mix (VD "COMBO GÀ" 6 vị).
+//  • Dòng có SHOPEE SKU, trống SKU lẻ, không có dòng thành phần → SKU lẻ.
 function khoFromPriceFile(XLSX, wb) {
   const nz = (v) => String(v ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
-  const bad = (v) => !v || /^(n\/a|na|none|-|#n\/a|#ref!)$/i.test(String(v).trim());
+  const bad = (v) => v == null || String(v).trim() === '' || /^(n\/a|na|none|-|#n\/a|#ref!|#value!)$/i.test(String(v).trim());
+  const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : null; };
   let best = null;
   for (const name of wb.SheetNames) {
     const A = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: true, defval: null, blankrows: false });
@@ -15,18 +21,38 @@ function khoFromPriceFile(XLSX, wb) {
       const H = (A[h] || []).map(nz);
       const cs = H.findIndex((x) => /^shopee sku/.test(x)), cc = H.findIndex((x) => /individual sku|sku lẻ của combo/.test(x)), cq = H.findIndex((x) => /^sl sku lẻ|số lượng sku lẻ/.test(x));
       if (cs < 0 || cc < 0) continue;
-      const out = [KHO_HEAD_CB]; let cur = null, n = 0;
-      for (const r of A.slice(h + 1)) {
-        const code = String(r[cs] ?? '').trim(), child = String(r[cc] ?? '').trim();
-        if (code) cur = bad(code) ? null : code;
-        if (!cur || bad(child) || child === cur) continue;
-        const q = Number(r[cq]); out.push([cur, null, child, null, null, Number.isFinite(q) && q > 0 ? q : 1, null]); n++;
+      const cp = H.findIndex((x, i) => i > cc && /net price/.test(x));
+      const R = A.slice(h + 1);
+      const isPart = (r) => r && bad(r[cs]) && !bad(r[cc]);
+      const blankBefore = (r) => r.slice(0, cs).every((v) => bad(v));
+      const combos = [], le = []; let pname = '';
+      for (let i = 0; i < R.length; i++) {
+        const r = R[i]; if (!r) continue;
+        if (!bad(r[2])) pname = String(r[2]).trim();
+        const code = bad(r[cs]) ? '' : String(r[cs]).trim(); if (!code) continue;
+        const flav = bad(r[3]) ? '' : String(r[3]).trim();
+        const nm = pname && flav && !pname.toLowerCase().includes(flav.toLowerCase()) ? `${pname} – ${flav}` : pname || flav;
+        const parts = [];
+        const q0 = (v) => { const q = num(v); return q && q > 0 ? q : 1; };
+        if (!bad(r[cc])) {
+          parts.push([String(r[cc]).trim(), q0(r[cq])]);
+          for (let j = i + 1; j < R.length && isPart(R[j]) && blankBefore(R[j]); j++) parts.push([String(R[j][cc]).trim(), q0(R[j][cq])]);
+        } else if (isPart(R[i + 1])) {
+          for (let j = i + 1; j < R.length && isPart(R[j]); j++) parts.push([String(R[j][cc]).trim(), q0(R[j][cq])]);
+        }
+        const P = parts.filter(([c]) => c !== code);
+        if (P.length) combos.push({ code, nm, parts: P });
+        else if (!parts.length) le.push([code, nm, '', '', cp >= 0 ? num(r[cp]) : null, '', '', '', null, '', '', '']);
       }
-      if (n && (!best || n > best.n)) best = { n, out };
+      if (combos.length && (!best || combos.length > best.combos.length)) best = { combos, le };
       break;
     }
   }
-  return best ? best.out : null;
+  if (!best) return null;
+  const seen = new Set(); const combo = [KHO_HEAD_CB];
+  best.combos.forEach((c) => { if (seen.has(c.code)) return; seen.add(c.code); c.parts.forEach(([sku, q], k) => combo.push([c.code, k ? null : c.nm, sku, null, null, q, null])); });
+  const ls = new Set(); const le = [KHO_HEAD_LE, ...best.le.filter((x) => !seen.has(x[0]) && !ls.has(x[0]) && ls.add(x[0]))];
+  return { combo, le, nCombo: seen.size, nLe: le.length - 1 };
 }
 
 // bấm 1 lần vào mã SKU = chọn trọn mã + copy luôn (mã có dấu "-" nên nhấp đúp chỉ chọn được 1 đoạn)
@@ -71,30 +97,30 @@ async function khoTong(box) {
     if (r.busy && !poll) poll = setInterval(async () => { if (!document.body.contains(box)) { clearInterval(poll); poll = null; return; } const x = await api('/api/kho/sync-shopee').catch(() => ({})); if (!x.busy) { clearInterval(poll); poll = null; toast(x.err ? '⚠️ ' + x.err : '✅ ' + T('Đã cập nhật tồn kho từ Shopee')); await load(); } else syncInfo(x); }, 8000);
   }
   function stats() {
-    const low = D.le.filter((x) => x.cur <= 0).length, over = D.combo.filter((x) => x.over).length, miss = D.combo.filter((x) => x.missing).length;
-    $('#khStats').innerHTML = [['🧩', 'SKU combo có thành phần', nf(D.combo.length), 'var(--purple-ll)', 'combo'], ['🏷️', 'SKU lẻ (Shopee + file kho)', nf(D.le.length), '#e6f0ff', 'le'], ['🔴', 'SKU lẻ hết hàng', nf(low), 'var(--red-l)', 'le'], ['⚠️', 'Combo để tồn Shopee cao hơn SKU lẻ cho phép', nf(over), 'var(--yellow-l)', 'over'], ['📝', 'Combo chưa có thành phần', nf(D.noParts.length), 'var(--pink-l)', 'np'], ['❓', 'Combo có SKU lẻ không tìm thấy', nf(miss), '#f1f1f4', 'combo']]
+    const low = D.le.filter((x) => x.cur != null && x.cur <= 0).length, warn = D.combo.filter((x) => x.qtyWarn).length, over = D.combo.filter((x) => x.over).length, miss = D.combo.filter((x) => x.missing).length;
+    $('#khStats').innerHTML = [['🧩', 'SKU combo có thành phần', nf(D.combo.length), 'var(--purple-ll)', 'combo'], ['🏷️', 'SKU lẻ (Shopee + file kho)', nf(D.le.length), '#e6f0ff', 'le'], ['🔴', 'SKU lẻ hết hàng', nf(low), 'var(--red-l)', 'le'], ['⚠️', 'Combo để tồn Shopee cao hơn SKU lẻ cho phép', nf(over), 'var(--yellow-l)', 'over'], ['📝', 'Combo chưa có thành phần', nf(D.noParts.length), 'var(--pink-l)', 'np'], ['❓', 'Combo có SKU lẻ chưa có tồn', nf(miss), '#f1f1f4', 'miss'], ['🔢', 'Combo tổng số lượng khác tên (xN)', nf(warn), 'var(--yellow-l)', 'warn']]
       .map(([i, t, v, bg, go]) => `<div class="stat" data-go="${go}" style="cursor:pointer"><div class="ic" style="background:${bg}">${i}</div><div><div class="t">${T(t)}</div><div class="v num">${v}</div></div></div>`).join('');
     const m = D.meta || {};
     $('#khMeta').innerHTML = [m.combosAt ? `${T('File combo')}: <b data-no-i18n>${esc(m.combosFile || '')}</b> (${when(m.combosAt)})` : T('Chưa có file combo: bấm "Nhập file combo" (dùng mẫu combo hoặc file giá công ty có cột "Individual SKUs of the combo").'), m.itemsAt ? `${T('File SKU lẻ')}: <b data-no-i18n>${esc(m.itemsFile || '')}</b> (${when(m.itemsAt)}) · ${T('mã có trong file lấy tồn file trừ đơn bán, còn lại lấy tồn Shopee')}` : ''].filter(Boolean).join(' · ');
     [...$('#khTab').children].forEach((b) => b.classList.toggle('on', b.dataset.t === S.tab));
-    $('#khOverL').style.display = S.tab === 'combo' ? '' : 'none'; $('#khOver').checked = S.over;
+    $('#khOverL').style.display = S.tab === 'combo' ? '' : 'none'; $('#khOver').checked = S.over === 'over';
   }
   const match = (x) => { if (!S.q) return true; const s = S.q.toLowerCase(); return String(x.sku).toLowerCase().includes(s) || String(x.name || '').toLowerCase().includes(s) || (x.parts || []).some((p) => p.sku.toLowerCase().includes(s)); };
   const short = (t, n = 60) => (t && t.length > n ? t.slice(0, n - 1) + '…' : t || '');
-  const srcTag = (src) => (src === 'file' ? `<span class="tag">${T('file kho')}</span>` : src === 'shopee' ? `<span class="tag g">Shopee</span>` : '');
+  const srcTag = (src) => (src === 'file' ? `<span class="tag">${T('file kho')}</span>` : src === 'shopee' ? `<span class="tag g">Shopee</span>` : src === 'nostock' ? `<span class="tag k">${T('chưa có tồn')}</span>` : '');
   function draw() {
     const PER = 40; let L, html;
     if (S.tab === 'combo') {
-      L = D.combo.filter(match).filter((c) => !S.over || c.over).sort((a, b) => (b.over - a.over) || ((a.canSell ?? -1) - (b.canSell ?? -1)));
+      L = D.combo.filter(match).filter((c) => !S.over || (S.over === 'warn' ? c.qtyWarn : S.over === 'miss' ? c.missing : c.over)).sort((a, b) => (b.over - a.over) || ((a.canSell ?? -1) - (b.canSell ?? -1)));
       const rows = L.slice((S.page - 1) * PER, S.page * PER);
       html = L.length ? `<table class="t"><thead><tr><th>${T('SKU combo')}</th><th>${T('SKU lẻ bên trong')}</th><th class="r">${T('Giá nhập')}</th><th class="r">${T('Tồn Shopee (combo)')}</th><th class="r">${T('Bán được theo SKU lẻ')}</th></tr></thead><tbody>${rows.map((c) => {
         const op = S.open[c.sku];
-        const pl = c.parts.map((p) => `<div class="kp-line"><b class="kcode">${esc(p.sku)}</b> ×${nf(p.qty)} · ${p.cur == null ? `<span class="tag k">${T('không tìm thấy')}</span>` : `${T('tồn')} <b class="${p.cur < p.qty ? 'down' : ''}">${nf(p.cur)}</b>`}</div>`).join('');
-        const sub = op ? `<tr class="kh-sub"><td colspan="5"><table class="t kh-parts"><thead><tr><th>${T('SKU lẻ')}</th><th class="r">${T('SL / combo')}</th><th class="r">${T('Tồn SKU lẻ')}</th><th class="r">${T('Đủ cho')}</th></tr></thead><tbody>${c.parts.map((p) => `<tr><td><b class="kcode">${esc(p.sku)}</b> <span class="muted" data-no-i18n>${esc(short(p.name, 70))}</span> ${p.cur == null ? `<span class="tag k">${T('không có trên Shopee / file kho')}</span>` : srcTag(p.src)}</td><td class="r num">×${nf(p.qty)}</td><td class="r num">${p.cur == null ? '–' : `<span class="${p.cur <= 0 ? 'down' : ''}">${nf(p.cur)}</span>`}</td><td class="r num">${p.cur == null ? '–' : `${nf(Math.max(0, Math.floor(p.cur / p.qty)))} ${T('combo')}`}</td></tr>`).join('')}</tbody></table></td></tr>` : '';
-        return `<tr class="kh-row" data-sku="${esc(c.sku)}"><td class="pn"><span data-no-i18n>${esc(short(c.name || c.sku, 80))}</span><div class="sku"><span class="kbadge">${T('Combo')}</span> <span class="kcode">${esc(c.sku)}</span>${c.retail ? ' · ' + vnd(c.retail) : ''} <button class="kh-tg" type="button" data-sku="${esc(c.sku)}">${op ? '▴ ' + T('ẩn') : '▾ ' + T('chi tiết')}</button></div></td><td class="kparts-cell">${pl}</td><td class="r num">${c.cost != null ? vnd(c.cost) : '–'}</td><td class="r num">${c.shopee == null ? `<span class="muted">${T('không bán')}</span>` : c.over ? `<span class="tag k" title="${T('Shopee đang để tồn cao hơn số combo làm được từ SKU lẻ, dễ bán lố')}">${nf(c.shopee)} ⚠️</span>` : nf(c.shopee)}</td><td class="r num"><b class="${c.canSell === 0 ? 'down' : ''}">${c.canSell == null ? '–' : nf(c.canSell)}</b></td></tr>${sub}`;
+        const pl = c.parts.map((p) => `<div class="kp-line"><b class="kcode">${esc(p.sku)}</b> ×${nf(p.qty)} · ${p.cur == null ? `<span class="tag k">${p.src === 'nostock' ? T('chưa có tồn') : T('không tìm thấy')}</span>` : `${T('tồn')} <b class="${p.cur < p.qty ? 'down' : ''}">${nf(p.cur)}</b>`}</div>`).join('');
+        const sub = op ? `<tr class="kh-sub"><td colspan="5"><table class="t kh-parts"><thead><tr><th>${T('SKU lẻ')}</th><th class="r">${T('SL / combo')}</th><th class="r">${T('Tồn SKU lẻ')}</th><th class="r">${T('Đủ cho')}</th></tr></thead><tbody>${c.parts.map((p) => `<tr><td><b class="kcode">${esc(p.sku)}</b> <span class="muted" data-no-i18n>${esc(short(p.name, 70))}</span> ${p.cur == null ? `<span class="tag k">${p.src === 'nostock' ? T('chưa có tồn: không bán lẻ trên Shopee, cần file SKU lẻ có cột TỒN KHO') : T('không có trên Shopee / file kho')}</span>` : srcTag(p.src)}</td><td class="r num">×${nf(p.qty)}</td><td class="r num">${p.cur == null ? '–' : `<span class="${p.cur <= 0 ? 'down' : ''}">${nf(p.cur)}</span>`}</td><td class="r num">${p.cur == null ? '–' : `${nf(Math.max(0, Math.floor(p.cur / p.qty)))} ${T('combo')}`}</td></tr>`).join('')}</tbody></table></td></tr>` : '';
+        return `<tr class="kh-row" data-sku="${esc(c.sku)}"><td class="pn"><span data-no-i18n>${esc(short(c.name || c.sku, 80))}</span><div class="sku"><span class="kbadge">${T('Combo')}</span> <span class="kcode">${esc(c.sku)}</span>${c.qtyWarn ? ` <span class="tag y" title="${T('Tên trên Shopee ghi')} x${c.qtyWarn}, ${T('file combo cộng ra')} ${nf(c.parts.reduce((a, p) => a + p.qty, 0))}">⚠ ${T('tên')} x${c.qtyWarn} ≠ ${nf(c.parts.reduce((a, p) => a + p.qty, 0))}</span>` : ''}${c.retail ? ' · ' + vnd(c.retail) : ''} <button class="kh-tg" type="button" data-sku="${esc(c.sku)}">${op ? '▴ ' + T('ẩn') : '▾ ' + T('chi tiết')}</button></div></td><td class="kparts-cell">${pl}</td><td class="r num">${c.cost != null ? vnd(c.cost) : '–'}</td><td class="r num">${c.shopee == null ? `<span class="muted">${T('không bán')}</span>` : c.over ? `<span class="tag k" title="${T('Shopee đang để tồn cao hơn số combo làm được từ SKU lẻ, dễ bán lố')}">${nf(c.shopee)} ⚠️</span>` : nf(c.shopee)}</td><td class="r num"><b class="${c.canSell === 0 ? 'down' : ''}">${c.canSell == null ? '–' : nf(c.canSell)}</b></td></tr>${sub}`;
       }).join('')}</tbody></table>` : `<div class="empty">${D.combo.length ? T('Không có combo nào khớp') : T('Chưa có combo. Nhập file combo theo mẫu.')} 🐾</div>`;
     } else if (S.tab === 'le') {
-      L = D.le.filter(match).sort((a, b) => (b.inCombos - a.inCombos) || (a.cur - b.cur));
+      L = D.le.filter(match).sort((a, b) => (b.inCombos - a.inCombos) || ((a.cur ?? 1e9) - (b.cur ?? 1e9)));
       const rows = L.slice((S.page - 1) * PER, S.page * PER);
       html = L.length ? `<table class="t"><thead><tr><th>${T('SKU lẻ')}</th><th>${T('Nguồn tồn')}</th><th class="r">${T('Giá nhập')}</th><th class="r">${T('Giá bán')}</th><th class="r">${T('Tồn Shopee')}</th><th class="r">${T('Tồn file kho (đã trừ đơn)')}</th><th class="r">${T('Nằm trong')}</th></tr></thead><tbody>${rows.map((x) => `<tr><td class="pn"><span data-no-i18n>${esc(short(x.name || x.sku, 80))}</span><div class="sku"><span class="kcode">${esc(x.sku)}</span>${x.unit ? ` · <span data-no-i18n>${esc(x.unit)}</span>` : ''}</div></td><td>${srcTag(x.src)}</td><td class="r num">${x.cost != null ? vnd(x.cost) : '–'}</td><td class="r num">${x.retail ? vnd(x.retail) : '–'}</td><td class="r num"><b class="${x.src === 'shopee' && x.cur <= 0 ? 'down' : ''}">${x.shopee == null ? '–' : nf(x.shopee)}</b></td><td class="r num">${x.src === 'file' ? `<b class="${x.cur <= 0 ? 'down' : ''}">${nf(x.cur)}</b>${x.soldDirect || x.soldCombo ? `<div class="sku">${T('nhập')} ${nf(x.stock)} − ${T('lẻ')} ${nf(x.soldDirect)} − ${T('combo')} ${nf(x.soldCombo)}</div>` : ''}` : '–'}</td><td class="r num">${x.inCombos ? `${nf(x.inCombos)} ${T('combo')}` : '–'}</td></tr>`).join('')}</tbody></table>` : `<div class="empty">${T('Không có mã nào khớp')} 🐾</div>`;
     } else if (S.tab === 'np') {
@@ -110,8 +136,8 @@ async function khoTong(box) {
   }
   const setTab = (t) => { S.tab = t; S.page = 1; try { localStorage.setItem('pwh_kho_tab', S.tab); } catch (er) { /* bỏ qua */ } stats(); draw(); };
   $('#khTab').onclick = (e) => { const b = e.target.closest('[data-t]'); if (b) { S.over = false; setTab(b.dataset.t); } };
-  $('#khStats').onclick = (e) => { const b = e.target.closest('[data-go]'); if (!b) return; const g = b.dataset.go; S.over = g === 'over'; setTab(g === 'over' ? 'combo' : g); };
-  $('#khOver').onchange = (e) => { S.over = e.target.checked; S.page = 1; draw(); };
+  $('#khStats').onclick = (e) => { const b = e.target.closest('[data-go]'); if (!b) return; const g = b.dataset.go; S.over = ['over', 'warn', 'miss'].includes(g) ? g : false; setTab(['over', 'warn', 'miss'].includes(g) ? 'combo' : g); };
+  $('#khOver').onchange = (e) => { S.over = e.target.checked ? 'over' : false; S.page = 1; draw(); };
   let tq; $('#khQ').oninput = (e) => { clearTimeout(tq); tq = setTimeout(() => { S.q = e.target.value.trim(); S.page = 1; draw(); }, 200); };
   $('#khPager').onclick = (e) => { const b = e.target.closest('[data-pg]'); if (b) { S.page = +b.dataset.pg; draw(); } };
   $('#khTbl').onclick = (e) => {
@@ -130,7 +156,15 @@ async function khoTong(box) {
       const ws = wb.Sheets[wb.SheetNames.find((n) => /kho/i.test(n)) || wb.SheetNames[0]];
       let rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null, blankrows: false });
       let hd = (rows[0] || []).map((x) => String(x || '').toUpperCase());
-      if (!hd.some((x) => x.includes('MÃ COMBO') || x.includes('MÃ SẢN PHẨM'))) { const pr = khoFromPriceFile(XLSX, wb); if (pr) { rows = pr; hd = KHO_HEAD_CB.map((x) => x.toUpperCase()); imp = 'combo'; } }
+      if (!hd.some((x) => x.includes('MÃ COMBO') || x.includes('MÃ SẢN PHẨM'))) {
+        const pr = khoFromPriceFile(XLSX, wb);
+        if (pr) { // file giá công ty: cập nhật cả combo (thay toàn bộ) lẫn danh mục SKU lẻ
+          if (!confirm(`${T('File giá công ty')}: ${nf(pr.nCombo)} ${T('combo')} + ${nf(pr.nLe)} ${T('SKU lẻ')}.\n${T('Thay toàn bộ danh sách combo và cập nhật danh mục SKU lẻ (tồn vẫn lấy từ Shopee)?')}`)) return;
+          const a1 = await post('/api/kho/import', { type: 'combo', rows: pr.combo, file: f.name, replace: true }); if (a1.error) return toast('⚠️ ' + a1.error);
+          const a2 = await post('/api/kho/import', { type: 'le', rows: pr.le, file: f.name }); if (a2.error) return toast('⚠️ ' + a2.error);
+          toast(`✅ ${T('Đã cập nhật')} ${nf(a1.total)} combo · ${nf(a2.total)} SKU ${T('lẻ')}`); S.tab = 'combo'; S.page = 1; await load(); return;
+        }
+      }
       const isCb = hd.some((x) => x.includes('MÃ COMBO')), isLe = hd.some((x) => x.includes('MÃ SẢN PHẨM'));
       if (imp === 'combo' && !isCb && isLe) imp = 'le'; else if (imp === 'le' && !isLe && isCb) imp = 'combo';
       let replace = false;
