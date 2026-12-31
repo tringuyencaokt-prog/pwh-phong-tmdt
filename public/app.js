@@ -1153,11 +1153,11 @@ const PNL_ROWS = [
     ['− Đơn hủy', 'cancelRev', 'neg', 1],
     ['− Hàng hoàn về kho (giao thất bại)', 'failedRev', 'neg', 1],
     ['− Trả hàng / Hoàn tiền', 'returnRev', 'neg', 1],
-    ['− Voucher của shop', 'sellerVoucher', 'neg', 1],
+    ['− Voucher của shop (% doanh thu thuần)', 'sellerVoucher', 'negpct', 1, 'vsPct'],
     ['Doanh thu thuần', 'net', 'm', 0, null, 'strong'],
   ]],
   ['GIÁ VỐN', [
-    ['Giá vốn hàng bán', 'cogs', 'neg'],
+    ['Giá vốn hàng bán (% doanh thu thuần)', 'cogs', 'negpct', 0, 'cogsPct'],
     ['Lãi gộp', 'grossProfit', 'm', 0, null, 'strong'],
     ['Biên lãi gộp', 'grossMargin', 'pct', 1],
   ]],
@@ -1173,7 +1173,7 @@ const PNL_ROWS = [
     ['Quảng cáo (theo số tiền nạp của shop)', 'ads', 'negpct', 0, 'adsPct'],
     ['Mua gói', 'pack', 'neg', 1],
     ['Phiếu chi khác', 'otherOpex', 'neg', 1],
-    ['Tổng chi phí vận hành', 'opex', 'neg', 0, null, 'strong'],
+    ['Tổng chi phí vận hành (% doanh thu thuần)', 'opex', 'negpct', 0, 'opexPct', 'strong'],
   ]],
   ['LÃI RÒNG', [
     ['Lãi ròng ước tính', 'netProfit', 'profit', 0, null, 'total'],
