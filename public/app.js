@@ -97,11 +97,10 @@ async function loadAgents() {
 }
 const PAGES = {
   office: ['Văn phòng', `Tổng quan · 7 nhân viên AI làm việc cho ${BRAND.name}`, pageOffice],
-  orders: ['Đơn hàng', 'Đơn Shopee · lọc theo thời gian, vận chuyển, đối soát, số lượng, khung giờ', pageOrders],
+  orders: ['Đơn hàng', 'Đơn Shopee · lọc theo thời gian, vận chuyển, đối soát, số lượng, khung giờ · bật/tắt Hỏa tốc', pageOrders],
   ads: ['Quảng cáo theo giờ', 'Shopee Ads · chi phí mỗi đơn (CPS) theo từng giờ, giờ rẻ / giờ đắt', pageAds],
   market: ['Nghiên cứu thị trường', `So giá với ${BRAND.competitors.join(', ')}`, pageMarket],
   stock: ['Kho', 'Tồn kho, số ngày bán còn lại, lệch tồn với Shopee, kiểm kho', pageStock],
-  express: ['Hỏa tốc', 'Bật / tắt kênh giao Hỏa tốc trên Shopee · tự động theo khung giờ', pageExpress],
   profit: ['Lợi nhuận & đối soát', 'Doanh thu − giá vốn − phí sàn − quảng cáo', pageProfit],
   connect: ['Kết nối Shopee', 'Lấy dữ liệu thật từ Shopee Open Platform', pageConnect],
   recon: ['Đối soát Shopee', 'Đối chiếu doanh thu thực tế với tiền sàn trả · đơn lệch được bôi đỏ', pageRecon],
@@ -109,7 +108,7 @@ const PAGES = {
   translate: ['Dịch thuật', 'Dịch nhanh cho Sen: gõ, nói hoặc dán ảnh nhãn sản phẩm · dùng API của app, không cần tài khoản Claude', pageTranslate],
 };
 function route() {
-  const p = (location.hash.match(/#\/(\w+)/) || [])[1] || 'office';
+  let p = (location.hash.match(/#\/(\w+)/) || [])[1] || 'office'; if (p === 'express') p = 'orders'; // Hỏa tốc nằm trong Đơn hàng
   const [t, sub, fn] = PAGES[p] || PAGES.office;
   document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.p === p));
   $('#title').textContent = t; $('#subtitle').textContent = sub;
@@ -595,7 +594,16 @@ function printPicklist(rows) {
 const ORD_DEF = () => ({ status: 'all', shop: 'all', q: '', page: 1, sort: 'new', field: 'create', preset: '30d', from: '', to: '', carrier: [], recon: '', payment: '', qtyMode: 'qty', qtyOp: 'gte', qty: '', hour: '', hourFrom: '', hourTo: '', ship: '', tag: [], skip: '', assignee: '' });
 const HOUR_PRESETS = [['', 'Cả ngày'], ['0-5', '0h – 6h (đêm)'], ['6-11', '6h – 12h (sáng)'], ['12-17', '12h – 18h (chiều)'], ['18-23', '18h – 24h (tối)'], ['custom', 'Tùy chọn']];
 function ordFilterCount(O) { return (O.ship ? 1 : 0) + ((O.tag || []).length ? 1 : 0) + (O.skip ? 1 : 0) + (O.assignee ? 1 : 0) + (O.carrier.length ? 1 : 0) + (O.recon ? 1 : 0) + (O.payment ? 1 : 0) + (O.qty !== '' ? 1 : 0) + (O.hour ? 1 : 0) + (O.field !== 'create' ? 1 : 0) + (O.preset !== '30d' ? 1 : 0) + (O.shop !== 'all' ? 1 : 0); }
+// Đơn hàng: 2 mục — Đơn hàng | Hỏa tốc
 async function pageOrders(el) {
+  let v = 'list'; try { v = localStorage.getItem('pwh_orders_view') || 'list'; } catch (e) { /* bỏ qua */ }
+  if (location.hash.includes('express')) v = 'express';
+  el.innerHTML = `<div class="seg kho-views" id="ordViews" role="tablist"><button type="button" data-v="list">📦 ${T('Đơn hàng')}</button><button type="button" data-v="express">⚡ ${T('Hỏa tốc')}</button></div><div id="ordView"></div>`;
+  const go = (k) => { v = k; try { localStorage.setItem('pwh_orders_view', k); } catch (e) { /* bỏ qua */ } [...$('#ordViews').children].forEach((b) => b.classList.toggle('on', b.dataset.v === k)); const box = $('#ordView'); box.innerHTML = ''; (k === 'express' ? pageExpress(box) : pageOrdersList(box)).catch((e) => { box.innerHTML = `<div class="empty">⚠️ ${esc(e.message)}</div>`; }); };
+  $('#ordViews').onclick = (e) => { const b = e.target.closest('[data-v]'); if (b && b.dataset.v !== v) go(b.dataset.v); };
+  go(v);
+}
+async function pageOrdersList(el) {
   let saved = {}; try { saved = JSON.parse(localStorage.getItem('pwh_ord_f') || '{}'); } catch (e) { /* bỏ qua */ }
   const O = S.orders = { ...ORD_DEF(), ...saved, page: 1, q: '' };
   const save = () => { try { const { page, q, ...rest } = O; localStorage.setItem('pwh_ord_f', JSON.stringify(rest)); } catch (e) { /* bỏ qua */ } };
