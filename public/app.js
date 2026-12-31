@@ -1152,11 +1152,22 @@ const PNL_ROWS = [
   ]],
 ];
 // bấm số ở các dòng này để xem danh sách đơn của tháng
-const PNL_DRILL = { cancelled: 'cancel_all', failed: 'failed', returned: 'return', cancelRev: 'cancel', failedRev: 'failed', returnRev: 'return' };
+const PNL_DRILL = { sellerVoucher: 'voucher', cancelled: 'cancel_all', failed: 'failed', returned: 'return', cancelRev: 'cancel', failedRev: 'failed', returnRev: 'return' };
 async function pnlDrill(year, month, kind, shops) {
-  const TT = { cancel_all: 'Tất cả đơn hủy (gồm giao thất bại)', cancel: 'Đơn hủy (không tính giao thất bại)', failed: 'Giao thất bại · hàng hoàn về kho', return: 'Đơn hoàn / trả hàng (đã hoàn tiền cho khách)' };
+  const TT = { voucher: 'Voucher của shop', cancel_all: 'Tất cả đơn hủy (gồm giao thất bại)', cancel: 'Đơn hủy (không tính giao thất bại)', failed: 'Giao thất bại · hàng hoàn về kho', return: 'Đơn hoàn / trả hàng (đã hoàn tiền cho khách)' };
   const m = openModal({ title: `${T(TT[kind])} · T${String(month).padStart(2, '0')}/${year}`, wide: true, body: `<div class="loading">${T('Đang tải…')}</div>` });
   const d = await api('/api/pnl/detail?' + new URLSearchParams({ year, month, shops: shops.join(',') }));
+  if (kind === 'voucher') {
+    const V = d.rows.filter((r) => r.kind === 'voucher'); const G = {};
+    V.forEach((r) => { const k = r.vcode || T('(không có mã)'); const g = G[k] || (G[k] = { n: 0, vs: 0, vsh: 0, rev: 0 }); g.n++; g.vs += r.vs; g.vsh += r.vsh || 0; g.rev += r.revenue; });
+    const GL = Object.entries(G).sort((a, b) => b[1].vs - a[1].vs || b[1].n - a[1].n);
+    const shopPay = V.reduce((a, r) => a + r.vs, 0), shopeePay = V.reduce((a, r) => a + (r.vsh || 0), 0);
+    m.el.querySelector('.md-body').innerHTML = `<p class="hint" style="margin:0 0 8px">${T('Dòng "Voucher của shop" chỉ trừ phần shop thật sự trả (voucher_from_seller trong quyết toán Shopee). Nhiều mã do shop tạo nhưng chạy trong chương trình của Shopee (Voucher Xtra, Live, Video…) thì Shopee trả tiền giảm giá, shop không bị trừ vào tiền đơn.')}</p>
+      <p><b>${nf(V.length)}</b> ${T('đơn có dùng mã của shop')} · ${T('shop trả')} <b class="down">${vnd(shopPay)}</b> · ${T('Shopee trả')} <b class="up">${vnd(shopeePay)}</b>${V.some((r) => r.vsh == null) ? ` <span class="hint">(${T('một số đơn đang lấy bổ sung chi tiết từ Shopee')})</span>` : ''}</p>
+      ${GL.length ? `<div class="tbl-wrap" style="max-height:28vh;overflow:auto;margin-bottom:10px"><table class="t"><thead><tr><th>${T('Mã voucher')}</th><th class="r">${T('Số đơn')}</th><th class="r">${T('Shop trả')}</th><th class="r">${T('Shopee trả')}</th></tr></thead><tbody>${GL.map(([k, g]) => `<tr><td><b class="kcode" data-no-i18n>${esc(k)}</b></td><td class="r num">${nf(g.n)}</td><td class="r num">${g.vs ? `<span class="down">${vnd(g.vs)}</span>` : '0'}</td><td class="r num">${g.vsh ? vnd(g.vsh) : '0'}</td></tr>`).join('')}</tbody></table></div>` : `<div class="empty">${T('Không có đơn nào dùng mã của shop')}</div>`}
+      ${V.length ? `<details><summary>${T('Danh sách đơn')} (${nf(V.length)})</summary><div class="tbl-wrap" style="max-height:34vh;overflow:auto"><table class="t"><thead><tr><th>${T('Mã đơn')}</th><th>${T('Ngày')}</th><th>${T('Mã voucher')}</th><th class="r">${T('Tiền hàng')}</th><th class="r">${T('Shop trả')}</th><th class="r">${T('Shopee trả')}</th></tr></thead><tbody>${V.map((r) => `<tr><td><b class="kcode">${esc(r.id)}</b><div class="sku" data-no-i18n>${esc(r.buyer)}</div></td><td>${r.date.split('-').reverse().join('/')}</td><td data-no-i18n>${esc(r.vcode || '–')}</td><td class="r num">${vnd(r.revenue)}</td><td class="r num">${r.vs ? `<span class="down">${vnd(r.vs)}</span>` : '0'}</td><td class="r num">${r.vsh == null ? '…' : vnd(r.vsh)}</td></tr>`).join('')}</tbody></table></div></details>` : ''}`;
+    return;
+  }
   const L = d.rows.filter((r) => r.kind === kind || (kind === 'cancel_all' && (r.kind === 'cancel' || r.kind === 'failed')));
   const no = kind === 'return' ? d.rows.filter((r) => r.kind === 'return_no') : [];
   const sum = (a, f) => a.reduce((x, r) => x + f(r), 0);
