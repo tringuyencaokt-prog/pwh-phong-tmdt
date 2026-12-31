@@ -864,3 +864,7 @@ tr.kk-bad .kk-in{border-color:var(--red);color:var(--red)}
 .ex-legend i{display:inline-block;width:14px;height:10px;border-radius:2px;background:#eeedf3;vertical-align:middle;margin-right:4px}
 .ex-legend i.on{background:#f97316}
 .ex-legend em{display:inline-block;width:2px;height:12px;background:var(--red);vertical-align:middle;margin-right:4px}
+.cost-cell{cursor:pointer}
+.cost-cell:hover{background:var(--purple-ll)}
+.cs-eff{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:8px 0;background:#fcfbff;display:grid;gap:4px}
+.cs-eff input[type=date]{padding:3px 6px;border:1px solid var(--line);border-radius:6px;font:inherit}

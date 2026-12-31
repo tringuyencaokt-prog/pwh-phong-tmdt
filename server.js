@@ -109,6 +109,7 @@ const API = {
   'GET /api/finance': (q) => D.finance(q),
   'GET /api/profit': (q) => D.profit(q),
   'GET /api/pnl': (q) => D.pnl(q),
+  'GET /api/costs/hist': (q) => D.costHistory(q),
   'GET /api/express': (q) => require('./lib/express').view({ refresh: q.refresh === '1' }),
   'GET /api/pnl/detail': (q) => D.pnlDetail(q),
   'GET /api/agents': (q, u, lang) => A.list(lang),
