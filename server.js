@@ -179,7 +179,7 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/api/orders/') && req.method === 'POST') {
       let body = {}; try { body = JSON.parse((await readBody(req, 2e6)) || '{}'); } catch { /* bỏ qua */ }
       try {
-        if (p === '/api/orders/meta') return send(res, 200, OP.setMeta((body.ids || []).map(String).slice(0, 500), body));
+        if (p === '/api/orders/meta') return send(res, 200, OP.setMeta((body.ids || []).map(String).slice(0, 500), { ...body, by: user }));
         if (p === '/api/orders/ship-params') return send(res, 200, await OP.shipParams(body));
         if (p === '/api/orders/ship') return send(res, 200, await OP.ship(body));
         if (p === '/api/orders/labels') return send(res, 200, await OP.labels(body));

@@ -446,7 +446,8 @@ $('#drawerBg').onclick = closeDrawer;
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDrawer(); });
 
 // ================= ĐƠN HÀNG =================
-const STATUS_TAG = { cho_xac_nhan: 'y', cho_lay_hang: 'o', dang_giao: 'p', da_giao: 'g', da_huy: 'r', tra_hang: 'k' };
+const STATUS_HINT = { cho_xac_nhan: 'Khách chưa thanh toán / chờ Shopee xác nhận · còn giữ hàng (hàng vẫn trên kệ)', moi: 'Đơn mới cần xử lý · còn giữ hàng (hàng vẫn trên kệ)', dong_goi: 'Đã bấm Đóng gói · trừ tồn Kho tổng ngay khi chuyển trạng thái', cho_lay_hang: 'Đã chuẩn bị hàng trên Shopee, chờ shipper lấy' };
+const STATUS_TAG = { moi: 'b', dong_goi: 't', cho_xac_nhan: 'y', cho_lay_hang: 'o', dang_giao: 'p', da_giao: 'g', da_huy: 'r', tra_hang: 'k' };
 // ================= NGĂN BỘ LỌC (dùng chung Đơn hàng / Kho) =================
 const OPS = [['eq', 'Bằng'], ['gt', 'Lớn hơn'], ['lt', 'Nhỏ hơn'], ['gte', 'Từ … trở lên'], ['lte', 'Tối đa']];
 const opSel = (id, v) => `<select id="${id}">${OPS.map(([k, l]) => `<option value="${k}" ${v === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
@@ -611,6 +612,7 @@ async function pageOrders(el) {
     <div class="fd-chips" id="oChips"></div>
     <div class="ob" id="oBar" hidden>
       <div class="ob-sel"><b id="oSelN">0</b> <span>đơn đã chọn</span> <button class="ob-x" id="oSelAll" type="button" hidden></button> <button class="ob-x" id="oSelClear" type="button">Bỏ chọn</button></div>
+      <div class="ob-grp"><span class="ob-l">Kho:</span><button class="ob-b" data-act="pack" type="button" title="Mới → Đang đóng gói · trừ tồn Kho tổng ngay">📦 Đóng gói</button><button class="ob-b" data-act="unpack" type="button" title="Đang đóng gói → Mới · trả lại giữ hàng">↩ Bỏ đóng gói</button></div>
       <div class="ob-grp"><span class="ob-l">Đơn Shopee:</span><button class="ob-b teal" data-act="ship" type="button">➤ Chuẩn bị hàng</button></div>
       <div class="ob-grp"><span class="ob-l">In:</span><button class="ob-b" data-act="label" type="button">🖨 Phiếu giao hàng</button><button class="ob-b" data-act="slip" type="button">🖨 Thông tin đơn hàng</button><button class="ob-b" data-act="pick" type="button">🖨 Phiếu nhặt hàng</button></div>
       <div class="ob-grp"><span class="ob-l">Hành động:</span><button class="ob-b" data-act="tag" type="button">🏷 Gắn thẻ</button><button class="ob-b" data-act="assign" type="button">👥 Phân công xử lý</button><button class="ob-b" data-act="skip" type="button">✓ Bỏ qua đơn</button></div>
@@ -699,12 +701,12 @@ async function pageOrders(el) {
     $('#oDate').innerHTML = `📅 ${fmtD(d.from)} – ${fmtD(d.to)}`;
     $('#oChips').innerHTML = chips(d);
     const all = Object.values(d.counts).reduce((a, b) => a + b, 0);
-    $('#oTabs').innerHTML = `<button data-s="all" class="${O.status === 'all' ? 'on' : ''}">Tất cả<span class="c">${nf(all)}</span></button>` + Object.entries(d.statusLabels).map(([k, l]) => `<button data-s="${k}" class="${O.status === k ? 'on' : ''}">${l}<span class="c">${nf(d.counts[k])}</span></button>`).join('');
+    $('#oTabs').innerHTML = `<button data-s="all" class="${O.status === 'all' ? 'on' : ''}">Tất cả<span class="c">${nf(all)}</span></button>` + Object.entries(d.statusLabels).map(([k, l]) => `<button data-s="${k}" class="${O.status === k ? 'on' : ''}" title="${STATUS_HINT[k] ? esc(T(STATUS_HINT[k])) : ''}">${l}<span class="c">${nf(d.counts[k])}</span></button>`).join('');
     $('#oTbl').innerHTML = d.rows.length ? `<table class="t ot"><thead><tr><th class="ck"><input type="checkbox" id="oAll" aria-label="Chọn tất cả đơn trên trang"></th><th>Mã đơn</th><th>Thời gian</th><th>Shop</th><th>Sản phẩm</th><th class="r">SL</th><th>Vận chuyển</th><th class="r">Tiền hàng</th><th>Đối soát</th><th>Trạng thái</th></tr></thead><tbody>
       ${d.rows.map((o) => `<tr class="${SEL.has(o.id) ? 'sel' : ''} ${o.skip ? 'skip' : ''}" data-id="${esc(o.id)}"><td class="ck"><input type="checkbox" data-ck="${esc(o.id)}" ${SEL.has(o.id) ? 'checked' : ''} aria-label="Chọn đơn"></td><td><b>${o.id}</b> <button class="cp" data-cp="${esc(o.id)}" title="Chép mã đơn" aria-label="Chép mã đơn">⧉</button><div class="sku" data-no-i18n>${esc(o.buyer)}</div>${o.tags.length ? `<div class="otags">${o.tags.map((t) => `<span data-no-i18n>🏷 ${esc(t)}</span>`).join('')}</div>` : ''}</td><td class="num">${o.time}</td><td>${esc(o.shopName)}</td><td class="pn" style="font-weight:400" data-no-i18n>${esc(o.itemsText)}</td><td class="r num">${o.qtyTotal}</td>
         <td>${o.carrier ? `<span class="carrier">${esc(o.carrier)}</span>` : '<span class="muted">–</span>'}<div class="sku">${o.cod ? 'COD' : T('Online')}</div></td>
         <td class="r num"><b>${vnd(o.revenue)}</b></td><td>${o.paid ? `<span class="tag g" title="${o.payout != null ? T('Sàn trả') + ' ' + vnd(o.payout) : ''}">${T('Đã nhận tiền')}</span>` : o.status === 'da_huy' ? '<span class="muted">–</span>' : `<span class="tag n">${T('Chưa')}</span>`}</td>
-        <td><span class="tag ${STATUS_TAG[o.status]}">${o.statusLabel}</span>${o.ship === 'ready' ? `<div class="osub w">${T('Chờ chuẩn bị')}</div>` : o.ship === 'processed' ? `<div class="osub ok">${T('Đã chuẩn bị')}</div>` : ''}${o.tracking ? `<div class="sku">🚚 ${esc(o.tracking)}</div>` : ''}${o.printed ? `<div class="sku">🖨 ${T('Đã in phiếu')}</div>` : ''}${o.assignee ? `<div class="sku" data-no-i18n>👤 ${esc(o.assignee)}</div>` : ''}${o.skip ? `<div class="sku">⏭ ${T('Đã bỏ qua')}</div>` : ''}</td></tr>`).join('')}
+        <td><span class="tag ${STATUS_TAG[o.status]}">${o.statusLabel}</span>${o.status === 'cho_xac_nhan' || o.status === 'moi' ? `<div class="osub">🔒 ${T('Giữ hàng')}</div>` : ''}${o.packAt ? `<div class="sku">📦 ${T('Đóng gói')} ${new Date(o.packAt).toLocaleString(LOC, { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}${o.packBy && o.packBy !== 'demo' ? ` · <span data-no-i18n>${esc(o.packBy)}</span>` : ''}</div>` : ''}${o.ship === 'ready' ? `<div class="osub w">${T('Chờ chuẩn bị')}</div>` : o.ship === 'processed' ? `<div class="osub ok">${T('Đã chuẩn bị')}</div>` : ''}${o.tracking ? `<div class="sku">🚚 ${esc(o.tracking)}</div>` : ''}${o.printed ? `<div class="sku">🖨 ${T('Đã in phiếu')}</div>` : ''}${o.assignee ? `<div class="sku" data-no-i18n>👤 ${esc(o.assignee)}</div>` : ''}${o.skip ? `<div class="sku">⏭ ${T('Đã bỏ qua')}</div>` : ''}</td></tr>`).join('')}
       </tbody></table>` : `<div class="empty">${T('Không có đơn nào khớp bộ lọc')} 🐾</div>`;
     d.rows.forEach((o) => { if (SEL.has(o.id)) SEL.set(o.id, o); });
     syncSel();
@@ -800,6 +802,20 @@ async function pageOrders(el) {
       const people = (last?.people || []).map((x) => x[0]);
       openModal({ title: `👥 ${T('Phân công xử lý')} · ${nf(SEL.size)} ${T('đơn')}`, body: `<label class="fd-lbl">${T('Người xử lý')}<input id="mAsg" list="mAsgL" data-no-i18n placeholder="${T('VD: Trí, Lan, Ca sáng')}"></label><datalist id="mAsgL">${people.map((p) => `<option value="${esc(p)}">`).join('')}</datalist>`,
         actions: [{ label: T('Bỏ phân công'), cls: 'ghost', onClick: async (el, c) => { await api('/api/orders/meta', { method: 'POST', body: JSON.stringify({ ids: [...SEL.keys()], assignee: '' }) }); c(); load(); } }, { label: T('Lưu'), onClick: async (el, c) => { const v = el.querySelector('#mAsg').value.trim(); if (!v) return; await api('/api/orders/meta', { method: 'POST', body: JSON.stringify({ ids: [...SEL.keys()], assignee: v }) }); c(); toast(T('Đã phân công')); load(); } }] });
+    },
+    async pack() {
+      const all = selRows(); const ok = all.filter((o) => o.status === 'moi');
+      if (!ok.length) { toast(T('Chỉ đóng gói được đơn ở trạng thái "Mới"')); return; }
+      const qty = ok.reduce((a, o) => a + o.items.reduce((b, i) => b + i.qty, 0), 0);
+      openModal({ title: `📦 ${T('Đóng gói')} · ${nf(ok.length)} ${T('đơn')}`, body: `<p>${T('Chuyển')} <b>${nf(ok.length)}</b> ${T('đơn từ')} <b>${T('Mới')}</b> ${T('sang')} <b>${T('Đang đóng gói')}</b> (${nf(qty)} ${T('sản phẩm')}).${all.length > ok.length ? ` ${T('Bỏ qua')} ${nf(all.length - ok.length)} ${T('đơn không ở trạng thái Mới')}.` : ''}</p><p class="hint">${T('Tồn Kho tổng bị trừ ngay khi chuyển trạng thái (combo trừ đúng SKU lẻ bên trong). Hàng không còn tính là "giữ hàng" trong Kiểm kho. Chỉ ghi trong app, không gửi lên Shopee.')}</p>`,
+        actions: [{ label: T('Hủy'), cls: 'ghost', onClick: (_, c) => c() }, { label: `📦 ${T('Xác nhận đóng gói')}`, onClick: async (el, close) => { const r = await post('/api/orders/meta', { ids: ok.map((o) => o.id), pack: true }); close(); if (r.error) return toast('⚠️ ' + r.error); toast(`📦 ${T('Đã chuyển')} ${nf(ok.length)} ${T('đơn sang Đang đóng gói')}`); SEL.clear(); load(); } }] });
+    },
+    async unpack() {
+      const ok = selRows().filter((o) => o.status === 'dong_goi');
+      if (!ok.length) { toast(T('Chỉ bỏ đóng gói được đơn ở trạng thái "Đang đóng gói"')); return; }
+      if (!confirm(`${T('Trả')} ${nf(ok.length)} ${T('đơn về trạng thái Mới? Tồn Kho tổng được cộng lại, hàng tính là giữ hàng.')}`)) return;
+      const r = await post('/api/orders/meta', { ids: ok.map((o) => o.id), pack: false }); if (r.error) return toast('⚠️ ' + r.error);
+      toast(`↩ ${T('Đã trả')} ${nf(ok.length)} ${T('đơn về Mới')}`); SEL.clear(); load();
     },
     async skip() {
       const allSkip = selRows().every((o) => o.skip);

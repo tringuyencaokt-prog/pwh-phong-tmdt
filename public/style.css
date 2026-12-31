@@ -826,3 +826,5 @@ tr.kk-bad .kk-in{border-color:var(--red);color:var(--red)}
 .kk-sortchip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:3px 10px;font-size:12.5px;cursor:pointer;color:var(--purple-d)}
 .kk-sortchip.on{background:var(--purple);border-color:var(--purple);color:#fff;font-weight:600}
 .kk-sortchip.x{color:var(--muted)}
+.tag.b { background: #e3efff; color: #1d4ed8; }
+.tag.t { background: #dcf5f2; color: #0f766e; }
