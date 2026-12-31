@@ -2495,7 +2495,7 @@ async function pageCskh(el) {
       };
       const r = await api('/api/cskh/messages?' + new URLSearchParams({ shop: c.shop, id: c.id, to_id: c.to_id })).catch((e) => ({ error: e.message }));
       if (r.error) { $('#chMsgs').innerHTML = `<div class="empty">⚠️ ${esc(r.error)}</div>`; return; }
-      msgs = r.messages || []; c.unread = 0; { const real = msgs.filter((m) => !m.auto); if (c.ai !== 'replied' && c.ai !== 'cant' && real.length) c.lastFromShop = real[real.length - 1].fromShop; } drawList(); drawMsgs();
+      msgs = r.messages || []; c.unread = 0; { const real = msgs.filter((m) => !m.auto && !m.sys); if (c.ai !== 'replied' && c.ai !== 'cant' && real.length) c.lastFromShop = real[real.length - 1].fromShop; } drawList(); drawMsgs();
       const txt = $('#chTxt');
       $('#chQuick').onclick = (e) => { const b = e.target.closest('[data-q]'); if (b) { txt.value = QUICK[+b.dataset.q]; txt.focus(); } };
       $('#chAi').onclick = async () => {

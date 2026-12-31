@@ -56,7 +56,7 @@ http.createServer(async (req, res) => {
     const nowS = Math.floor(Date.now() / 1000);
     if (q.kind === 'case') { // giả lập các trường hợp Trợ lý AI Shopee: replied | cant | handover | offwork | direct | greet
       const n = EXTRA_CASE.length; const c = String(q.c || 'direct'); const buyer = 980 + n;
-      const LT = { replied: ['rich_text', buyer, 2688, null], cant: ['faq_unsupported', buyer, 2688, null], handover: ['text', buyer, 4, { text: 'Shop tư vấn giúp em với' }], offwork: ['text', 88001, 16512, { text: 'Shop đang ngoài giờ làm việc, sẽ trả lời bạn sớm ạ' }], direct: ['sticker', buyer, 4, null], greet: ['text', buyer, 129, { text: 'Chào mừng bạn đến với shop' }] }[c] || ['text', buyer, 4, { text: 'Shop ơi' }];
+      const LT = { replied: ['rich_text', buyer, 2688, null], cant: ['faq_unsupported', buyer, 2688, null], handover: ['text', buyer, 4, { text: 'Shop tư vấn giúp em với' }], offwork: ['text', 88001, 16512, { text: 'Shop đang ngoài giờ làm việc, sẽ trả lời bạn sớm ạ' }], direct: ['sticker', buyer, 4, null], greet: ['text', buyer, 129, { text: 'Chào mừng bạn đến với shop' }], notif: ['notification', 88001, 0, null], voucher: ['voucher', 88001, 0, null] }[c] || ['text', buyer, 4, { text: 'Shop ơi' }];
       EXTRA_CASE.unshift({ c, conv: { conversation_id: 9800 + n, to_id: buyer, to_name: 'khach_' + c, to_avatar: '', unread_count: 1, last_message_timestamp: Date.now() * 1e6, latest_message_type: LT[0], latest_message_content: LT[3], latest_message_from_id: LT[1], last_message_option: LT[2] } });
     }
     if (q.kind === 'chat') EXTRA_CHAT.unshift({ conversation_id: 9900 + EXTRA_CHAT.length, to_id: 990 + EXTRA_CHAT.length, to_name: 'khach_moi_' + EXTRA_CHAT.length, to_avatar: '', unread_count: 1, last_message_timestamp: Date.now() * 1e6, latest_message_type: 'text', latest_message_content: { text: 'Shop ơi pate này mix vị được không ạ?' }, latest_message_from_id: 990 + EXTRA_CHAT.length });
@@ -157,6 +157,7 @@ http.createServer(async (req, res) => {
     if (x.c === 'handover') msgs.push(M('c2', buyer, 'bundle_message', { messages: ['Cát Cature mùi nào ít bụi nhất?', 'Giao trong ngày được không?'], type: 1, shop_chat_bot_replied: false }, { status: 'normal', message_option: 2688, source: 'server' }), M('c3', buyer, 'text', { text: 'Shop tư vấn giúp em với' }));
     if (x.c === 'offwork') msgs.push(M('c2', buyer, 'text', { text: 'Còn hàng túi 10L không shop?' }), M('c3', 88001, 'text', { text: 'Shop đang ngoài giờ làm việc, sẽ trả lời bạn sớm ạ' }, { status: 'offwork_autoreply', message_option: 16512, source: 'server' }));
     if (x.c === 'direct') msgs.push(M('c2', buyer, 'sticker', { sticker_id: '1', sticker_package_id: '1', image_url: '' }));
+    if (x.c === 'notif' || x.c === 'voucher') msgs.push(M('c2', buyer, 'text', { text: 'Shop ơi đơn em bao giờ giao vậy?' }), M('c3', 88001, x.c === 'notif' ? 'notification' : 'voucher', x.c === 'notif' ? { text: 'Đơn hàng đã được xác nhận' } : { voucher_id: 1 }, { source: 'server' }));
     if (x.c === 'greet') msgs.push(M('c2', buyer, 'text', { text: 'Chào mừng bạn đến với shop' }, { status: 'auto_reply', message_option: 129, source: 'server' }));
     return send(res, 200, { response: { messages: msgs, page_result: {} } });
   }
