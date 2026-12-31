@@ -109,6 +109,7 @@ const API = {
   'GET /api/finance': (q) => D.finance(q),
   'GET /api/profit': (q) => D.profit(q),
   'GET /api/pnl': (q) => D.pnl(q),
+  'GET /api/pnl/detail': (q) => D.pnlDetail(q),
   'GET /api/agents': (q, u, lang) => A.list(lang),
   'GET /api/cskh': () => D.customerCare(),
   'GET /api/security': () => ({ events: SEC.slice(-40).reverse(), authRequired: !!APP_PASSWORD, upSince: UP_SINCE, failed24h: SEC.filter((e) => !e.ok && Date.now() - e.ts < 864e5).length }),
