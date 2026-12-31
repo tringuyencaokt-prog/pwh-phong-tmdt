@@ -2308,15 +2308,22 @@ async function pageCskh(el) {
         <tr><td>💬 ${T('Khách gửi tin nhắn hoặc sticker trực tiếp')}</td><td><b class="bad">${T('Cần phản hồi')}</b></td><td>${T('Báo Telegram 💬, AI soạn sẵn câu trả lời')}</td></tr>
         <tr><td>🌙 ${T('Chỉ có tin tự động (chào khách, ngoài giờ)')}</td><td>${T('Không tính là đã trả lời')}</td><td>${T('Vẫn hiện trong Chưa trả lời nếu khách đang chờ')}</td></tr>
         </tbody></table></details>
-      <div class="ch"><div class="ch-list"><div class="ch-tools"><input type="search" id="chQ" placeholder="Tìm khách…"><div class="tabs sm" id="chF"><button data-f="all" class="on">Tất cả</button><button data-f="todo">Chưa trả lời</button></div></div><div id="chConvs" class="ch-convs"><div class="loading">Đang tải…</div></div></div>
+      <div class="ch"><div class="ch-list"><div class="ch-tools"><input type="search" id="chQ" placeholder="Tìm khách…"><div class="tabs sm" id="chF"><button data-f="all" class="on">Tất cả</button><button data-f="todo">Chưa trả lời</button></div><select id="chTagF" title="${T('Lọc theo thẻ')}"><option value="">🏷 ${T('Tất cả thẻ')}</option></select></div><div id="chConvs" class="ch-convs"><div class="loading">Đang tải…</div></div></div>
       <div class="ch-main" id="chMain"><div class="empty">👈 ${T('Chọn một cuộc trò chuyện để xem và trả lời')}</div></div></div>`;
-    let convs = [], f = 'all', q = '';
+    let convs = [], f = 'all', q = '', tf = '';
+    let TG = { defs: [], conv: {}, colors: [] };
+    const tagKey = (c) => `${c.shop || ''}|${c.id}`;
+    const tagsOf = (c) => (TG.conv[tagKey(c)] || []).map((id) => TG.defs.find((d) => d.id === id)).filter(Boolean);
+    const chip = (d, on, extra = '') => `<button type="button" class="tg-chip ${on ? 'on' : ''}" style="--tg:${esc(d.color)}" data-tg="${esc(d.id)}" ${extra} data-no-i18n>${esc(d.name)}</button>`;
+    const fillTagF = () => { const sel = $('#chTagF'); if (!sel) return; sel.innerHTML = `<option value="">🏷 ${T('Tất cả thẻ')}</option><option value="__none">${T('Chưa gắn thẻ')}</option>` + TG.defs.map((d) => { const n = Object.values(TG.conv).filter((a) => a.includes(d.id)).length; return `<option value="${esc(d.id)}">${esc(d.name)}${n ? ` (${n})` : ''}</option>`; }).join(''); sel.value = tf; };
+    let onTags = null; const loadTags = async () => { TG = await api('/api/cskh/tags').catch(() => TG); fillTagF(); if (onTags) onTags(); };
+    $('#chTagF').onchange = (e) => { tf = e.target.value; drawList(); };
     $('#chF').onclick = (e) => { const b = e.target.closest('[data-f]'); if (!b) return; f = b.dataset.f; $('#chF').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); drawList(); };
     $('#chQ').oninput = (e) => { q = e.target.value.toLowerCase(); drawList(); };
     $('#chConvs').onclick = (e) => { const b = e.target.closest('[data-c]'); if (b) openConv(convs.find((c) => c.id === b.dataset.c)); };
     function drawList() {
-      const L = convs.filter((c) => (f === 'all' || !c.lastFromShop) && (!q || String(c.name).toLowerCase().includes(q)));
-      $('#chConvs').innerHTML = L.length ? L.map((c) => `<button class="ch-conv ${C.conv?.id === c.id ? 'on' : ''}" data-c="${esc(c.id)}"><span class="ch-ava">${c.avatar ? `<img src="${esc(c.avatar)}" alt="">` : esc(String(c.name || '?').slice(0, 1).toUpperCase())}</span><span class="ch-mid"><b data-no-i18n>${esc(c.name)}</b>${c.ai === 'replied' || c.ai === 'cant' ? '' : `<span class="ch-last" data-no-i18n>${c.lastFromShop && !c.ai ? `<i>${T('Bạn')}:</i> ` : ''}${esc(c.last || '')}</span>`}${AI_TAG[c.ai] ? `<span class="ch-ai ${c.ai}">${AI_TAG[c.ai]}</span>` : ''}</span><span class="ch-r"><small>${fmtTs(c.ts)}</small>${c.unread ? `<em>${c.unread}</em>` : !c.lastFromShop ? '<em class="w">!</em>' : ''}</span></button>`).join('') : `<div class="empty">${f === 'todo' ? T('Đã trả lời hết khách rồi 🎉') : T('Chưa có cuộc trò chuyện nào')}</div>`;
+      const L = convs.filter((c) => (f === 'all' || !c.lastFromShop) && (!q || String(c.name).toLowerCase().includes(q)) && (!tf || (tf === '__none' ? !tagsOf(c).length : (TG.conv[tagKey(c)] || []).includes(tf))));
+      $('#chConvs').innerHTML = L.length ? L.map((c) => `<button class="ch-conv ${C.conv?.id === c.id ? 'on' : ''}" data-c="${esc(c.id)}"><span class="ch-ava">${c.avatar ? `<img src="${esc(c.avatar)}" alt="">` : esc(String(c.name || '?').slice(0, 1).toUpperCase())}</span><span class="ch-mid"><b data-no-i18n>${esc(c.name)}</b>${c.ai === 'replied' || c.ai === 'cant' ? '' : `<span class="ch-last" data-no-i18n>${c.lastFromShop && !c.ai ? `<i>${T('Bạn')}:</i> ` : ''}${esc(c.last || '')}</span>`}${AI_TAG[c.ai] ? `<span class="ch-ai ${c.ai}">${AI_TAG[c.ai]}</span>` : ''}${tagsOf(c).length ? `<span class="ch-tgs">${tagsOf(c).map((d) => `<i class="tg-mini" style="--tg:${esc(d.color)}" data-no-i18n>${esc(d.name)}</i>`).join('')}</span>` : ''}</span><span class="ch-r"><small>${fmtTs(c.ts)}</small>${c.unread ? `<em>${c.unread}</em>` : !c.lastFromShop ? '<em class="w">!</em>' : ''}</span></button>`).join('') : `<div class="empty">${f === 'todo' ? T('Đã trả lời hết khách rồi 🎉') : T('Chưa có cuộc trò chuyện nào')}</div>`;
     }
     async function loadList(silent) {
       const r = await api('/api/cskh/chats?' + new URLSearchParams({ shop: C.shop })).catch((e) => ({ error: e.message, conversations: [] }));
@@ -2337,9 +2344,63 @@ async function pageCskh(el) {
     async function openConv(c) {
       if (!c) return; C.conv = c; drawList();
       const main = $('#chMain');
-      main.innerHTML = `<div class="ch-head"><b data-no-i18n>${esc(c.name)}</b><small>${esc(S.me.shops.find((s) => s.id === c.shop)?.name || '')}</small></div><div class="ch-msgs" id="chMsgs"><div class="loading">Đang tải…</div></div>
+      main.innerHTML = `<div class="ch-head"><b data-no-i18n>${esc(c.name)}</b><small>${esc(S.me.shops.find((s) => s.id === c.shop)?.name || '')}</small><span class="ch-htags" id="chHTags"></span><button type="button" class="btn ghost sm ch-tgbtn" id="chTgBtn">🏷 ${T('Gắn thẻ')} <span id="chTgArr">▾</span></button></div><div class="ch-msgs" id="chMsgs"><div class="loading">Đang tải…</div></div>
+        <div class="ch-tagbox" id="chTagBox" hidden></div>
         <div class="ch-quick" id="chQuick">${QUICK.map((t, i) => `<button data-q="${i}" title="${esc(t)}" data-no-i18n>${esc(t.slice(0, 34))}…</button>`).join('')}</div>
         <div class="ch-compose"><textarea id="chTxt" rows="2" data-no-i18n placeholder="${T('Nhập tin nhắn… (Enter để gửi, Shift + Enter xuống dòng)')}"></textarea><div class="ch-btns"><button class="btn ghost sm" id="chAi" type="button">🐶 ${T('Gợi ý trả lời')}</button><button class="btn" id="chSend" type="button">${T('Gửi')} ➤</button></div></div>`;
+      // 🏷 gắn thẻ: nút mở/ẩn, nhớ trạng thái
+      let tagOpen = false; try { tagOpen = localStorage.getItem('pwh_cs_tagopen') === '1'; } catch (e) { /* bỏ qua */ }
+      let tq = '';
+      const drawHead = () => { const h = $('#chHTags'); if (h) h.innerHTML = tagsOf(c).map((d) => chip(d, true, `title="${T('Bấm để gỡ thẻ')}"`)).join(''); };
+      const drawTagBox = () => {
+        const box = $('#chTagBox'); if (!box) return; box.hidden = !tagOpen; $('#chTgArr').textContent = tagOpen ? '▴' : '▾'; $('#chTgBtn').classList.toggle('on', tagOpen);
+        if (!tagOpen) return;
+        const mine = new Set(TG.conv[tagKey(c)] || []);
+        const ql = tq.toLowerCase(); const L = TG.defs.filter((d) => !ql || d.name.toLowerCase().includes(ql));
+        box.innerHTML = `<div class="row" style="gap:6px;margin-bottom:8px"><input type="search" id="chTgQ" placeholder="${T('Tìm thẻ cần gắn')}" value="${esc(tq)}" style="flex:1" /><button type="button" class="btn ghost sm" id="chTgNew">＋ ${T('Thẻ mới')}</button><button type="button" class="btn ghost sm" id="chTgMng" title="${T('Sửa tên, màu, xóa thẻ')}">⚙</button><button type="button" class="btn ghost sm" id="chTgClose" title="${T('Ẩn')}">✕</button></div>
+          <div class="tg-list" id="chTgList">${L.map((d) => chip(d, mine.has(d.id))).join('') || `<span class="hint">${T('Không có thẻ nào khớp')}${tq.trim() ? ` · <a href="#" id="chTgMake">＋ ${T('Tạo thẻ')} "${esc(tq.trim())}"</a>` : ''}</span>`}</div>`;
+        const qi = $('#chTgQ'); qi.oninput = (e) => { tq = e.target.value; const pos = e.target.selectionStart; drawTagBox(); const n = $('#chTgQ'); n.focus(); n.setSelectionRange(pos, pos); };
+        $('#chTgClose').onclick = () => setOpen(false);
+        $('#chTgNew').onclick = () => editTag({ name: $('#chTgQ').value.trim() });
+        $('#chTgMng').onclick = manageTags;
+        const mk = $('#chTgMake'); if (mk) mk.onclick = (e) => { e.preventDefault(); editTag({ name: $('#chTgQ').value.trim() }, true); };
+      };
+      const setOpen = (v) => { tagOpen = v; try { localStorage.setItem('pwh_cs_tagopen', v ? '1' : '0'); } catch (e) { /* bỏ qua */ } drawTagBox(); };
+      const toggleTag = async (id) => {
+        const cur = new Set(TG.conv[tagKey(c)] || []); if (cur.has(id)) cur.delete(id); else cur.add(id);
+        const r = await post('/api/cskh/tags/set', { shop: c.shop, id: c.id, tags: [...cur] }); if (r.error) return toast('⚠️ ' + r.error);
+        if (r.tags.length) TG.conv[r.key] = r.tags; else delete TG.conv[r.key];
+        drawHead(); drawTagBox(); drawList(); fillTagF();
+      };
+      const editTag = (d = {}, attach) => {
+        let color = d.color || TG.colors[TG.defs.length % TG.colors.length] || '#a855f7';
+        const m = openModal({ title: d.id ? '✏️ ' + T('Sửa thẻ') : '🏷 ' + T('Thẻ mới'), body: `<label class="fld"><span>${T('Tên thẻ')}</span><input id="tgN" maxlength="40" value="${esc(d.name || '')}" placeholder="${T('VD: ĐỔI SP, KHÁCH SỈ…')}"></label>
+          <div class="fld"><span>${T('Màu')}</span><div class="tg-colors" id="tgC">${TG.colors.map((x) => `<button type="button" data-c="${x}" style="background:${x}" class="${x === color ? 'on' : ''}"></button>`).join('')}</div></div>
+          <div class="fld"><span>${T('Xem trước')}</span><div id="tgP"></div></div>`,
+          actions: [{ label: T('Hủy'), cls: 'ghost', onClick: (el, close) => close() }, { label: T('Lưu'), cls: 'y', onClick: async (el, close) => {
+            const name = el.querySelector('#tgN').value.trim(); const r = await post('/api/cskh/tags/def', { id: d.id, name, color }); if (r.error) return toast('⚠️ ' + r.error);
+            TG = r; fillTagF(); close();
+            if (attach || !d.id) { const nd = TG.defs.find((x) => x.name.toLowerCase() === name.toLowerCase()); tq = ''; if (nd && attach !== false) await toggleTag(nd.id); else { drawTagBox(); } } else { drawHead(); drawTagBox(); drawList(); }
+          } }] });
+        const pv = () => { m.el.querySelector('#tgP').innerHTML = chip({ id: '', name: m.el.querySelector('#tgN').value || T('Tên thẻ'), color }, false) + ' ' + chip({ id: '', name: m.el.querySelector('#tgN').value || T('Tên thẻ'), color }, true); };
+        m.el.querySelector('#tgC').onclick = (e) => { const b = e.target.closest('[data-c]'); if (!b) return; color = b.dataset.c; m.el.querySelectorAll('#tgC button').forEach((x) => x.classList.toggle('on', x === b)); pv(); };
+        m.el.querySelector('#tgN').oninput = pv; pv(); setTimeout(() => m.el.querySelector('#tgN').focus(), 50);
+      };
+      const manageTags = () => {
+        const m = openModal({ title: '⚙ ' + T('Quản lý thẻ'), wide: true, body: `<p class="hint" style="margin:0 0 8px">${T('Xóa thẻ sẽ gỡ thẻ đó khỏi mọi cuộc trò chuyện.')}</p><div id="tgM"></div>`, actions: [{ label: T('Xong'), cls: 'y', onClick: (el, close) => close() }] });
+        const draw = () => { m.el.querySelector('#tgM').innerHTML = `<table class="t"><tbody>${TG.defs.map((d, i) => { const n = Object.values(TG.conv).filter((a) => a.includes(d.id)).length; return `<tr data-id="${esc(d.id)}"><td>${chip(d, true)}</td><td class="r muted">${nf(n)} ${T('cuộc trò chuyện')}</td><td class="r" style="white-space:nowrap"><button class="btn ghost sm" data-up ${i ? '' : 'disabled'}>↑</button> <button class="btn ghost sm" data-ed>${T('Sửa')}</button> <button class="btn ghost sm" data-del>${T('Xóa')}</button></td></tr>`; }).join('')}</tbody></table>`; };
+        m.el.querySelector('#tgM').onclick = async (e) => {
+          const tr = e.target.closest('tr[data-id]'); if (!tr) return; const d = TG.defs.find((x) => x.id === tr.dataset.id); if (!d) return;
+          if (e.target.closest('[data-ed]')) { m.close(); editTag(d, false); return; }
+          if (e.target.closest('[data-del]')) { if (!confirm(`${T('Xóa thẻ')} "${d.name}"?`)) return; TG = await post('/api/cskh/tags/def-delete', { id: d.id }); }
+          if (e.target.closest('[data-up]')) { const ids = TG.defs.map((x) => x.id); const i = ids.indexOf(d.id); if (i > 0) { [ids[i - 1], ids[i]] = [ids[i], ids[i - 1]]; TG = await post('/api/cskh/tags/reorder', { ids }); } }
+          draw(); fillTagF(); drawHead(); drawTagBox(); drawList();
+        };
+        draw();
+      };
+      $('#chTgBtn').onclick = () => setOpen(!tagOpen);
+      main.onclick = (e) => { const b = e.target.closest('.tg-chip[data-tg]'); if (!b || !b.dataset.tg || b.closest('.md')) return; if (b.closest('#chTagBox') || b.closest('#chHTags')) toggleTag(b.dataset.tg); };
+      drawHead(); drawTagBox(); onTags = () => { if (C.conv === c) { drawHead(); drawTagBox(); } };
       let msgs = [];
       const drawMsgs = () => {
         const box = $('#chMsgs'); if (!box) return;
@@ -2371,7 +2432,7 @@ async function pageCskh(el) {
       $('#chSend').onclick = sendNow;
       txt.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendNow(); } };
     }
-    loadList();
+    loadTags().then(() => drawList()); loadList();
     timer = setInterval(() => { if (!document.getElementById('chConvs')) { stop(); return; } loadList(true); }, 25000);
   }
   // ---------- đánh giá ----------

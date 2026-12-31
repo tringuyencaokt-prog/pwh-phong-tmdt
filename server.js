@@ -193,9 +193,11 @@ const server = http.createServer(async (req, res) => {
         if (req.method === 'GET' && p === '/api/cskh/meta') return send(res, 200, await CS.meta({ scan: q.scan === '1' }));
         if (req.method === 'GET' && p === '/api/cskh/shapes') return send(res, 200, CS.shapes());
         if (req.method === 'GET' && p === '/api/cskh/kb') return send(res, 200, CS.KB.list());
+        if (req.method === 'GET' && p === '/api/cskh/tags') return send(res, 200, require('./lib/cskhtags').all());
         if (req.method === 'GET' && p === '/api/cskh/messages') { const out = await CS.messages({ shop: q.shop, id: q.id, to_id: q.to_id }); return send(res, 200, out.live ? out : localize(out, lang)); }
         if (req.method === 'POST') {
           let body = {}; try { body = JSON.parse((await readBody(req, 3e6)) || '{}'); } catch { /* bỏ qua */ }
+          if (p.startsWith('/api/cskh/tags/')) { const TG = require('./lib/cskhtags'); const fn = { set: TG.set, def: TG.saveDef, 'def-delete': TG.removeDef, reorder: TG.reorder }[p.slice('/api/cskh/tags/'.length)]; return send(res, 200, fn ? fn(body) : { error: 'Không có' }); }
           if (p === '/api/cskh/send') return send(res, 200, await CS.send(body));
           if (p === '/api/cskh/review-reply') return send(res, 200, await CS.replyReview(body));
           if (p === '/api/cskh/review-refresh') return send(res, 200, await CS.refreshReviews());

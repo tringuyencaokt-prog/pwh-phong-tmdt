@@ -799,3 +799,20 @@ tr.kk-bad .kk-in{border-color:var(--red);color:var(--red)}
 .kk-foot{display:grid;gap:8px;margin-top:12px}
 .kk-foot textarea{width:100%;box-sizing:border-box;font:inherit;padding:8px;border:1px solid var(--line);border-radius:10px}
 .kk-push{border:1.5px solid var(--purple-l);background:#fcfbff;border-radius:14px;padding:12px 14px;margin:10px 0}
+/* 🏷 Thẻ hội thoại CSKH */
+.tg-chip{--tg:#a855f7;border:1.5px solid var(--tg);color:var(--tg);background:#fff;border-radius:4px;padding:3px 8px;font-size:12.5px;font-weight:500;cursor:pointer;line-height:1.25;white-space:nowrap}
+.tg-chip:hover{background:color-mix(in srgb,var(--tg) 10%,#fff)}
+.tg-chip.on{background:var(--tg);color:#fff;font-weight:600}
+.tg-chip.on:hover{filter:brightness(.93)}
+.tg-list{display:flex;flex-wrap:wrap;gap:6px;max-height:150px;overflow:auto}
+.ch-tagbox{border-top:1px solid var(--line);padding:10px 12px;background:#fff}
+.ch-head{flex-wrap:wrap;align-items:center}
+.ch-htags{display:flex;flex-wrap:wrap;gap:4px;flex:1}
+.ch-tgbtn{margin-left:auto}
+.ch-tgbtn.on{background:var(--purple-ll);border-color:var(--purple)}
+.ch-tgs{display:flex;flex-wrap:wrap;gap:3px;margin-top:3px}
+.tg-mini{--tg:#a855f7;font-style:normal;background:var(--tg);color:#fff;border-radius:3px;padding:1px 6px;font-size:10.5px;font-weight:600;white-space:nowrap}
+.tg-colors{display:flex;flex-wrap:wrap;gap:6px}
+.tg-colors button{width:26px;height:26px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--line);cursor:pointer}
+.tg-colors button.on{box-shadow:0 0 0 2px var(--ink,#222)}
+#chTagF{width:100%}
