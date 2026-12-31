@@ -109,6 +109,7 @@ const API = {
   'GET /api/finance': (q) => D.finance(q),
   'GET /api/profit': (q) => D.profit(q),
   'GET /api/pnl': (q) => D.pnl(q),
+  'GET /api/express': (q) => require('./lib/express').view({ refresh: q.refresh === '1' }),
   'GET /api/pnl/detail': (q) => D.pnlDetail(q),
   'GET /api/agents': (q, u, lang) => A.list(lang),
   'GET /api/cskh': () => D.customerCare(),
@@ -225,6 +226,15 @@ const server = http.createServer(async (req, res) => {
       } catch (e) { return send(res, 200, { error: e.message }); }
     }
     // 📦 Kho tổng: SKU lẻ + combo (nhập/xuất file, trừ tồn SKU con)
+    // ⚡ Hỏa tốc: bật/tắt kênh, khung giờ tự động
+    if (req.method === 'POST' && p.startsWith('/api/express/')) {
+      try {
+        const EX = require('./lib/express'); let body = {}; try { body = JSON.parse((await readBody(req, 2e5)) || '{}'); } catch { body = {}; }
+        if (p === '/api/express/cfg') return send(res, 200, EX.saveCfg(body));
+        if (p === '/api/express/toggle') return send(res, 200, await EX.toggle(body, user));
+        return send(res, 404, { error: 'Không có' });
+      } catch (e) { return send(res, 200, { error: e.message }); }
+    }
     if (p.startsWith('/api/kho')) {
       try {
         const WH = require('./lib/warehouse');
@@ -346,7 +356,7 @@ const server = http.createServer(async (req, res) => {
 
 store.init().then(() => {
   D.setLiveProvider(() => SP.snapshot());
-  SP.start();
+  SP.start(); require('./lib/express').start();
   TG.start();
   server.listen(PORT, () => {
   D.db();

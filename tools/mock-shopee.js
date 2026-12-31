@@ -42,6 +42,12 @@ function orders() {
   return out.concat(EXTRA);
 }
 const send = (res, code, obj, headers = {}) => { res.writeHead(code, { 'content-type': 'application/json', ...headers }); res.end(JSON.stringify(obj)); };
+const CHANNELS = [ // kênh vận chuyển giả lập
+  { logistics_channel_id: 50021, logistics_channel_name: 'Hỏa Tốc', enabled: true, cod_enabled: true },
+  { logistics_channel_id: 50022, logistics_channel_name: 'Hỏa Tốc - 4 Giờ', enabled: false, cod_enabled: true },
+  { logistics_channel_id: 50018, logistics_channel_name: 'SPX Express', enabled: true, cod_enabled: true },
+  { logistics_channel_id: 50011, logistics_channel_name: 'Giao Hàng Nhanh', enabled: true, cod_enabled: true },
+];
 const err = (res, e, m) => send(res, 200, { error: e, message: m, request_id: 'mock' });
 http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x'); const q = Object.fromEntries(u.searchParams); const p = u.pathname;
@@ -172,6 +178,8 @@ http.createServer(async (req, res) => {
   if (p === '/api/v2/sellerchat/get_message') return send(res, 200, { response: { messages: [{ message_id: 'm1', from_id: Number(q.conversation_id) - 7700 + 500, from_shop_id: SHOP, to_id: 88001, message_type: 'text', content: { text: 'Shop ơi đơn của mình bao giờ giao?' }, created_timestamp: Math.floor(Date.now() / 1000) - 3600 }, { message_id: 'm2', from_id: 88001, from_shop_id: SHOP, to_id: 777, message_type: 'text', content: { text: 'Dạ shop gửi rồi ạ' }, created_timestamp: Math.floor(Date.now() / 1000) - 3000 }], page_result: {} } });
   if (p === '/api/v2/sellerchat/send_message') { if (!body.content?.text) return err(res, 'error_param', 'trống'); return send(res, 200, { response: { message_id: 'new' + Date.now(), to_id: body.to_id } }); }
   // ---- vận chuyển ----
+  if (p === '/api/v2/logistics/get_channel_list') return send(res, 200, { response: { logistics_channel_list: CHANNELS } });
+  if (p === '/api/v2/logistics/update_channel') { const c = CHANNELS.find((x) => x.logistics_channel_id === Number(body.logistics_channel_id)); if (!c) return err(res, 'logistics.channel_not_found', 'channel not found'); c.enabled = !!body.enabled; if (body.cod_enabled != null) c.cod_enabled = !!body.cod_enabled; return send(res, 200, { response: { logistics_channel_id: c.logistics_channel_id, enabled: c.enabled } }); }
   if (p === '/api/v2/logistics/get_shipping_parameter') return send(res, 200, { response: { info_needed: { pickup: ['address_id', 'pickup_time_id'], dropoff: [] }, pickup: { address_list: [{ address_id: 501, address: '126c Phạm Hùng', district: 'Nhà Bè', city: 'TP. Hồ Chí Minh', address_flag: ['default_address', 'pickup_address'], time_slot_list: [{ date: Math.floor(Date.now() / 1000) + 86400, time_text: 'Sáng mai 8:00–12:00', pickup_time_id: 'slotA', flags: ['recommended'] }, { date: Math.floor(Date.now() / 1000) + 2 * 86400, time_text: 'Ngày kia 13:00–17:00', pickup_time_id: 'slotB' }] }] }, dropoff: { branch_list: [] } } });
   if (p === '/api/v2/logistics/ship_order') { SHIPPED.add(body.order_sn); if (!body.pickup && !body.dropoff) return err(res, 'logistics.error_param', 'thiếu pickup/dropoff'); return send(res, 200, { response: {} }); }
   if (p === '/api/v2/logistics/get_tracking_number') return send(res, 200, { response: { tracking_number: SHIPPED.has(q.order_sn) ? 'SPXVN' + q.order_sn.slice(-6) : '' } });

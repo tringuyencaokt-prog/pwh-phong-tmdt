@@ -101,6 +101,7 @@ const PAGES = {
   ads: ['Quảng cáo theo giờ', 'Shopee Ads · chi phí mỗi đơn (CPS) theo từng giờ, giờ rẻ / giờ đắt', pageAds],
   market: ['Nghiên cứu thị trường', `So giá với ${BRAND.competitors.join(', ')}`, pageMarket],
   stock: ['Kho', 'Tồn kho, số ngày bán còn lại, lệch tồn với Shopee, kiểm kho', pageStock],
+  express: ['Hỏa tốc', 'Bật / tắt kênh giao Hỏa tốc trên Shopee · tự động theo khung giờ', pageExpress],
   profit: ['Lợi nhuận & đối soát', 'Doanh thu − giá vốn − phí sàn − quảng cáo', pageProfit],
   connect: ['Kết nối Shopee', 'Lấy dữ liệu thật từ Shopee Open Platform', pageConnect],
   recon: ['Đối soát Shopee', 'Đối chiếu doanh thu thực tế với tiền sàn trả · đơn lệch được bôi đỏ', pageRecon],
