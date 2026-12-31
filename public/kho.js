@@ -4,6 +4,31 @@
 const KHO_HEAD_LE = ['MÃ SẢN PHẨM', 'TÊN SẢN PHẨM', 'ĐƠN VỊ TÍNH', 'THUẾ GTGT', 'GIÁ NHẬP', 'GIÁ BÁN BUÔN', 'GIÁ BÁN LẺ', 'BARCODE', 'TỒN KHO', 'LINK ẢNH', 'MÔ TẢ', 'TÊN XUẤT HĐĐT'];
 const KHO_HEAD_CB = ['MÃ COMBO', 'TÊN COMBO', 'MÃ SP CON TRONG COMBO', 'GIÁ BÁN BUÔN', 'GIÁ BÁN LẺ', 'SỐ LƯỢNG SP CON TRONG COMBO', 'Giá nhập'];
 
+// File giá công ty (cột SHOPEE SKU + "Individual SKUs of the combo" + "SL Sku lẻ") → đổi sang mẫu combo. Lấy sheet có nhiều combo nhất.
+function khoFromPriceFile(XLSX, wb) {
+  const nz = (v) => String(v ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const bad = (v) => !v || /^(n\/a|na|none|-|#n\/a|#ref!)$/i.test(String(v).trim());
+  let best = null;
+  for (const name of wb.SheetNames) {
+    const A = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: true, defval: null, blankrows: false });
+    for (let h = 0; h < Math.min(15, A.length); h++) {
+      const H = (A[h] || []).map(nz);
+      const cs = H.findIndex((x) => /^shopee sku/.test(x)), cc = H.findIndex((x) => /individual sku|sku lẻ của combo/.test(x)), cq = H.findIndex((x) => /^sl sku lẻ|số lượng sku lẻ/.test(x));
+      if (cs < 0 || cc < 0) continue;
+      const out = [KHO_HEAD_CB]; let cur = null, n = 0;
+      for (const r of A.slice(h + 1)) {
+        const code = String(r[cs] ?? '').trim(), child = String(r[cc] ?? '').trim();
+        if (code) cur = bad(code) ? null : code;
+        if (!cur || bad(child) || child === cur) continue;
+        const q = Number(r[cq]); out.push([cur, null, child, null, null, Number.isFinite(q) && q > 0 ? q : 1, null]); n++;
+      }
+      if (n && (!best || n > best.n)) best = { n, out };
+      break;
+    }
+  }
+  return best ? best.out : null;
+}
+
 async function khoTong(box) {
   const S = { tab: localStorage.getItem('pwh_kho_tab') || 'combo', q: '', page: 1, open: {} };
   box.innerHTML = `<div class="card-head"><div class="grow"><h2>📦 ${T('Kho tổng · SKU lẻ & SKU combo')}</h2>
@@ -28,7 +53,7 @@ async function khoTong(box) {
   const when = (t) => (t ? new Date(t).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : '');
   function stats() {
     const low = D.le.filter((x) => x.cur <= 0).length, cbZero = D.combo.filter((x) => x.canSell === 0).length, miss = D.combo.filter((x) => x.missing).length;
-    $('#khStats').innerHTML = [['🧩', 'SKU combo', nf(D.combo.length), 'var(--purple-l, #eee9ff)'], ['🏷️', 'SKU lẻ', nf(D.le.length), 'var(--blue-l, #e6f0ff)'], ['🔴', 'SKU lẻ hết hàng', nf(low), 'var(--red-l)'], ['⛔', 'Combo không bán được (thiếu SKU con)', nf(cbZero), 'var(--yellow-l)'], ['❓', 'Combo có SKU con chưa có trong kho', nf(miss), 'var(--pink-l)']]
+    $('#khStats').innerHTML = [['🧩', 'SKU combo', nf(D.combo.length), 'var(--purple-l, #eee9ff)'], ['🏷️', 'SKU lẻ', nf(D.le.length), 'var(--blue-l, #e6f0ff)'], ['🔴', 'SKU lẻ hết hàng', nf(low), 'var(--red-l)'], ['⛔', 'Combo không bán được (thiếu SKU con)', nf(cbZero), 'var(--yellow-l)'], ['❓', 'Combo có SKU con không tìm thấy', nf(miss), 'var(--pink-l)']]
       .map(([i, t, v, bg]) => `<div class="stat"><div class="ic" style="background:${bg}">${i}</div><div><div class="t">${T(t)}</div><div class="v num">${v}</div></div></div>`).join('');
     const m = D.meta || {};
     $('#khMeta').innerHTML = [m.itemsAt ? `${T('File SKU lẻ')}: <b data-no-i18n>${esc(m.itemsFile || '')}</b> (${when(m.itemsAt)})` : '', m.combosAt ? `${T('File combo')}: <b data-no-i18n>${esc(m.combosFile || '')}</b> (${when(m.combosAt)})` : '', D.orders ? `${T('Đã trừ tồn theo')} <b>${nf(D.orders)}</b> ${T('đơn từ lúc nhập tồn')}` : ''].filter(Boolean).join(' · ') || T('Chưa nhập file nào. Bấm "File mẫu" để tải 2 mẫu, điền rồi nhập lên.');
@@ -42,7 +67,7 @@ async function khoTong(box) {
       const rows = L.slice((S.page - 1) * PER, S.page * PER);
       html = L.length ? `<table class="t"><thead><tr><th>${T('SKU combo')}</th><th class="r">${T('Thành phần')}</th><th class="r">${T('Giá bán lẻ')}</th><th class="r">${T('Giá nhập (tổng SKU con)')}</th><th class="r">${T('Bán được')}</th></tr></thead><tbody>${rows.map((c) => {
         const op = S.open[c.sku];
-        const sub = op ? `<tr class="kh-sub"><td colspan="5"><table class="t kh-parts"><thead><tr><th>${T('SKU con')}</th><th class="r">${T('SL / combo')}</th><th class="r">${T('Tồn SKU con')}</th><th class="r">${T('Đủ cho')}</th></tr></thead><tbody>${c.parts.map((p) => `<tr><td><b>${esc(p.sku)}</b> <span class="muted" data-no-i18n>${esc(p.name || '')}</span>${p.cur == null ? ` <span class="tag k">${T('chưa có trong kho')}</span>` : ''}</td><td class="r num">×${nf(p.qty)}</td><td class="r num">${p.cur == null ? '–' : `<span class="${p.cur <= 0 ? 'down' : ''}">${nf(p.cur)}</span>`}</td><td class="r num">${p.cur == null ? '–' : `${nf(Math.max(0, Math.floor(p.cur / p.qty)))} ${T('combo')}`}</td></tr>`).join('')}</tbody></table></td></tr>` : '';
+        const sub = op ? `<tr class="kh-sub"><td colspan="5"><table class="t kh-parts"><thead><tr><th>${T('SKU con')}</th><th class="r">${T('SL / combo')}</th><th class="r">${T('Tồn SKU con')}</th><th class="r">${T('Đủ cho')}</th></tr></thead><tbody>${c.parts.map((p) => `<tr><td><b>${esc(p.sku)}</b> <span class="muted" data-no-i18n>${esc(p.name || '')}</span>${p.cur == null ? ` <span class="tag k">${T('chưa có trong kho')}</span>` : p.src === 'shopee' ? ` <span class="muted">(${T('tồn Shopee')})</span>` : ''}</td><td class="r num">×${nf(p.qty)}</td><td class="r num">${p.cur == null ? '–' : `<span class="${p.cur <= 0 ? 'down' : ''}">${nf(p.cur)}</span>`}</td><td class="r num">${p.cur == null ? '–' : `${nf(Math.max(0, Math.floor(p.cur / p.qty)))} ${T('combo')}`}</td></tr>`).join('')}</tbody></table></td></tr>` : '';
         return `<tr class="kh-row" data-sku="${esc(c.sku)}" style="cursor:pointer"><td class="pn"><span data-no-i18n>${esc(c.name || c.sku)}</span><div class="sku"><span class="kbadge">${T('Combo')}</span> ${esc(c.sku)}</div></td><td class="r"><span class="tag">${c.parts.length} ${T('thành phần')}</span> ${op ? '▴' : '▾'}</td><td class="r num">${c.retail != null ? vnd(c.retail) : '–'}</td><td class="r num">${c.cost != null ? vnd(c.cost) : '–'}</td><td class="r num"><b class="${c.canSell === 0 ? 'down' : ''}">${c.canSell == null ? '–' : nf(c.canSell)}</b></td></tr>${sub}`;
       }).join('')}</tbody></table>` : `<div class="empty">${D.combo.length ? T('Không có mã nào khớp') : T('Chưa có combo. Nhập file combo theo mẫu.')} 🐾</div>`;
     } else if (S.tab === 'le') {
@@ -69,8 +94,9 @@ async function khoTong(box) {
       const XLSX = await loadSheetJS();
       const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' });
       const ws = wb.Sheets[wb.SheetNames.find((n) => /kho/i.test(n)) || wb.SheetNames[0]];
-      const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null, blankrows: false });
-      const hd = (rows[0] || []).map((x) => String(x || '').toUpperCase());
+      let rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null, blankrows: false });
+      let hd = (rows[0] || []).map((x) => String(x || '').toUpperCase());
+      if (!hd.some((x) => x.includes('MÃ COMBO') || x.includes('MÃ SẢN PHẨM'))) { const pr = khoFromPriceFile(XLSX, wb); if (pr) { rows = pr; hd = KHO_HEAD_CB.map((x) => x.toUpperCase()); imp = 'combo'; } }
       const isCb = hd.some((x) => x.includes('MÃ COMBO')), isLe = hd.some((x) => x.includes('MÃ SẢN PHẨM'));
       if (imp === 'combo' && !isCb && isLe) imp = 'le'; else if (imp === 'le' && !isLe && isCb) imp = 'combo';
       let replace = false;

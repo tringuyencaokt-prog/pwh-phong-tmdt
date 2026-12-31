@@ -772,3 +772,6 @@ label.fs-row { cursor: pointer; }
 .kh-sub>td{background:#faf9ff;padding:6px 10px 12px 34px}
 table.t.kh-parts th{position:static;background:transparent}
 table.t .kh-sub:hover td{background:#faf9ff}
+.kparts{margin-top:4px;font-size:12px;line-height:1.55;color:var(--ink,#333);background:#faf9ff;border-left:2px solid var(--purple-l,#d9d4ff);padding:3px 8px;border-radius:0 6px 6px 0}
+.kparts .kp-arrow{color:var(--purple,#6E61EF)}
+.kparts .kp-can{color:var(--muted);margin-top:2px}
