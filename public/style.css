@@ -816,3 +816,13 @@ tr.kk-bad .kk-in{border-color:var(--red);color:var(--red)}
 .tg-colors button{width:26px;height:26px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--line);cursor:pointer}
 .tg-colors button.on{box-shadow:0 0 0 2px var(--ink,#222)}
 #chTagF{width:100%}
+.kk-sort{border:0;background:transparent;font:inherit;font-weight:600;color:inherit;cursor:pointer;padding:2px 4px;border-radius:6px;white-space:nowrap}
+.kk-sort i{font-style:normal;opacity:.45;font-size:11px}
+.kk-sort:hover{background:#fff;color:var(--purple-d)}
+.kk-sort.on{background:var(--purple);color:#fff}
+.kk-sort.on i{opacity:1}
+.kk-sortbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 8px}
+.kk-sortbar .hint{margin:0 2px 0 0}
+.kk-sortchip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:3px 10px;font-size:12.5px;cursor:pointer;color:var(--purple-d)}
+.kk-sortchip.on{background:var(--purple);border-color:var(--purple);color:#fff;font-weight:600}
+.kk-sortchip.x{color:var(--muted)}

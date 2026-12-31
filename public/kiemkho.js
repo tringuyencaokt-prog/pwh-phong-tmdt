@@ -6,6 +6,10 @@ const KK_HEAD = ['Mã sản phẩm', 'Tên sản phẩm', 'Giá nhập', 'Tồn 
 const kkWhen = (t) => (t ? new Date(t).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' }) : '');
 const kkDiff = (n) => (n > 0 ? `<span class="up">+ ${nf(n)}</span>` : n < 0 ? `<span class="down">− ${nf(-n)}</span>` : '<span class="muted">0</span>');
 async function kkBook(aoa, name, sheet = 'KHO_HANG') { const XLSX = await loadSheetJS(); const wb = XLSX.utils.book_new(); const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = aoa[0].map((h, i) => ({ wch: i === 1 ? 50 : Math.max(14, String(h).length + 2) })); XLSX.utils.book_append_sheet(wb, ws, sheet); XLSX.writeFile(wb, name); }
+// tiêu đề cột sắp xếp: bấm lần 1 = số to → nhỏ (↓), lần 2 = nhỏ → to (↑), lần 3 = bỏ sắp xếp
+const kkTh = (F, k, label) => `<th class="r"><button type="button" class="kk-sort ${F.sk === k ? 'on' : ''}" data-sk="${k}" title="${F.sk === k ? (F.sd < 0 ? T('Đang: số to → số nhỏ. Bấm để đảo') : T('Đang: số nhỏ → số to. Bấm để bỏ sắp xếp')) : T('Bấm để xếp số to → số nhỏ')}">${label} <i>${F.sk === k ? (F.sd < 0 ? '↓' : '↑') : '⇅'}</i></button></th>`;
+const kkSortClick = (F, k) => { if (F.sk !== k) { F.sk = k; F.sd = -1; } else if (F.sd < 0) F.sd = 1; else { F.sk = ''; F.sd = -1; } };
+const kkSortBar = (F, keys) => `<div class="kk-sortbar"><span class="hint">${T('Xếp theo')}:</span>${keys.map(([k, l]) => `<button type="button" class="kk-sortchip ${F.sk === k ? 'on' : ''}" data-sk="${k}">${l}${F.sk === k ? (F.sd < 0 ? ' ↓ ' + T('to → nhỏ') : ' ↑ ' + T('nhỏ → to')) : ''}</button>`).join('')}${F.sk ? `<button type="button" class="kk-sortchip x" data-sk="__reset">✕ ${T('Bỏ sắp xếp')}</button>` : ''}</div>`;
 const kkToday = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10).split('-').reverse().join('_');
 
 async function pageStockCheck(el) {
@@ -39,7 +43,7 @@ async function pageStockCheck(el) {
     const V = {}; // sku → tồn thực tế (chuỗi người dùng nhập)
     const extra = {}; // mã có trong file nhưng không có trong danh sách SKU lẻ
     if (draft) draft.items.forEach((x) => { V[x.sku] = String(x.real); if (!BY[x.sku]) extra[x.sku] = { sku: x.sku, name: x.name, cost: x.cost, shopee: null, hold: 0 }; });
-    const F = { q: '', only: draft ? 'entered' : 'all', page: 1, errs: [] };
+    const F = { q: '', only: draft ? 'entered' : 'all', page: 1, errs: [], sk: '', sd: -1 };
     el.innerHTML = `<section class="card"><div class="card-head"><div class="grow"><h2>🧮 ${draft ? `${T('Phiếu nháp')} ${esc(draft.code)}` : T('Tạo phiếu kiểm kho')}</h2><p class="hint" style="margin:0">${T('Có')} ${nf(sheet.length)} ${T('SKU lẻ (Shopee + Kho tổng). Mã để trống = chưa kiểm, không tính vào phiếu.')}</p></div><button class="btn ghost sm" id="kkBack" type="button">← ${T('Danh sách phiếu')}</button></div>
       <div class="kk-steps">
         <div class="kk-step"><b>${T('Bước 1')}</b><p class="hint">${T('Tải file danh sách sản phẩm để đếm. Không thêm/xóa cột để tránh lỗi.')}</p>
@@ -68,6 +72,11 @@ async function pageStockCheck(el) {
       if (F.only === 'entered') L = L.filter((x) => val(x.sku) != null);
       else if (F.only === 'empty') L = L.filter((x) => val(x.sku) == null);
       else if (F.only === 'diff') L = L.filter((x) => { const n = val(x.sku); return n != null && (bad(n) || n !== book(x)); });
+      if (F.sk) {
+        const nv = (x) => { const v = val(x.sku); return v == null || bad(v) ? null : v; };
+        const SV = { cost: (x) => x.cost ?? null, shopee: (x) => x.shopee ?? null, hold: (x) => x.hold || 0, book: (x) => book(x), real: nv, diff: (x) => { const v = nv(x); return v == null ? null : v - book(x); }, value: (x) => { const v = nv(x); return v == null ? null : (v - book(x)) * (x.cost || 0); } };
+        L = [...L].sort((a, b) => { const A = SV[F.sk](a), B = SV[F.sk](b); if (A == null && B == null) return a.sku.localeCompare(b.sku); if (A == null) return 1; if (B == null) return -1; return F.sd * (A - B) || a.sku.localeCompare(b.sku); });
+      }
       return L;
     }
     function stats() {
@@ -80,7 +89,7 @@ async function pageStockCheck(el) {
     function draw() {
       const L = filtered(), PER = 100, pages = Math.max(1, Math.ceil(L.length / PER)); if (F.page > pages) F.page = pages;
       const rows = L.slice((F.page - 1) * PER, F.page * PER);
-      $('#kkTbl').innerHTML = L.length ? `<table class="t kk-t"><thead><tr><th>${T('Sản phẩm')}</th><th class="r">${T('Giá nhập')}</th><th class="r">${T('Tồn Shopee')}</th><th class="r">${T('Giữ hàng')}</th><th class="r">${T('Tồn sổ sách')}</th><th class="r">${T('Tồn thực tế')}</th><th class="r">${T('Lệch')}</th></tr></thead><tbody>${rows.map((x) => { const v = val(x.sku); const b = book(x); return `<tr class="${bad(v) ? 'kk-bad' : ''}"><td class="pn"><span data-no-i18n>${esc(x.name || '')}</span><div class="sku"><span class="kcode">${esc(x.sku)}</span>${extra[x.sku] ? ` <span class="tag k">${T('không có trong danh sách SKU lẻ')}</span>` : ''}</div></td><td class="r num">${x.cost != null ? vnd(x.cost) : '–'}</td><td class="r num">${x.shopee == null ? '–' : nf(x.shopee)}</td><td class="r num">${x.hold ? nf(x.hold) : '0'}</td><td class="r num"><b>${nf(b)}</b></td><td class="r"><input class="kk-in" type="number" min="0" step="1" inputmode="numeric" data-sku="${esc(x.sku)}" value="${esc(V[x.sku] ?? '')}" placeholder="–" /></td><td class="r num kk-d">${v == null ? '' : bad(v) ? `<span class="down">${T('không hợp lệ')}</span>` : kkDiff(v - b)}</td></tr>`; }).join('')}</tbody></table>` : `<div class="empty">${T('Không có mã nào')} 🐾</div>`;
+      $('#kkTbl').innerHTML = L.length ? `${kkSortBar(F, [['diff', T('Lệch')], ['value', T('Giá trị lệch')], ['real', T('Tồn thực tế')], ['book', T('Tồn sổ sách')]])}<table class="t kk-t"><thead><tr><th>${T('Sản phẩm')}</th>${kkTh(F, 'cost', T('Giá nhập'))}${kkTh(F, 'shopee', T('Tồn Shopee'))}${kkTh(F, 'hold', T('Giữ hàng'))}${kkTh(F, 'book', T('Tồn sổ sách'))}${kkTh(F, 'real', T('Tồn thực tế'))}${kkTh(F, 'diff', T('Lệch'))}</tr></thead><tbody>${rows.map((x) => { const v = val(x.sku); const b = book(x); return `<tr class="${bad(v) ? 'kk-bad' : ''}"><td class="pn"><span data-no-i18n>${esc(x.name || '')}</span><div class="sku"><span class="kcode">${esc(x.sku)}</span>${extra[x.sku] ? ` <span class="tag k">${T('không có trong danh sách SKU lẻ')}</span>` : ''}</div></td><td class="r num">${x.cost != null ? vnd(x.cost) : '–'}</td><td class="r num">${x.shopee == null ? '–' : nf(x.shopee)}</td><td class="r num">${x.hold ? nf(x.hold) : '0'}</td><td class="r num"><b>${nf(b)}</b></td><td class="r"><input class="kk-in" type="number" min="0" step="1" inputmode="numeric" data-sku="${esc(x.sku)}" value="${esc(V[x.sku] ?? '')}" placeholder="–" /></td><td class="r num kk-d">${v == null ? '' : bad(v) ? `<span class="down">${T('không hợp lệ')}</span>` : kkDiff(v - b)}</td></tr>`; }).join('')}</tbody></table>` : `<div class="empty">${T('Không có mã nào')} 🐾</div>`;
       $('#kkPager').innerHTML = `${nf(L.length)} ${T('mã')}${pages > 1 ? ` · ${T('trang')} ${F.page}/${pages} ${F.page > 1 ? `<button class="btn ghost sm" data-pg="${F.page - 1}">←</button>` : ''}${F.page < pages ? `<button class="btn ghost sm" data-pg="${F.page + 1}">→</button>` : ''}` : ''}`;
       stats();
     }
@@ -95,6 +104,7 @@ async function pageStockCheck(el) {
       i.closest('tr').classList.toggle('kk-bad', bad(v)); i.closest('tr').querySelector('.kk-d').innerHTML = v == null ? '' : bad(v) ? `<span class="down">${T('không hợp lệ')}</span>` : kkDiff(v - book(x)); stats();
     });
     $('#kkOnly').onclick = (e) => { const b = e.target.closest('[data-o]'); if (b) { F.only = b.dataset.o; F.page = 1; draw(); } };
+    $('#kkTbl').addEventListener('click', (e) => { const b = e.target.closest('[data-sk]'); if (!b) return; if (b.dataset.sk === '__reset') { F.sk = ''; F.sd = -1; } else kkSortClick(F, b.dataset.sk); F.page = 1; draw(); });
     let tq; $('#kkS').oninput = (e) => { clearTimeout(tq); tq = setTimeout(() => { F.q = e.target.value.trim(); F.page = 1; draw(); }, 200); };
     $('#kkPager').onclick = (e) => { const b = e.target.closest('[data-pg]'); if (b) { F.page = +b.dataset.pg; draw(); } };
     $('#kkBack').onclick = () => { if (Object.keys(V).length && !confirm(T('Rời trang? Số liệu chưa lưu sẽ mất.'))) return; list(); };
@@ -160,7 +170,7 @@ async function pageStockCheck(el) {
     el.innerHTML = `<div class="loading">${T('Đang tải…')}</div>`;
     const s = await api('/api/kho/stk/get?id=' + encodeURIComponent(id));
     if (s.error) { toast('⚠️ ' + s.error); return list(); }
-    const F = { q: '', only: 'diff' };
+    const F = { q: '', only: 'diff', sk: '', sd: -1 };
     el.innerHTML = `<section class="card"><div class="card-head"><div class="grow"><h2>🧮 ${T('Phiếu kiểm kho')} ${esc(s.code)} ${s.status === 'done' ? `<span class="tag g">${T('Hoàn thành')}</span>` : `<span class="tag y">${T('Nháp')}</span>`}</h2>
         <p class="hint" style="margin:0">${T('Tạo')}: ${kkWhen(s.at)}${s.doneAt ? ` · ${T('Hoàn thành')}: ${kkWhen(s.doneAt)}` : ''}${s.by ? ` · ${esc(s.by)}` : ''}${s.kho ? ` · ${T('đã ghi tồn thực tế vào Kho tổng')}` : ''}${s.note ? ` · <span data-no-i18n>${esc(s.note)}</span>` : ''}</p>${s.push ? `<p class="hint" style="margin:2px 0 0">⬆ ${T('Đã cập nhật tồn lên Shopee lúc')} ${kkWhen(s.push.at)}${s.push.by ? ` (${esc(s.push.by)})` : ''}: <b class="up">${nf(s.push.ok)}</b> ${T('mã thành công')}${s.push.fail ? `, <b class="down">${nf(s.push.fail)}</b> ${T('lỗi')}` : ''}${s.push.combo ? ` · ${T('có cả combo')}` : ''}</p>` : ''}</div>
         <div class="row" style="gap:6px"><button class="btn ghost sm" id="kkBack" type="button">← ${T('Danh sách phiếu')}</button><button class="btn ghost sm" id="kkExp" type="button">⬇ ${T('Xuất Excel')}</button>${s.status === 'done' ? `<button class="btn sm" id="kkPush" type="button">⬆ ${T('Cập nhật tồn thực tế lên Shopee')}</button>` : ''}${s.status === 'draft' ? `<button class="btn ghost sm" id="kkDel" type="button">🗑 ${T('Xóa nháp')}</button><button class="btn sm" id="kkEdit" type="button">✏️ ${T('Tiếp tục kiểm')}</button>` : ''}</div></div>
@@ -173,11 +183,13 @@ async function pageStockCheck(el) {
       let L = s.items;
       if (F.only === 'diff') L = L.filter((x) => x.diff); else if (F.only === 'up') L = L.filter((x) => x.diff > 0); else if (F.only === 'down') L = L.filter((x) => x.diff < 0);
       if (F.q) { const q = F.q.toLowerCase(); L = L.filter((x) => x.sku.toLowerCase().includes(q) || String(x.name).toLowerCase().includes(q)); }
-      L = [...L].sort((a, b) => Math.abs(b.diff * (b.cost || 1)) - Math.abs(a.diff * (a.cost || 1)));
-      $('#kkTbl').innerHTML = L.length ? `<table class="t"><thead><tr><th>${T('Sản phẩm')}</th><th class="r">${T('Giá nhập')}</th><th class="r">${T('Tồn Shopee')}</th><th class="r">${T('Giữ hàng')}</th><th class="r">${T('Tồn sổ sách')}</th><th class="r">${T('Tồn thực tế')}</th><th class="r">${T('Lệch')}</th><th class="r">${T('Giá trị lệch')}</th></tr></thead><tbody>${L.slice(0, 500).map((x) => `<tr><td class="pn"><span data-no-i18n>${esc(x.name)}</span><div class="sku"><span class="kcode">${esc(x.sku)}</span></div></td><td class="r num">${x.cost != null ? vnd(x.cost) : '–'}</td><td class="r num">${x.shopee == null ? '–' : nf(x.shopee)}</td><td class="r num">${nf(x.hold)}</td><td class="r num">${nf(x.book)}</td><td class="r num"><b>${nf(x.real)}</b></td><td class="r num">${kkDiff(x.diff)}</td><td class="r num">${x.cost ? `<span class="${x.diff < 0 ? 'down' : x.diff > 0 ? 'up' : ''}">${vnd(x.diff * x.cost)}</span>` : '–'}</td></tr>`).join('')}</tbody></table>${L.length > 500 ? `<p class="hint">${T('Đang hiện 500 dòng đầu, xuất Excel để xem hết.')}</p>` : ''}` : `<div class="empty">${F.only === 'diff' ? T('Không có mã nào lệch') + ' 🎉' : T('Không có mã nào')}</div>`;
+      const SV = { cost: (x) => x.cost || 0, shopee: (x) => x.shopee ?? -1, hold: (x) => x.hold || 0, book: (x) => x.book, real: (x) => x.real, diff: (x) => x.diff, value: (x) => x.diff * (x.cost || 0) };
+      L = F.sk ? [...L].sort((a, b) => F.sd * (SV[F.sk](a) - SV[F.sk](b)) || a.sku.localeCompare(b.sku)) : [...L].sort((a, b) => Math.abs(b.diff * (b.cost || 1)) - Math.abs(a.diff * (a.cost || 1)));
+      $('#kkTbl').innerHTML = (L.length ? kkSortBar(F, [['diff', T('Lệch')], ['value', T('Giá trị lệch')], ['real', T('Tồn thực tế')], ['cost', T('Giá nhập')]]) : '') + (L.length ? `<table class="t"><thead><tr><th>${T('Sản phẩm')}</th>${kkTh(F, 'cost', T('Giá nhập'))}${kkTh(F, 'shopee', T('Tồn Shopee'))}${kkTh(F, 'hold', T('Giữ hàng'))}${kkTh(F, 'book', T('Tồn sổ sách'))}${kkTh(F, 'real', T('Tồn thực tế'))}${kkTh(F, 'diff', T('Lệch'))}${kkTh(F, 'value', T('Giá trị lệch'))}</tr></thead><tbody>${L.slice(0, 500).map((x) => `<tr><td class="pn"><span data-no-i18n>${esc(x.name)}</span><div class="sku"><span class="kcode">${esc(x.sku)}</span></div></td><td class="r num">${x.cost != null ? vnd(x.cost) : '–'}</td><td class="r num">${x.shopee == null ? '–' : nf(x.shopee)}</td><td class="r num">${nf(x.hold)}</td><td class="r num">${nf(x.book)}</td><td class="r num"><b>${nf(x.real)}</b></td><td class="r num">${kkDiff(x.diff)}</td><td class="r num">${x.cost ? `<span class="${x.diff < 0 ? 'down' : x.diff > 0 ? 'up' : ''}">${vnd(x.diff * x.cost)}</span>` : '–'}</td></tr>`).join('')}</tbody></table>${L.length > 500 ? `<p class="hint">${T('Đang hiện 500 dòng đầu, xuất Excel để xem hết.')}</p>` : ''}` : `<div class="empty">${F.only === 'diff' ? T('Không có mã nào lệch') + ' 🎉' : T('Không có mã nào')}</div>`);
     };
     draw();
     $('#kkOnly').onclick = (e) => { const b = e.target.closest('[data-o]'); if (b) { F.only = b.dataset.o; draw(); } };
+    $('#kkTbl').onclick = (e) => { const b = e.target.closest('[data-sk]'); if (!b) return; if (b.dataset.sk === '__reset') { F.sk = ''; F.sd = -1; } else kkSortClick(F, b.dataset.sk); draw(); };
     let tq; $('#kkS').oninput = (e) => { clearTimeout(tq); tq = setTimeout(() => { F.q = e.target.value.trim(); draw(); }, 200); };
     $('#kkBack').onclick = () => list();
     $('#kkExp').onclick = () => kkBook([[...KK_HEAD, 'Tồn sổ sách (Shopee + giữ hàng)', 'Lệch', 'Giá trị lệch'], ...s.items.map((x) => [x.sku, x.name, x.cost ?? 0, Math.max(0, x.shopee || 0), x.hold, x.real, x.book, x.diff, (x.cost || 0) * x.diff])], `Kiem_kho_${s.code}.xlsx`).catch((er) => toast('⚠️ ' + er.message));
