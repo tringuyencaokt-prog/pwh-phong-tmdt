@@ -226,10 +226,12 @@ const server = http.createServer(async (req, res) => {
       try {
         const WH = require('./lib/warehouse');
         if (req.method === 'GET' && p === '/api/kho') return send(res, 200, WH.list());
+        if (req.method === 'GET' && p === '/api/kho/sync-shopee') return send(res, 200, SP.stockRun());
         if (req.method === 'POST') {
           let body = {}; try { body = JSON.parse((await readBody(req, 8e6)) || '{}'); } catch { return send(res, 200, { error: 'File quá lớn hoặc lỗi dữ liệu.' }); }
           if (p === '/api/kho/import') { const r = WH.importFile(body, user); if (!r.error) { try { require('./lib/shopee').bump(); } catch (e) { /* bỏ qua */ } } return send(res, 200, r); }
           if (p === '/api/kho/clear') return send(res, 200, WH.clear(body));
+          if (p === '/api/kho/sync-shopee') return send(res, 200, D.isLive() ? SP.syncStockAll() : { error: 'Chưa nối Shopee.' });
         }
         return send(res, 404, { error: 'Không có' });
       } catch (e) { return send(res, 200, { error: e.message }); }

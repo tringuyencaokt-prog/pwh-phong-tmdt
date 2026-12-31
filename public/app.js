@@ -908,13 +908,13 @@ async function pageStock(el) {
   let saved = {}; try { saved = JSON.parse(localStorage.getItem('pwh_stk_f') || '{}'); } catch (e) { /* bỏ qua */ }
   const F = { ...STK_DEF(), ...saved, page: 1, q: '' };
   const save = () => { try { const { page, q, ...rest } = F; localStorage.setItem('pwh_stk_f', JSON.stringify(rest)); } catch (e) { /* bỏ qua */ } };
-  el.innerHTML = `<div class="stats" id="sStats"></div><section class="card"><div class="card-head"><div class="grow"><h2>🏷️ Tồn kho & số ngày bán còn lại</h2><p class="hint" style="margin:0">Tốc độ bán tính theo 14 ngày gần nhất. "Giữ cho đơn" là hàng của đơn chờ lấy/chờ xác nhận.</p></div><button class="btn ghost sm" id="sCostImp" type="button">⬆ Nhập giá vốn (Excel)</button><input type="file" id="sCostFile" accept=".xlsx,.xls" hidden> <button class="btn y sm" id="sAsk">🐹 Nhờ Kho lập đơn nhập</button></div>
+  el.innerHTML = `<div class="stats" id="sStats"></div><section class="card" id="khoCard"></section><section class="card"><div class="card-head"><div class="grow"><h2>🏷️ Tồn kho & số ngày bán còn lại</h2><p class="hint" style="margin:0">Tốc độ bán tính theo 14 ngày gần nhất. "Giữ cho đơn" là hàng của đơn chờ lấy/chờ xác nhận.</p></div><button class="btn ghost sm" id="sCostImp" type="button">⬆ Nhập giá vốn (Excel)</button><input type="file" id="sCostFile" accept=".xlsx,.xls" hidden> <button class="btn y sm" id="sAsk">🐹 Nhờ Kho lập đơn nhập</button></div>
     <div class="row" style="margin-bottom:10px;gap:8px"><input type="search" id="sQ" placeholder="Tìm SKU, tên sản phẩm…" style="min-width:280px" /><button class="btn ghost sm fd-open" id="sFilter" type="button"></button>
       <div class="seg" id="sKind" role="group" aria-label="Loại SKU"><button type="button" data-k="">Tất cả</button><button type="button" data-k="le">SKU lẻ</button><button type="button" data-k="combo">SKU combo</button></div>
       <select id="sSort" title="Sắp xếp"><option value="cover">Còn ít ngày bán nhất</option><option value="sold">Bán chạy nhất</option><option value="stock_desc">Tồn nhiều nhất</option><option value="stock_asc">Tồn ít nhất</option><option value="value">Giá trị tồn cao nhất</option><option value="margin">Lãi gộp thấp nhất</option><option value="name">Tên A → Z</option></select></div>
     <p class="hint" id="sCostInfo" style="margin:0 0 8px"></p>
     <div class="fd-chips" id="sChips"></div>
-    <div class="tbl-wrap" id="sTbl"><div class="loading">Đang tải…</div></div><div class="pager" id="sPager"></div></section><section class="card" id="khoCard"></section>`;
+    <div class="tbl-wrap" id="sTbl"><div class="loading">Đang tải…</div></div><div class="pager" id="sPager"></div></section>`;
   khoTong($('#khoCard')).catch((e) => { $('#khoCard').innerHTML = `<div class="empty">⚠️ ${esc(e.message)}</div>`; });
   $('#sAsk').onclick = () => openDrawer('kho', 'Lập đề xuất nhập hàng cho các mã sắp hết, đủ bán 21 ngày, và liệt kê mã lệch tồn với Shopee.');
   const [d, ci] = await Promise.all([api('/api/inventory'), api('/api/costinfo').catch(() => ({}))]);
