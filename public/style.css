@@ -782,3 +782,19 @@ table.t .kh-sub:hover td{background:#faf9ff}
 #khTbl td{user-select:text}
 .kcode{cursor:copy;border-radius:4px}
 .kcode:hover{background:var(--purple-ll);outline:1px dashed var(--purple-l)}
+/* Kiểm kho */
+.kho-views{margin-bottom:14px}
+.kho-views button{font-size:14px;padding:8px 16px}
+.kk-steps{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px}
+.kk-step{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fcfbff}
+.kk-step .hint{margin:4px 0 8px}
+.kk-step select{max-width:100%;margin-bottom:6px}
+@media (max-width:900px){.kk-steps{grid-template-columns:1fr}}
+.kk-in{width:90px;text-align:right;padding:4px 6px;border:1px solid var(--line);border-radius:8px;font:inherit}
+.kk-in:focus{outline:2px solid var(--purple-l);border-color:var(--purple)}
+tr.kk-bad td{background:var(--red-l)!important}
+tr.kk-bad .kk-in{border-color:var(--red);color:var(--red)}
+.kk-errbox{background:var(--red-l);color:#8a1d22;border:1px solid #f3b6b9;border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:13px}
+.kk-errbox ul{margin:6px 0 0 18px;padding:0}
+.kk-foot{display:grid;gap:8px;margin-top:12px}
+.kk-foot textarea{width:100%;box-sizing:border-box;font:inherit;padding:8px;border:1px solid var(--line);border-radius:10px}

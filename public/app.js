@@ -100,7 +100,7 @@ const PAGES = {
   orders: ['Đơn hàng', 'Đơn Shopee · lọc theo thời gian, vận chuyển, đối soát, số lượng, khung giờ', pageOrders],
   ads: ['Quảng cáo theo giờ', 'Shopee Ads · chi phí mỗi đơn (CPS) theo từng giờ, giờ rẻ / giờ đắt', pageAds],
   market: ['Nghiên cứu thị trường', `So giá với ${BRAND.competitors.join(', ')}`, pageMarket],
-  stock: ['Kho', 'Tồn kho, số ngày bán còn lại, lệch tồn với Shopee', pageStock],
+  stock: ['Kho', 'Tồn kho, số ngày bán còn lại, lệch tồn với Shopee, kiểm kho', pageStock],
   profit: ['Lợi nhuận & đối soát', 'Doanh thu − giá vốn − phí sàn − quảng cáo', pageProfit],
   connect: ['Kết nối Shopee', 'Lấy dữ liệu thật từ Shopee Open Platform', pageConnect],
   recon: ['Đối soát Shopee', 'Đối chiếu doanh thu thực tế với tiền sàn trả · đơn lệch được bôi đỏ', pageRecon],
@@ -904,7 +904,15 @@ async function pageMarket(el) {
 const STK_DEF = () => ({ kind: '', costSrc: '', status: [], stockOp: 'lte', stock: '', coverOp: 'lte', cover: '', avgOp: 'gte', avg: '', sold: '', priceMin: '', priceMax: '', q: '', sort: 'cover', page: 1 });
 const STK_STATUS = [['het', 'Nhập gấp (< 3 ngày)'], ['sap_het', 'Sắp hết (3–7 ngày)'], ['ok', 'Ổn'], ['unknown', 'Chưa có tồn']];
 const stkCount = (F) => (F.kind ? 1 : 0) + (F.costSrc ? 1 : 0) + (F.status.length ? 1 : 0) + (F.stock !== '' ? 1 : 0) + (F.cover !== '' ? 1 : 0) + (F.avg !== '' ? 1 : 0) + (F.sold ? 1 : 0) + (F.priceMin !== '' || F.priceMax !== '' ? 1 : 0);
+// Kho: 2 mục — Tồn kho | Kiểm kho
 async function pageStock(el) {
+  let v = 'ton'; try { v = localStorage.getItem('pwh_kho_view') || 'ton'; } catch (e) { /* bỏ qua */ }
+  el.innerHTML = `<div class="seg kho-views" id="khoViews" role="tablist"><button type="button" data-v="ton">📦 ${T('Tồn kho')}</button><button type="button" data-v="kk">🧮 ${T('Kiểm kho')}</button></div><div id="khoView"></div>`;
+  const go = (k) => { v = k; try { localStorage.setItem('pwh_kho_view', k); } catch (e) { /* bỏ qua */ } [...$('#khoViews').children].forEach((b) => b.classList.toggle('on', b.dataset.v === k)); const box = $('#khoView'); box.innerHTML = ''; (k === 'kk' ? pageStockCheck(box) : pageStockInv(box)).catch((e) => { box.innerHTML = `<div class="empty">⚠️ ${esc(e.message)}</div>`; }); };
+  $('#khoViews').onclick = (e) => { const b = e.target.closest('[data-v]'); if (b && b.dataset.v !== v) go(b.dataset.v); };
+  go(v);
+}
+async function pageStockInv(el) {
   let saved = {}; try { saved = JSON.parse(localStorage.getItem('pwh_stk_f') || '{}'); } catch (e) { /* bỏ qua */ }
   const F = { ...STK_DEF(), ...saved, page: 1, q: '' };
   const save = () => { try { const { page, q, ...rest } = F; localStorage.setItem('pwh_stk_f', JSON.stringify(rest)); } catch (e) { /* bỏ qua */ } };
