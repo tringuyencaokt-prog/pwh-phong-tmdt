@@ -1148,7 +1148,7 @@ const PNL_ROWS = [
   ]],
   ['DOANH THU', [
     ['Doanh thu theo giá ảo (giá gốc)', 'orig', 'm', 0, null, 'pnl-orig'],
-    ['− Giảm giá sản phẩm của shop', 'listDisc', 'neg', 1],
+    ['− Giảm giá sản phẩm của shop (giảm %)', 'listDisc', 'negpct', 1, 'listDiscPct'],
     ['Doanh thu trước hủy', 'gross', 'm'],
     ['− Đơn hủy', 'cancelRev', 'neg', 1],
     ['− Hàng hoàn về kho (giao thất bại)', 'failedRev', 'neg', 1],
