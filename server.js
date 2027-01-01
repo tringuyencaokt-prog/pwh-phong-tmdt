@@ -112,6 +112,7 @@ const API = {
   'GET /api/costs/hist': (q) => D.costHistory(q),
   'GET /api/express': (q) => require('./lib/express').view({ refresh: q.refresh === '1' }),
   'GET /api/pnl/detail': (q) => D.pnlDetail(q),
+  'GET /api/pnl/daily': (q) => D.pnlDaily(q),
   'GET /api/agents': (q, u, lang) => A.list(lang),
   'GET /api/cskh': () => D.customerCare(),
   'GET /api/security': () => ({ events: SEC.slice(-40).reverse(), authRequired: !!APP_PASSWORD, upSince: UP_SINCE, failed24h: SEC.filter((e) => !e.ok && Date.now() - e.ts < 864e5).length }),

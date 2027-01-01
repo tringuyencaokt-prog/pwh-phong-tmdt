@@ -1226,7 +1226,8 @@ function pnlCell(v, kind, extra) {
 
 async function pageProfit(el) {
   let saved = []; try { saved = JSON.parse(localStorage.getItem('pwh_pnl_shops') || '[]'); } catch { /* trình duyệt chặn lưu */ }
-  const st = { shops: saved, year: null };
+  const st = { shops: saved, year: null, mode: 'month', month: null };
+  try { st.mode = localStorage.getItem('pwh_pnl_mode') === 'day' ? 'day' : 'month'; } catch (e) { /* bỏ qua */ }
   let feeOpen = false; try { feeOpen = localStorage.getItem('pwh_pnl_fee') === '1'; } catch (e) { /* bỏ qua */ }
   el.innerHTML = `
     <section class="card pnl-head">
@@ -1234,7 +1235,9 @@ async function pageProfit(el) {
       <div class="row"><div id="pShops"></div><select id="pYear"></select><button class="btn y sm" id="pAsk">🐰 Hỏi Kế toán</button></div>
     </section>
     <section class="card">
-      <h2>Lãi lỗ theo tháng</h2>
+      <div class="card-head" style="margin-bottom:8px"><h2 class="grow" style="margin:0" id="pTitle">Lãi lỗ theo tháng</h2>
+        <div class="seg" id="pMode"><button type="button" data-m="month">📅 ${T('Theo tháng')}</button><button type="button" data-m="day">🗓 ${T('Theo ngày')}</button></div>
+        <select id="pMonth" hidden></select></div>
       <div class="ptiles" id="pTiles"><div class="loading">Đang tải…</div></div>
       <div class="chart-box sm" style="height:220px;margin:6px 0 14px"><canvas id="cPnl"></canvas></div>
       <div class="pnl-wrap" id="pTbl"></div>
@@ -1252,15 +1255,27 @@ async function pageProfit(el) {
       </tbody></table>
       ${mm.length ? `<h2 style="font-size:16px;margin:16px 0 8px">⚠️ Đơn về thiếu tiền</h2><table class="t"><thead><tr><th>Shop</th><th>Mã đơn</th><th class="r">Dự kiến</th><th class="r">Thực nhận</th><th class="r">Thiếu</th><th>Lý do (theo báo cáo sàn)</th></tr></thead><tbody>${mm.map((m) => `<tr><td>${esc(m.shop)}</td><td><b>${m.id}</b></td><td class="r num">${vnd(m.expected)}</td><td class="r num">${vnd(m.received)}</td><td class="r num"><b class="down">${vnd(m.expected - m.received)}</b></td><td>${esc(m.reason)}</td></tr>`).join('')}</tbody></table>` : ''}`;
   };
+  const drawMode = () => { el.querySelectorAll('#pMode [data-m]').forEach((b) => b.classList.toggle('on', b.dataset.m === st.mode)); $('#pMonth').hidden = st.mode !== 'day'; };
+  el.querySelectorAll('#pMode [data-m]').forEach((b) => { b.onclick = () => { st.mode = b.dataset.m; try { localStorage.setItem('pwh_pnl_mode', st.mode); } catch (e) { /* bỏ qua */ } drawMode(); load(); }; });
+  $('#pMonth').onchange = (e) => { st.month = +e.target.value; load(); };
+  drawMode();
+  let seq = 0;
   async function load() {
-    const d = await api('/api/pnl?' + new URLSearchParams({ shops: st.shops.join(','), year: st.year || '' }));
-    if (!$('#pTbl')) return;
-    if (!$('#pYear').options.length) { $('#pYear').innerHTML = d.years.map((y) => `<option value="${y}">${y}</option>`).join(''); $('#pYear').onchange = (e) => { st.year = e.target.value; load(); }; }
+    const my = ++seq; const day = st.mode === 'day';
+    const nowVN = new Date(Date.now() + 7 * 36e5); const curY = nowVN.getUTCFullYear(), curM = nowVN.getUTCMonth() + 1;
+    const yy = +(st.year || curY);
+    if (day) { const maxM = yy === curY ? curM : 12; if (!st.month || st.month > maxM) st.month = maxM; $('#pMonth').innerHTML = Array.from({ length: maxM }, (_, i) => maxM - i).map((m) => `<option value="${m}" ${m === st.month ? 'selected' : ''}>${T('Tháng')} ${String(m).padStart(2, '0')}/${yy}</option>`).join(''); }
+    const d = day ? await api('/api/pnl/daily?' + new URLSearchParams({ shops: st.shops.join(','), year: st.year || '', month: st.month }))
+      : await api('/api/pnl?' + new URLSearchParams({ shops: st.shops.join(','), year: st.year || '' }));
+    if (!$('#pTbl') || my !== seq) return;
+    d.months = day ? d.days : d.months;
+    $('#pTitle').textContent = day ? `${T('Lãi lỗ theo ngày')} · ${T('tháng')} ${String(d.month).padStart(2, '0')}/${d.year}` : T('Lãi lỗ theo tháng');
+    { const Y = d.years || []; const cur = String(st.year || d.year); if ($('#pYear').dataset.ys !== Y.join(',')) { $('#pYear').dataset.ys = Y.join(','); $('#pYear').innerHTML = Y.map((y) => `<option value="${y}" ${String(y) === cur ? 'selected' : ''}>${y}</option>`).join(''); $('#pYear').onchange = (e) => { st.year = e.target.value; st.month = null; load(); }; } }
     if (!$('#pShops').firstChild) shopPicker($('#pShops'), d.allShops, st.shops, (ids) => { st.shops = ids.length === d.allShops.length ? [] : ids; try { localStorage.setItem('pwh_pnl_shops', JSON.stringify(st.shops)); } catch { /* bỏ qua */ } load(); if (finData) drawFin(); });
     $('#pAt').textContent = '✓ Tính lúc ' + new Date(d.computedAt).toLocaleString(LOC, { timeZone: 'UTC', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' });
     const TT = d.total;
     const tiles = [
-      [`Doanh thu thuần ${d.year}`, vnd(TT.net), `${nf(TT.success)} đơn · AOV ${vnd(TT.aov)}`, ''],
+      [day ? `${T('Doanh thu thuần')} ${T('tháng')} ${String(d.month).padStart(2, '0')}/${d.year}` : `Doanh thu thuần ${d.year}`, vnd(TT.net), `${nf(TT.success)} đơn · AOV ${vnd(TT.aov)}`, ''],
       ['Lãi gộp', vnd(TT.grossProfit), `Biên lãi gộp ${pct(TT.grossMargin)}`, ''],
       ['Phí sàn', vnd(TT.fees), `${pct(TT.feePct)} doanh thu · ${pct(TT.feeRealPct)} ${T('đơn theo phí thật')}`, ''],
       ['Chi phí vận hành', vnd(TT.opex), TT.opex ? `${T('Quảng cáo (tiền nạp)')} ${vnd(TT.ads)} · ${T('mua gói')} ${vnd(TT.pack)} · ${T('khác')} ${vnd(TT.otherOpex)}` : T('Chưa nhập phiếu chi'), TT.opex ? '' : 'warn'],
@@ -1268,16 +1283,16 @@ async function pageProfit(el) {
       ['Tiền thực nhận', vnd(TT.realIn), `${T('Sàn chuyển')} ${vnd(TT.received)} + ${T('phiếu thu')} ${vnd(TT.ledgerIn)}`, ''],
     ];
     const fr = d.feeRates;
-    $('#pNote').innerHTML = `* ${T('Tháng hiện tại chưa trọn tháng.')} ${T('Phí sàn lấy thật trên từng đơn từ Shopee (hoa hồng, phí dịch vụ, phí thanh toán, voucher shop, tiền về); đơn chưa được Shopee quyết toán thì ước tính theo tỷ lệ thật trung bình')}: ${T('cố định')} ${pct(fr.com)}, ${T('dịch vụ')} ${pct(fr.svc)}, ${T('thanh toán')} ${pct(fr.txn)}, ${T('khác')} ${pct(fr.other)}${fr.real ? ` (${nf(fr.n)} ${T('đơn thật')})` : ` (${T('chưa đủ đơn thật, đang dùng mức mặc định')})`}. ${T('Chi phí vận hành lấy từ phiếu chi ở cuối trang (thêm tay hoặc nhập file Excel): nhóm "Quảng cáo" là tiền nạp quảng cáo, nhóm "Mua gói" là các gói dịch vụ đã mua.')} ${T('Hàng hoàn về kho = đơn hủy do giao thất bại; Trả hàng / Hoàn tiền = số tiền Shopee hoàn cho khách sau khi đã giao (yêu cầu được chấp nhận).')}`;
+    $('#pNote').innerHTML = `${day ? `🗓 ${T('Theo ngày: đơn tính theo ngày đặt; quảng cáo, mua gói, phiếu chi tính theo ngày ghi trên phiếu (ngày nạp tiền), nên lãi ròng từng ngày có thể lên xuống mạnh; xem cả tháng ở cột cuối.')} ` : ''}* ${T('Tháng hiện tại chưa trọn tháng.')} ${T('Phí sàn lấy thật trên từng đơn từ Shopee (hoa hồng, phí dịch vụ, phí thanh toán, voucher shop, tiền về); đơn chưa được Shopee quyết toán thì ước tính theo tỷ lệ thật trung bình')}: ${T('cố định')} ${pct(fr.com)}, ${T('dịch vụ')} ${pct(fr.svc)}, ${T('thanh toán')} ${pct(fr.txn)}, ${T('khác')} ${pct(fr.other)}${fr.real ? ` (${nf(fr.n)} ${T('đơn thật')})` : ` (${T('chưa đủ đơn thật, đang dùng mức mặc định')})`}. ${T('Chi phí vận hành lấy từ phiếu chi ở cuối trang (thêm tay hoặc nhập file Excel): nhóm "Quảng cáo" là tiền nạp quảng cáo, nhóm "Mua gói" là các gói dịch vụ đã mua.')} ${T('Hàng hoàn về kho = đơn hủy do giao thất bại; Trả hàng / Hoàn tiền = số tiền Shopee hoàn cho khách sau khi đã giao (yêu cầu được chấp nhận).')}`;
     $('#pTiles').innerHTML = tiles.map(([t, v, sub, cls]) => `<div class="ptile ${cls}"><div class="t">${t}</div><div class="v num">${v}</div><div class="d">${sub}</div></div>`).join('');
     const cols = [...d.months, { ...TT, label: TT.label, isTotal: true }];
-    $('#pTbl').innerHTML = `<table class="pnl"><thead><tr><th class="sticky">Chỉ số</th>${cols.map((c) => `<th class="r ${c.isTotal ? 'tot' : ''}">${c.label}${c.partial ? '*' : ''}</th>`).join('')}</tr></thead><tbody>
-      ${PNL_ROWS.map(([sec, rows]) => `<tr class="sec"><td class="sticky">${sec}</td><td colspan="${cols.length}"></td></tr>` + rows.map(([name, k, kind, indent, extraKey, cls]) => (k === 'fees' ? `<tr class="${cls || ''} fee-tot" title="${T('Bấm để xem / ẩn chi tiết phí sàn')}"><td class="sticky"><span class="fee-car">${feeOpen ? '▾' : '▸'}</span> ${name}</td>` : `<tr class="${cls || ''}${sec === 'PHÍ SÀN' && indent ? ' fee-d' : ''}" ${sec === 'PHÍ SÀN' && indent && !feeOpen ? 'hidden' : ''}><td class="sticky ${indent ? 'ind' : ''}">${name}</td>`) + `${cols.map((c) => `<td class="r num ${c.isTotal ? 'tot' : ''}${PNL_DRILL[k] && !c.isTotal && c[k] ? ' pnl-dr' : ''}" ${PNL_DRILL[k] && !c.isTotal ? `data-dm="${c.month}" data-dk="${PNL_DRILL[k]}" title="${T('Bấm để xem danh sách đơn')}"` : ''}>${pnlCell(c[k], kind, extraKey ? c[extraKey] : null)}${k === 'ads' && c.adsEst ? ` <i class="pnl-est" title="${T('Chưa có phiếu nạp quảng cáo tháng này: tạm tính bằng tiền Shopee Ads đã tiêu. Thêm phiếu chi nhóm Quảng cáo để tính theo tiền nạp.')}">~</i>` : ''}</td>`).join('')}</tr>`).join('')).join('')}
+    $('#pTbl').innerHTML = `<table class="pnl"><thead><tr><th class="sticky">Chỉ số</th>${cols.map((c) => `<th class="r ${c.isTotal ? 'tot' : ''}${c.today ? ' pnl-today' : ''}">${c.label}${c.partial ? '*' : ''}${day && !c.isTotal ? `<div class="pnl-dow">${['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'][c.dow]}${c.today ? ' · ' + T('hôm nay') : ''}</div>` : ''}</th>`).join('')}</tr></thead><tbody>
+      ${PNL_ROWS.map(([sec, rows]) => `<tr class="sec"><td class="sticky">${sec}</td><td colspan="${cols.length}"></td></tr>` + rows.map(([name, k, kind, indent, extraKey, cls]) => (k === 'fees' ? `<tr class="${cls || ''} fee-tot" title="${T('Bấm để xem / ẩn chi tiết phí sàn')}"><td class="sticky"><span class="fee-car">${feeOpen ? '▾' : '▸'}</span> ${name}</td>` : `<tr class="${cls || ''}${sec === 'PHÍ SÀN' && indent ? ' fee-d' : ''}" ${sec === 'PHÍ SÀN' && indent && !feeOpen ? 'hidden' : ''}><td class="sticky ${indent ? 'ind' : ''}">${name}</td>`) + `${cols.map((c) => `<td class="r num ${c.isTotal ? 'tot' : ''}${PNL_DRILL[k] && !day && !c.isTotal && c[k] ? ' pnl-dr' : ''}" ${PNL_DRILL[k] && !day && !c.isTotal ? `data-dm="${c.month}" data-dk="${PNL_DRILL[k]}" title="${T('Bấm để xem danh sách đơn')}"` : ''}>${pnlCell(c[k], kind, extraKey ? c[extraKey] : null)}${k === 'ads' && c.adsEst ? ` <i class="pnl-est" title="${T('Chưa có phiếu nạp quảng cáo tháng này: tạm tính bằng tiền Shopee Ads đã tiêu. Thêm phiếu chi nhóm Quảng cáo để tính theo tiền nạp.')}">~</i>` : ''}</td>`).join('')}</tr>`).join('')).join('')}
       </tbody></table>`;
     $('#pTbl').onclick = (e) => { const td = e.target.closest('[data-dk]'); if (td) pnlDrill(d.year, +td.dataset.dm, td.dataset.dk, st.shops); };
     $('#pTbl').querySelector('.fee-tot').onclick = () => { feeOpen = !feeOpen; try { localStorage.setItem('pwh_pnl_fee', feeOpen ? '1' : '0'); } catch (e) { /* bỏ qua */ } $('#pTbl').querySelectorAll('.fee-d').forEach((r) => { r.hidden = !feeOpen; }); $('#pTbl').querySelector('.fee-car').textContent = feeOpen ? '▾' : '▸'; };
     chart('cPnl', {
-      data: { labels: d.months.map((m) => m.label.slice(0, 3)), datasets: [
+      data: { labels: d.months.map((m) => (day ? m.label.slice(0, 2) : m.label.slice(0, 3))), datasets: [
         { type: 'bar', label: T('Doanh thu thuần'), data: d.months.map((m) => m.net), backgroundColor: '#c9c4f5', borderRadius: 6, yAxisID: 'y', order: 2 },
         { type: 'bar', label: T('Lãi ròng ước tính'), data: d.months.map((m) => m.netProfit), backgroundColor: '#22A565', borderRadius: 6, yAxisID: 'y', order: 1 },
         { type: 'line', label: T('Biên lãi ròng'), data: d.months.map((m) => +(m.netMargin * 100).toFixed(1)), borderColor: '#F5B82E', backgroundColor: '#F5B82E', tension: 0.35, pointRadius: 3, yAxisID: 'y1', order: 0 },
